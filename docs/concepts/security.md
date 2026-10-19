@@ -690,9 +690,19 @@ logged at debug level (`hook_redirect_refused`) and the hook is counted
 as a failure.
 
 The viewer-bundle downloader is the one client that still follows
-redirects, because GitHub redirects asset URLs to a CDN. It re-checks
-each hop against the same address table and aborts on a hop that points
-somewhere internal, keeping the standard 10-hop cap.
+redirects, because GitHub redirects asset URLs to a CDN. It checks each
+hop against the same address table, keeping the standard 10-hop cap:
+`localhost` and an internal IP literal by name; a host name by every
+address it resolves to, refused when any is internal (`refused redirect
+to <url>: DNS resolved "<host>" → <address>, <reason>`); and, as for
+hooks, again by every address the hop's connection is dialed at, so a
+name that turns internal between the check and the connection is refused
+too. A refused hop fails the download, and the cached viewer stays in
+use. The first request of a download goes where the operator pointed it
+(`RX_FRONTEND_URL`, or GitHub's API) without the check, so a mirror on
+the operator's own network keeps working. When an environment proxy
+connects a hop, the proxy resolves its name, and the check of the hop is
+the one that applies.
 
 ### DNS rebinding is checked at connect time
 

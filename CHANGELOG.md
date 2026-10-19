@@ -29,6 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call to a name was refused (`not a resolved address`) unless
   `RX_ALLOW_INTERNAL_HOOKS` was set, so only hooks named by an IP address
   delivered.
+- A redirect of the viewer download to a host name is checked by every
+  address the name resolves to, and again by every address the hop's
+  connection is dialed at (the hooks' dial guard): a release host or CDN
+  that redirects to a name resolving to the loopback, a private network or
+  the metadata address is refused (`refused redirect to <url>: DNS
+  resolved "<host>" → <address>, <reason>`, or the guard's words when the
+  name turns internal between the check and the dial), and the cached
+  viewer stays in use. Before, a hop was checked by its name only. The
+  first request of a download is not checked: it goes where the operator
+  pointed it.
 
 ## [0.9.1] - 2026-10-18
 

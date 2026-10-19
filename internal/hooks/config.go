@@ -219,10 +219,11 @@ func mustParseCIDR(s string) *net.IPNet {
 	return n
 }
 
-// dnsResolveTimeout caps how long ValidateURL waits on DNS before
-// giving up and soft-accepting the hostname. 2 s matches typical
+// DNSResolveTimeout caps how long ValidateURL, the dial guard and the
+// viewer download's redirect check wait on DNS. ValidateURL then gives
+// up and soft-accepts the hostname. 2 s matches typical
 // DNS SLA; longer would let a slow resolver stall startup.
-const dnsResolveTimeout = 2 * time.Second
+const DNSResolveTimeout = 2 * time.Second
 
 // resolveHostFunc is the DNS resolver used by ValidateURL. Exposed
 // as a package variable so tests can inject a deterministic
@@ -336,7 +337,7 @@ func ValidateURL(raw string, policy Policy) error {
 	// IP mode is on (we already proved it's an IP). Otherwise resolve
 	// and reject if any returned IP is internal.
 	if net.ParseIP(host) == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), dnsResolveTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), DNSResolveTimeout)
 		defer cancel()
 		ips, err := resolveHostFunc(ctx, host)
 		if err != nil {
@@ -400,6 +401,18 @@ func internalHostReason(host string) string {
 //
 // Returns an empty string when the host looks public-routable.
 func InternalHostReason(host string) string { return internalHostReason(host) }
+
+// InternalIPReason says why an address is internal (loopback,
+// link-local, private network, CGNAT, multicast, unspecified), or ""
+// for one that looks public. The dial guard and the viewer download's
+// redirect check hold every resolved address to it.
+func InternalIPReason(ip net.IP) string { return internalIPReason(ip) }
+
+// LookupHost resolves a host name with the resolver ValidateURL uses.
+// The caller bounds it with its context (DNSResolveTimeout).
+func LookupHost(ctx context.Context, host string) ([]net.IP, error) {
+	return resolveHostFunc(ctx, host)
+}
 
 // internalIPReason returns a description if the given IP falls in
 // any of the address spaces considered internal for SSRF purposes,

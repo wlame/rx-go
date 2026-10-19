@@ -84,7 +84,7 @@ type DispatcherConfig struct {
 	// resolve and dial replace the dial guard's resolver and dialer in
 	// tests (nil: the system resolver and net.Dialer), so a test can give
 	// an invented name an address and connect it to a local listener.
-	resolve resolveFunc
+	resolve ResolveFunc
 	dial    dialFunc
 }
 

@@ -54,7 +54,6 @@ import (
 	"time"
 
 	"github.com/wlame/rx-go/internal/config"
-	"github.com/wlame/rx-go/internal/hooks"
 )
 
 // ============================================================================
@@ -107,7 +106,7 @@ const maxBundleBytes = 64 << 20
 const stagingDirName = ".staging"
 
 // maxRedirects mirrors net/http's own default hop limit. Stated
-// explicitly because checkRedirectTarget replaces the default policy
+// explicitly because redirectChecker replaces the default policy
 // and would otherwise allow unlimited hops.
 const maxRedirects = 10
 
@@ -213,16 +212,9 @@ func NewManager(cfg Config) *Manager {
 		m.APIBase = githubAPIBase
 	}
 	if m.HTTPClient == nil {
-		m.HTTPClient = &http.Client{
-			Timeout: RequestTimeout,
-			// SECURITY: GitHub redirects asset URLs to a CDN, so
-			// redirects stay enabled — but each hop is re-checked
-			// against the same address policy the webhook guard uses.
-			// Without this, a release host (or an operator-supplied
-			// RX_FRONTEND_URL) could steer the download at a loopback
-			// or cloud-metadata address.
-			CheckRedirect: checkRedirectTarget,
-		}
+		// SECURITY: every redirect hop is checked by its addresses,
+		// at the check and again at the dial (newDownloadClient).
+		m.HTTPClient = newDownloadClient(nil, nil)
 	}
 	if m.Logger == nil {
 		m.Logger = slog.Default()
@@ -231,22 +223,6 @@ func NewManager(cfg Config) *Manager {
 	m.envURL = os.Getenv("RX_FRONTEND_URL")
 	m.envVersion = os.Getenv("RX_FRONTEND_VERSION")
 	return m
-}
-
-// checkRedirectTarget is the http.Client CheckRedirect hook for the
-// bundle downloader. It allows a redirect only when the new target is
-// a public-looking host, and it keeps Go's default cap of 10 hops.
-//
-// Returning an error here aborts the request; net/http wraps it in a
-// *url.Error, so the caller sees the reason in the error chain.
-func checkRedirectTarget(req *http.Request, via []*http.Request) error {
-	if len(via) >= maxRedirects {
-		return fmt.Errorf("stopped after %d redirects", maxRedirects)
-	}
-	if reason := hooks.InternalHostReason(req.URL.Hostname()); reason != "" {
-		return fmt.Errorf("refused redirect to %s: %s", req.URL.Redacted(), reason)
-	}
-	return nil
 }
 
 // ServesLocalPath reports whether the viewer directory came from
@@ -406,7 +382,7 @@ func (m *Manager) Download(ctx context.Context, downloadURL, releaseTag string) 
 		return fmt.Errorf("build request: %w", err)
 	}
 	// Follow redirects — GitHub asset URLs redirect to CDN — but only
-	// to public addresses (see checkRedirectTarget).
+	// to public addresses (see redirectChecker).
 	resp, err := m.HTTPClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("download: %w", err)

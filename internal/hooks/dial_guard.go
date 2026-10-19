@@ -7,14 +7,28 @@ import (
 	"net"
 )
 
+// RefusalError is the guard's refusal of an address the policy holds
+// internal. A caller that wraps the guard (the viewer download names the
+// redirect hop it was refusing) finds it with errors.As; its text is the
+// whole message.
+type RefusalError struct{ text string }
+
+// Error returns the refusal's text.
+func (e *RefusalError) Error() string { return e.text }
+
+// refuse builds a *RefusalError from a format and its arguments.
+func refuse(format string, args ...any) error {
+	return &RefusalError{text: fmt.Sprintf(format, args...)}
+}
+
 // dialFunc is the shape http.Transport.DialContext expects. Naming it
 // lets the guard wrap a real dialer in production and a stub in tests.
 type dialFunc func(ctx context.Context, network, address string) (net.Conn, error)
 
-// resolveFunc resolves a host name to its addresses. The guard calls it
+// ResolveFunc resolves a host name to its addresses. The guard calls it
 // for every connection to a name; tests pass one that answers invented
 // names, so no test asks a real resolver anything.
-type resolveFunc func(ctx context.Context, host string) ([]net.IP, error)
+type ResolveFunc func(ctx context.Context, host string) ([]net.IP, error)
 
 // DialGuard is a DialContext that applies the SSRF address policy to the
 // addresses a call actually connects to.
@@ -40,7 +54,7 @@ type resolveFunc func(ctx context.Context, host string) ([]net.IP, error)
 type DialGuard struct {
 	// Resolve answers a host name's addresses; nil uses the resolver
 	// ValidateURL uses.
-	Resolve resolveFunc
+	Resolve ResolveFunc
 	// AddressReason says why an address is internal, or "" for one that
 	// looks public; nil uses the internal address classes. A test that
 	// needs a loopback receiver to count as public passes its own.
@@ -70,7 +84,7 @@ func (g DialGuard) DialContext(ctx context.Context, network, address string) (ne
 	}
 	if ip := net.ParseIP(host); ip != nil {
 		if reason := reasonOf(ip); reason != "" {
-			return nil, fmt.Errorf("refusing to connect to %s: it %s", address, reason)
+			return nil, refuse("refusing to connect to %s: it %s", address, reason)
 		}
 		return dial(ctx, network, address)
 	}
@@ -83,13 +97,13 @@ func (g DialGuard) DialContext(ctx context.Context, network, address string) (ne
 	// INVARIANT: every address is checked before any is dialed.
 	for _, ip := range ips {
 		if reason := reasonOf(ip); reason != "" {
-			return nil, fmt.Errorf("refusing to connect to %q: it resolved to %s, which %s", address, ip, reason)
+			return nil, refuse("refusing to connect to %q: it resolved to %s, which %s", address, ip, reason)
 		}
 	}
 	return dialInOrder(ctx, dial, network, ips, port)
 }
 
-// lookup resolves host within dnsResolveTimeout (the bound ValidateURL
+// lookup resolves host within DNSResolveTimeout (the bound ValidateURL
 // uses) and returns its error as a *net.DNSError, so the caller's text
 // is Go's own whatever resolver answered.
 func (g DialGuard) lookup(ctx context.Context, host string) ([]net.IP, error) {
@@ -100,7 +114,7 @@ func (g DialGuard) lookup(ctx context.Context, host string) ([]net.IP, error) {
 	// The derived context ends at the earlier of the request's deadline
 	// and the DNS bound; cancel releases its timer as soon as the lookup
 	// returns, whichever way it ends.
-	ctx, cancel := context.WithTimeout(ctx, dnsResolveTimeout)
+	ctx, cancel := context.WithTimeout(ctx, DNSResolveTimeout)
 	defer cancel()
 	ips, err := resolve(ctx, host)
 	if err == nil && len(ips) == 0 {
@@ -148,7 +162,7 @@ func dialInOrder(ctx context.Context, dial dialFunc, network string, ips []net.I
 // allowInternal is the same opt-in ValidateURL honors. An operator who
 // deliberately points a hook at a collector on localhost has said so
 // once; the dial guard must not silently override that decision.
-func guardedDialer(inner dialFunc, resolve resolveFunc, allowInternal bool) dialFunc {
+func guardedDialer(inner dialFunc, resolve ResolveFunc, allowInternal bool) dialFunc {
 	if inner == nil {
 		inner = (&net.Dialer{}).DialContext
 	}

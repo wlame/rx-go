@@ -141,7 +141,7 @@ func TestSafeDialer_AllowsAnInternalAddressWhenTheOperatorOptedIn(t *testing.T) 
 // fakeResolver answers each invented name from a table and fails any
 // other name with the resolver's "no such host", so no test asks a real
 // resolver anything.
-func fakeResolver(answers map[string][]string) resolveFunc {
+func fakeResolver(answers map[string][]string) ResolveFunc {
 	return func(_ context.Context, host string) ([]net.IP, error) {
 		texts, ok := answers[host]
 		if !ok {
@@ -211,6 +211,10 @@ func TestDialGuard_RefusesANameWithOneInternalAddress(t *testing.T) {
 			_, err := guard.DialContext(context.Background(), "tcp", "mixed.test:9")
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("dial error = %v, want %q", err, tc.want)
+			}
+			var refusal *RefusalError
+			if !errors.As(err, &refusal) {
+				t.Errorf("the refusal is a %T, want *RefusalError", err)
 			}
 			if dials.Load() != 0 {
 				t.Errorf("the guard dialed %d times after a refusal", dials.Load())
