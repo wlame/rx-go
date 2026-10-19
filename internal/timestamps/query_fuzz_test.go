@@ -14,18 +14,18 @@ func FuzzParseQuery(f *testing.F) {
 		"2026-10-06T12:34:56.123+02:00", "2026-10-06 12:34:56.5Z", "2026-10-06T12:34", "2026-10-06",
 		"14:33:12", "14:33", "2:33:12 PM", "1759754096", "1759754096.5", "1759754096123",
 		"14:33:12..14:35:15", "..2026-10-06", "2026-10-06..", "..", "a..b", "2026-13-01", "",
-		"2025-12-10 07:00:30 MST", "Dec 10 07:49:50.123", "[06/Oct/2026:12:34:56 +0000]",
-		"2025-12-10 12:34:56,123..2025-12-10 12:34:57,456", "1..2..3",
+		"2031-12-17 07:00:30 MST", "Dec 17 07:49:50.123", "[06/Oct/2026:12:34:56 +0000]",
+		"2031-12-17 12:34:56,123..2031-12-17 12:34:57,456", "1..2..3",
 	} {
 		f.Add(seed)
 	}
 	parsers := []*Parser{nil}
 	for _, format := range allFormats() {
-		parsers = append(parsers, mustParser(f, format, mtime2025))
+		parsers = append(parsers, mustParser(f, format, mtime2031))
 	}
 	ctx := ResolveContext{
 		LogZone: time.FixedZone("", 3600), QueryZone: time.FixedZone("", -7200),
-		FirstMs: utcMs(2025, 12, 10, 7, 0, 0, 0), LastMs: utcMs(2025, 12, 10, 8, 0, 0, 0), HasSpan: true,
+		FirstMs: utcMs(2031, 12, 17, 7, 0, 0, 0), LastMs: utcMs(2031, 12, 17, 8, 0, 0, 0), HasSpan: true,
 	}
 	f.Fuzz(func(t *testing.T, value string) {
 		for _, p := range parsers {
@@ -54,7 +54,7 @@ func FuzzParseQuery(f *testing.F) {
 // FuzzParseQueryRoundTrip: a value formatted from an instant resolves
 // back to it.
 func FuzzParseQueryRoundTrip(f *testing.F) {
-	f.Add(int64(1765353000123), int16(0))
+	f.Add(int64(1955260200123), int16(0))
 	f.Add(int64(1709208000000), int16(120))
 	f.Add(int64(1767225599999), int16(-330))
 	f.Add(int64(950000000000), int16(0))

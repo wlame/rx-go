@@ -19,8 +19,8 @@ import (
 func zonedFileInRoot(t *testing.T, files map[string]string) string {
 	t.Helper()
 	path := filepath.Join(filepath.Dir(files["app.log"]), "zoned.log")
-	text := "2025-12-10T07:00:00.000+02:00 INFO LINE 1\n2025-12-10T07:30:00.000+02:00 INFO LINE 2\n" +
-		"2025-12-10T08:00:00.000+02:00 INFO LINE 3\n"
+	text := "2031-12-17T07:00:00.000+02:00 INFO LINE 1\n2031-12-17T07:30:00.000+02:00 INFO LINE 2\n" +
+		"2031-12-17T08:00:00.000+02:00 INFO LINE 3\n"
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestSamples_FileTZOverHTTP(t *testing.T) {
 	files := timedRoot(t)
 	path := zonedFileInRoot(t, files)
 	ts := newTestServer(t)
-	query := url.Values{"path": {path}, "timestamps": {"2025-12-10T07:30:00Z"}, "file_tz": {"UTC"}, "context": {"0"}}
+	query := url.Values{"path": {path}, "timestamps": {"2031-12-17T07:30:00Z"}, "file_tz": {"UTC"}, "context": {"0"}}
 	got := samplesanswer.ColdAndIndexed(t, path, 0, func(t testing.TB) any {
 		status, body := getSamples(t, ts.URL, query)
 		if status != http.StatusOK {
@@ -55,14 +55,14 @@ func TestSamples_FileTZOverHTTP(t *testing.T) {
 	if err := json.Unmarshal(got.(json.RawMessage), &answer); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	stamps := answer.LineTimestamps["2025-12-10T07:30:00Z"]
-	if answer.Timestamps["2025-12-10T07:30:00Z"] != 2 || len(stamps) != 1 || stamps[0] == nil || *stamps[0] != 1765351800000 {
+	stamps := answer.LineTimestamps["2031-12-17T07:30:00Z"]
+	if answer.Timestamps["2031-12-17T07:30:00Z"] != 2 || len(stamps) != 1 || stamps[0] == nil || *stamps[0] != 1955259000000 {
 		t.Errorf("timestamps %v, line_timestamps %v; want line 2 at 07:30:00 UTC", answer.Timestamps, answer.LineTimestamps)
 	}
 	if answer.TimeFormat["assumed_zone"] != "UTC" || answer.TimeFormat["has_zone"] != true {
 		t.Errorf("time_format %v", answer.TimeFormat)
 	}
-	wantCLI := "rx samples " + path + " --timestamps=2025-12-10T07:30:00Z --file-tz=UTC --context=0"
+	wantCLI := "rx samples " + path + " --timestamps=2031-12-17T07:30:00Z --file-tz=UTC --context=0"
 	if answer.CLICommand != wantCLI {
 		t.Errorf("cli_command %q, want %q", answer.CLICommand, wantCLI)
 	}
@@ -83,8 +83,8 @@ func TestTimeRange_FileTZOverHTTP(t *testing.T) {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 	const nine = 9 * 3600 * 1000
-	if answer["display_zone"] != "Asia/Tokyo" || answer["first_ms"] != float64(1765350004574-nine) ||
-		answer["last_ms"] != float64(1765353599390-nine) ||
+	if answer["display_zone"] != "Asia/Tokyo" || answer["first_ms"] != float64(1955257204217-nine) ||
+		answer["last_ms"] != float64(1955260799640-nine) ||
 		answer["cli_command"] != "rx time-range "+files["app.log"]+" --file-tz=Asia/Tokyo" {
 		t.Fatalf("answer %v", answer)
 	}

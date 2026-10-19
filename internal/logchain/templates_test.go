@@ -28,19 +28,19 @@ func TestGroup_EachTemplateFindsItsChainInProvisionalOrder(t *testing.T) {
 		{
 			label: "numbered keys are numbers, not text",
 			files: []string{
-				"dpkg.log", "dpkg.log.1", "dpkg.log.2.gz", "dpkg.log.3.gz", "dpkg.log.4.gz", "dpkg.log.5.gz",
-				"dpkg.log.6.gz", "dpkg.log.7.gz", "dpkg.log.8.gz", "dpkg.log.9.gz", "dpkg.log.10.gz", "dpkg.log.11.gz",
+				"jobs.log", "jobs.log.1", "jobs.log.2.gz", "jobs.log.3.gz", "jobs.log.4.gz", "jobs.log.5.gz",
+				"jobs.log.6.gz", "jobs.log.7.gz", "jobs.log.8.gz", "jobs.log.9.gz", "jobs.log.10.gz", "jobs.log.11.gz",
 			},
-			chain: "dpkg.log",
+			chain: "jobs.log",
 			parts: []string{
-				"dpkg.log.11.gz", "dpkg.log.10.gz", "dpkg.log.9.gz", "dpkg.log.8.gz", "dpkg.log.7.gz", "dpkg.log.6.gz",
-				"dpkg.log.5.gz", "dpkg.log.4.gz", "dpkg.log.3.gz", "dpkg.log.2.gz", "dpkg.log.1", "dpkg.log",
+				"jobs.log.11.gz", "jobs.log.10.gz", "jobs.log.9.gz", "jobs.log.8.gz", "jobs.log.7.gz", "jobs.log.6.gz",
+				"jobs.log.5.gz", "jobs.log.4.gz", "jobs.log.3.gz", "jobs.log.2.gz", "jobs.log.1", "jobs.log",
 			},
 			template: "numbered", key: "11",
 		},
 		{
-			label: "numbered from 0", files: []string{"dmesg", "dmesg.0", "dmesg.1.gz"},
-			chain: "dmesg", parts: []string{"dmesg.1.gz", "dmesg.0", "dmesg"}, template: "numbered", key: "1",
+			label: "numbered from 0", files: []string{"hwlog", "hwlog.0", "hwlog.1.gz"},
+			chain: "hwlog", parts: []string{"hwlog.1.gz", "hwlog.0", "hwlog"}, template: "numbered", key: "1",
 		},
 		{
 			label: "dated with an epoch suffix",
@@ -93,9 +93,9 @@ func TestGroup_EachTemplateFindsItsChainInProvisionalOrder(t *testing.T) {
 		},
 		{
 			label: "logback: a higher index the same day is newer",
-			files: []string{"app-2025-02-15.1.log.gz", "app-2025-02-15.0.log.gz", "app.log"},
-			chain: "app.log", parts: []string{"app-2025-02-15.0.log.gz", "app-2025-02-15.1.log.gz", "app.log"},
-			template: "dated-ext", key: "2025-02-15.0",
+			files: []string{"app-2031-03-07.1.log.gz", "app-2031-03-07.0.log.gz", "app.log"},
+			chain: "app.log", parts: []string{"app-2031-03-07.0.log.gz", "app-2031-03-07.1.log.gz", "app.log"},
+			template: "dated-ext", key: "2031-03-07.0",
 		},
 		{
 			// A four-digit number from 1970 to 2100 where a rotation
@@ -198,7 +198,7 @@ func TestGroup_LookAlikesFormNoChain(t *testing.T) {
 		{"a .tmp file beside a chain", []string{"app.log", "app.log.1", "app.log.2.tmp"},
 			map[string][]string{"app.log": {"app.log.1", "app.log"}}},
 		{"hidden names", []string{".syslog", ".syslog.1", ".syslog.2"}, map[string][]string{}},
-		{"unrelated names", []string{"README", "notes.txt", "lastlog", "fontconfig.log"}, map[string][]string{}},
+		{"unrelated names", []string{"README", "notes.txt", "lastlog", "fontcache.log"}, map[string][]string{}},
 		// journald names a journal it disposed of NAME@<16 hex>-<16 hex>.journal~.
 		{"a disposed journal stays a single file", []string{"system.journal", "system@00065db7fbffd8e8-6b3c1b6d0b0a5c9e.journal~"},
 			map[string][]string{}},
@@ -356,8 +356,8 @@ func TestMatchName_Keys(t *testing.T) {
 		template string
 	}{
 		{"syslog.1", "syslog", KeyNumber, 1, 0, "numbered"},
-		{"dpkg.log.11.gz", "dpkg.log", KeyNumber, 11, 0, "numbered"},
-		{"dmesg.0", "dmesg", KeyNumber, 0, 0, "numbered"},
+		{"jobs.log.11.gz", "jobs.log", KeyNumber, 11, 0, "numbered"},
+		{"hwlog.0", "hwlog", KeyNumber, 0, 0, "numbered"},
 		{"syslog-20260401-1775001601.gz", "syslog", KeyDate, 1775001601, ms(2026, 4, 1, 0, 0, 0, 0), "dated"},
 		{"app.log.2026-10-01_12", "app.log", KeyDate, 0, ms(2026, 10, 1, 12, 0, 0, 0), "dated"},
 		{"app.log.2026-10-01_12-30", "app.log", KeyDate, 0, ms(2026, 10, 1, 12, 30, 0, 0), "dated"},
@@ -445,7 +445,7 @@ func TestTemplates_TableIsWellFormed(t *testing.T) {
 // is a non-empty name different from the part's, without a separator.
 func FuzzMatchName(f *testing.F) {
 	for _, seed := range []string{
-		"syslog.1", "dpkg.log.11.gz", "syslog-20260401-1775001601.gz", "app.log.2026-10-01_12",
+		"syslog.1", "jobs.log.11.gz", "syslog-20260401-1775001601.gz", "app.log.2026-10-01_12",
 		"0.log.20261001-120000", "access_log.1774915200", "app.1.log.gz", "app-2026-10-01.3.log.gz",
 		"app-2026-10-01T12-00-00.000.log.gz", "postgresql-2026-10-01_000000.log", "my app (1).log.2.gz",
 		"журнал.log.1", "x.99999", "x.2026-13-45_99", "x.9999999999", ".1", "-20261001",

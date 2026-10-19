@@ -30,15 +30,15 @@ func FuzzOwn(f *testing.F) {
 		f.Add([]byte(bl.line))
 	}
 	for _, seed := range []string{
-		"2025-2-15 12:34:5:123 x", "Dec 10 07:49:50.123 x", "2025-12-10 07:49:50 UTC [123]:",
-		"2025-12-10 12:34:56,123", "2026-10-06T12:34:56.123+02:00", "[1765375204574]",
+		"2031-3-7 12:34:5:123 x", "Dec 17 07:49:50.123 x", "2031-12-17 07:49:50 UTC [123]:",
+		"2031-12-17 12:34:56,123", "2026-10-06T12:34:56.123+02:00", "[1955257204217]",
 		"2026-10-06 12:34:56:12", "06/10/69 14:34:56", "10/06/2026 12:00:00 AM", "",
 	} {
 		f.Add([]byte(seed))
 	}
 	parsers := make([]*Parser, 0, 16)
 	for _, format := range allFormats() {
-		parsers = append(parsers, mustParser(f, format, mtime2025))
+		parsers = append(parsers, mustParser(f, format, mtime2031))
 	}
 	f.Fuzz(func(t *testing.T, line []byte) {
 		for _, p := range parsers {
@@ -91,7 +91,7 @@ var roundTripLayouts = []struct {
 // that instant (zoned layouts in a zoned file) or to its wall-clock
 // reading (the rest, and a zoned layout in a zone-less file).
 func FuzzOwnRoundTrip(f *testing.F) {
-	f.Add(int64(1765353000123), int16(0))
+	f.Add(int64(1955260200123), int16(0))
 	f.Add(int64(1709208000000), int16(120))  // 2024-02-29
 	f.Add(int64(1767225599999), int16(-330)) // last ms of 2025
 	f.Add(int64(950000000000), int16(0))     // 2000-02-08: 9 digits of epoch seconds
@@ -125,11 +125,11 @@ func FuzzOwnRoundTrip(f *testing.F) {
 		}
 		zonedLine := instant.Format("2006-01-02T15:04:05.000Z07:00") + " msg"
 		wantWall := Stamp{Ms: wallMs(instant), Zoned: true, OffsetMinutes: offset}
-		if got, ok := mustParser(t, isoAnchored, mtime2025).Own([]byte(zonedLine)); !ok || got != wantWall {
+		if got, ok := mustParser(t, isoAnchored, mtime2031).Own([]byte(zonedLine)); !ok || got != wantWall {
 			t.Fatalf("zone-less file %q: got %+v,%t; want %+v", zonedLine, got, ok, wantWall)
 		}
 		epochMs := fuzzEpochMs(ms)
-		p := mustParser(t, epochAnchored, mtime2025)
+		p := mustParser(t, epochAnchored, mtime2031)
 		for _, line := range []string{
 			fmt.Sprintf("%d.%03d x", epochMs/1000, epochMs%1000),
 			fmt.Sprintf("[%d] x", epochMs),

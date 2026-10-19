@@ -15,9 +15,9 @@ func TestOwn_SkipsAByteOrderMark(t *testing.T) {
 		{"anchored ignores a space after the mark", isoAnchored, "\xEF\xBB\xBF 2026-10-06 12:34:56 x", Stamp{}, false},
 		{"windowed after the mark", isoWindowed, "\xEF\xBB\xBFabcd 2026-10-06 12:34:56 x", ts, true},
 		{"a mark alone is no timestamp", isoAnchored, "\xEF\xBB\xBF", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 
-	p := mustParser(t, isoAnchored, mtime2025)
+	p := mustParser(t, isoAnchored, mtime2031)
 	_, span, ok := p.Locate([]byte("\xEF\xBB\xBF2026-10-06 12:34:56 x"))
 	if !ok || span.Start != 3 || span.End != 3+len("2026-10-06 12:34:56") {
 		t.Errorf("Locate after a mark: span %+v, %t; want 3-22", span, ok)

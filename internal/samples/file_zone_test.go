@@ -57,8 +57,8 @@ func requireFirstLineStamp(t *testing.T, resp *rxtypes.SamplesResponse, value st
 // in the file zone too. Every copy answers the same, cold and indexed.
 func TestFileZone_ZonelessFileReadsItsWallClockInTheZone(t *testing.T) {
 	t.Setenv("RX_LOG_TZ", "Europe/Berlin") // the file zone takes its place
-	lines := zonedLines(20, timeBase, "")  // 2025-12-10 07:30:00 … 07:30:19
-	values := []string{"2025-12-09T22:30:03Z", "2025-12-10T07:30:03", "2025-12-10T07:30:03Z"}
+	lines := zonedLines(20, timeBase, "")  // 2031-12-17 07:30:00 … 07:30:19
+	values := []string{"2031-12-16T22:30:03Z", "2031-12-17T07:30:03", "2031-12-17T07:30:03Z"}
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: values, zone: zoneNamed(t, "Asia/Tokyo")})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -66,7 +66,7 @@ func TestFileZone_ZonelessFileReadsItsWallClockInTheZone(t *testing.T) {
 	// 07:30:03 in Tokyo is 22:30:03 UTC the day before; 07:30:03 UTC is
 	// 16:30:03 in Tokyo, after the last line.
 	requireLines(t, resp, map[string]int64{values[0]: 4, values[1]: 4, values[2]: -1})
-	requireFirstLineStamp(t, resp, values[0], msOf(t, "2025-12-09T22:30:03Z"))
+	requireFirstLineStamp(t, resp, values[0], msOf(t, "2031-12-16T22:30:03Z"))
 	requireTimeFormat(t, resp, rxtypes.SamplesTimeFormat{Format: "iso", HasZone: false, AssumedZone: "Asia/Tokyo"})
 }
 
@@ -74,7 +74,7 @@ func TestFileZone_ZonelessFileReadsItsWallClockInTheZone(t *testing.T) {
 func TestFileZone_QueryZoneStillReadsAZonelessQuery(t *testing.T) {
 	t.Setenv("RX_QUERY_TZ", "UTC")
 	lines := zonedLines(20, timeBase, "")
-	values := []string{"2025-12-09T22:30:03", "2025-12-10T07:30:03"}
+	values := []string{"2031-12-16T22:30:03", "2031-12-17T07:30:03"}
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: values, zone: zoneNamed(t, "Asia/Tokyo")})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -86,8 +86,8 @@ func TestFileZone_QueryZoneStillReadsAZonelessQuery(t *testing.T) {
 // read as UTC and the +02:00 ignored. time_format keeps the file's
 // has_zone. Every copy answers the same, cold and indexed.
 func TestFileZone_ZonedFileIgnoresTheZoneItsLinesWrite(t *testing.T) {
-	lines := zonedLines(20, timeBase, "+02:00") // 2025-12-10T07:30:00+02:00 …
-	values := []string{"2025-12-10T07:30:03Z", "2025-12-10T07:30:03", "2025-12-10T05:30:03Z"}
+	lines := zonedLines(20, timeBase, "+02:00") // 2031-12-17T07:30:00+02:00 …
+	values := []string{"2031-12-17T07:30:03Z", "2031-12-17T07:30:03", "2031-12-17T05:30:03Z"}
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: values, zone: zoneNamed(t, "UTC")})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)

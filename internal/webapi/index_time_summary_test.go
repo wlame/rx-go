@@ -21,7 +21,7 @@ import (
 func TestIndexAnswers_CarryTheTimeSummary(t *testing.T) {
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
 	root := t.TempDir()
-	first := time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC)
+	first := time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC)
 	var timed strings.Builder
 	for i := 0; i < 400; i++ {
 		at := first.Add(time.Duration(i) * time.Second)

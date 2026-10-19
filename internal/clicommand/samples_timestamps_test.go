@@ -16,11 +16,11 @@ import (
 func timedLogFixture(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "app.log")
-	text := "2025-12-10 12:34:55,000 INFO LINE 1\n" +
-		"2025-12-10 12:34:56,123 ERROR LINE 2\n" +
+	text := "2031-12-17 12:34:55,000 INFO LINE 1\n" +
+		"2031-12-17 12:34:56,123 ERROR LINE 2\n" +
 		"Traceback LINE 3\n" +
-		"2025-12-10 12:34:57,000 INFO LINE 4\n" +
-		"2025-12-10 12:34:58,000 INFO LINE 5\n"
+		"2031-12-17 12:34:57,000 INFO LINE 4\n" +
+		"2031-12-17 12:34:58,000 INFO LINE 5\n"
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -32,7 +32,7 @@ func timedLogFixture(t *testing.T) string {
 // build.
 func TestSamples_TimestampsByValue(t *testing.T) {
 	path := timedLogFixture(t)
-	values := []string{"2025-12-10 12:34:56,123", "2025-12-10T12:34:56..2025-12-10T12:34:57"}
+	values := []string{"2031-12-17 12:34:56,123", "2031-12-17T12:34:56..2031-12-17T12:34:57"}
 	got := samplesanswer.ColdAndIndexed(t, path, 0, func(t testing.TB) any {
 		var buf bytes.Buffer
 		err := runSamples(&buf, samplesParams{path: path, timestamps: values, ctxLines: 1, jsonOutput: true})
@@ -70,20 +70,20 @@ func TestSamples_TimestampsHumanOutput(t *testing.T) {
 	var buf bytes.Buffer
 	stderr := captureStderr(t)
 	err := runSamples(&buf, samplesParams{
-		path: path, timestamps: []string{"2025-12-10 12:34:57,000", "2025-12-10 12:34:55,500", "2026-01-01"},
+		path: path, timestamps: []string{"2031-12-17 12:34:57,000", "2031-12-17 12:34:55,500", "2032-01-08"},
 		ctxLines: 0, colorFlag: "never",
 	})
 	if err != nil {
 		t.Fatalf("runSamples: %v", err)
 	}
 	out := buf.String()
-	first := strings.Index(out, "=== "+path+":2 @ 2025-12-10 12:34:55,500 ===")
-	second := strings.Index(out, "=== "+path+":4 @ 2025-12-10 12:34:57,000 ===")
-	missing := strings.Index(out, "=== "+path+":-1 @ 2026-01-01 ===")
+	first := strings.Index(out, "=== "+path+":2 @ 2031-12-17 12:34:55,500 ===")
+	second := strings.Index(out, "=== "+path+":4 @ 2031-12-17 12:34:57,000 ===")
+	missing := strings.Index(out, "=== "+path+":-1 @ 2032-01-08 ===")
 	if first < 0 || second < first || missing < second {
 		t.Fatalf("headings missing or out of line order:\n%s", out)
 	}
-	if !strings.Contains(stderr(), "Warning: no line at or after 2026-01-01 in the file.") {
+	if !strings.Contains(stderr(), "Warning: no line at or after 2032-01-08 in the file.") {
 		t.Errorf("stderr lacks the warning:\n%s", stderr())
 	}
 }
@@ -133,7 +133,7 @@ func TestSamples_LineTimestampsInJSON(t *testing.T) {
 	if err := json.Unmarshal(got.(json.RawMessage), &answer); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	line2, line4 := int64(1765370096123), int64(1765370097000) // 2025-12-10 12:34:56.123 and 12:34:57 UTC
+	line2, line4 := int64(1955277296123), int64(1955277297000) // 2031-12-17 12:34:56.123 and 12:34:57 UTC
 	want := map[string][]int64{"3": {line2}, "2-4": {line2, line2, line4}}
 	for key, values := range want {
 		got := answer.LineTimestamps[key]

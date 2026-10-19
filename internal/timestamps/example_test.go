@@ -10,11 +10,11 @@ import (
 // A postgres log: few lines carry a timestamp, but those that do start
 // with it, and its zone word MST is not one the package converts.
 func ExampleDetect() {
-	sample := []byte("2025-12-10 07:00:30 MST [4242]: LOG:  duration: 97.314 ms  plan:\n" +
+	sample := []byte("2031-12-17 07:00:30 MST [4242]: LOG:  duration: 97.314 ms  plan:\n" +
 		"\tQuery Text: select 1\n" +
-		"2025-12-10 07:00:31 MST [4242]: LOG:  duration: 0.042 ms\n" +
+		"2031-12-17 07:00:31 MST [4242]: LOG:  duration: 0.042 ms\n" +
 		"\tQuery Text: select 2\n" +
-		"2025-12-10 07:00:32 MST [4242]: LOG:  checkpoint starting\n")
+		"2031-12-17 07:00:32 MST [4242]: LOG:  checkpoint starting\n")
 	f, ok := timestamps.Detect(sample)
 	fmt.Println(ok, f.Family, f.Anchored, f.HasZone)
 	// Output: true iso true false
@@ -49,8 +49,8 @@ func ExampleResolve() {
 		panic(err)
 	}
 	ctx := timestamps.ResolveContext{
-		FirstMs: time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC).UnixMilli(),
-		LastMs:  time.Date(2025, 12, 10, 20, 0, 0, 0, time.UTC).UnixMilli(),
+		FirstMs: time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC).UnixMilli(),
+		LastMs:  time.Date(2031, 12, 17, 20, 0, 0, 0, time.UTC).UnixMilli(),
 		HasSpan: true,
 	}
 	fmt.Println(q.NeedsSpan())
@@ -71,6 +71,6 @@ func ExampleResolve() {
 	fmt.Println(r.Range, show(r.Start), show(r.End))
 	// Output:
 	// true
-	// true 2025-12-10 14:33:12.000 2025-12-10 14:35:00.000
-	// true 2025-12-10 12:33:12.000 2025-12-10 12:35:00.000
+	// true 2031-12-17 14:33:12.000 2031-12-17 14:35:00.000
+	// true 2031-12-17 12:33:12.000 2031-12-17 12:35:00.000
 }

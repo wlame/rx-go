@@ -25,8 +25,8 @@ import (
 const timeIndexStep = 256
 
 // timeBase is the first timestamp of the generated logs:
-// 2025-12-10 07:30:00 UTC.
-var timeBase = time.Date(2025, 12, 10, 7, 30, 0, 0, time.UTC).UnixMilli()
+// 2031-12-17 07:30:00 UTC.
+var timeBase = time.Date(2031, 12, 17, 7, 30, 0, 0, time.UTC).UnixMilli()
 
 // timedLine is one line of a generated log and the timestamp written on
 // it, in ms, or -1 for a line without one.
@@ -36,7 +36,7 @@ type timedLine struct {
 }
 
 // isoLines writes lines whose timestamps are ms values, in the shape of
-// an ISO log with milliseconds (`2025-12-10 07:30:00.000 INFO LINE n`);
+// an ISO log with milliseconds (`2031-12-17 07:30:00.000 INFO LINE n`);
 // a value of -1 gives a continuation line without a timestamp. Every
 // line says its number, so a wrong line is visible in a failure.
 func isoLines(values []int64) []timedLine {
@@ -216,10 +216,10 @@ func TestTimestamps_OrderedFile(t *testing.T) {
 		iso(timeBase - 3_600_000),   // an hour before the first line
 		iso(timeBase + 59_001),      // after the last line
 		iso(timeBase + 2500),        // after line 3, across the traceback of lines 4 and 5
-		"2025-12-10 07:30:10.000",   // the file's own format, line 11
-		"[2025-12-10 07:30:10.000]", // in brackets
-		"1765351813000",             // epoch milliseconds: 07:30:13, line 14 is a continuation, so 16
-		"2025-12-10T07:30:13Z",      // an instant: the zone-less file is read in RX_LOG_TZ, UTC
+		"2031-12-17 07:30:10.000",   // the file's own format, line 11
+		"[2031-12-17 07:30:10.000]", // in brackets
+		"1955259013000",             // epoch milliseconds: 07:30:13, line 14 is a continuation, so 16
+		"2031-12-17T07:30:13Z",      // an instant: the zone-less file is read in RX_LOG_TZ, UTC
 	}
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: values, before: 2, after: 2})
 	if err != nil {
@@ -310,9 +310,9 @@ func TestTimestamps_Ranges(t *testing.T) {
 
 // `..14:35:15` ends at 14:35:15.000: a line at 14:35:15.001 is after it.
 func TestTimestamps_RangeEndIsInclusiveToTheMillisecond(t *testing.T) {
-	at := time.Date(2025, 12, 10, 14, 35, 15, 0, time.UTC).UnixMilli()
+	at := time.Date(2031, 12, 17, 14, 35, 15, 0, time.UTC).UnixMilli()
 	lines := isoLines([]int64{at - 1, at, at + 1, at + 2})
-	value := "..2025-12-10 14:35:15"
+	value := "..2031-12-17 14:35:15"
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: []string{value}})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -332,17 +332,17 @@ func TestTimestamps_TimeOfDay(t *testing.T) {
 	}
 	requireLines(t, resp, map[string]int64{"07:30:05": 6, "07:30:05..07:30:07": 6})
 
-	midnight := time.Date(2025, 12, 10, 23, 59, 58, 0, time.UTC).UnixMilli()
+	midnight := time.Date(2031, 12, 17, 23, 59, 58, 0, time.UTC).UnixMilli()
 	twoDays := isoLines([]int64{midnight, midnight + 1000, midnight + 2000, midnight + 3000})
 	_, err = answerByTime(t, textOf(twoDays), timeRequest{values: []string{"00:00:01"}})
-	if err == nil || !strings.Contains(err.Error(), "2025-12-10") || !strings.Contains(err.Error(), "2025-12-11") {
-		t.Fatalf("two days: %v; want a refusal naming 2025-12-10 and 2025-12-11", err)
+	if err == nil || !strings.Contains(err.Error(), "2031-12-17") || !strings.Contains(err.Error(), "2031-12-18") {
+		t.Fatalf("two days: %v; want a refusal naming 2031-12-17 and 2031-12-18", err)
 	}
 }
 
 // A refused time-of-day query is a usage error.
 func TestTimestamps_TimeOfDayOnTwoDaysIsAUsageError(t *testing.T) {
-	midnight := time.Date(2025, 12, 10, 23, 59, 58, 0, time.UTC).UnixMilli()
+	midnight := time.Date(2031, 12, 17, 23, 59, 58, 0, time.UTC).UnixMilli()
 	path := filepath.Join(t.TempDir(), "app.log")
 	writeFile(t, path, textOf(isoLines([]int64{midnight, midnight + 1000, midnight + 2000, midnight + 3000})))
 	_, err := askByTime(path, timeRequest{values: []string{"00:00:01"}})
@@ -369,13 +369,13 @@ func TestTimestamps_Zones(t *testing.T) {
 	t.Run("zoned file", func(t *testing.T) {
 		lines := zonedLines(20, timeBase, "+02:00")
 		resp, err := answerByTime(t, textOf(lines), timeRequest{values: []string{
-			"2025-12-10T05:30:03Z", "2025-12-10T07:30:03", "2025-12-10T07:30:03+02:00",
+			"2031-12-17T05:30:03Z", "2031-12-17T07:30:03", "2031-12-17T07:30:03+02:00",
 		}})
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
 		requireLines(t, resp, map[string]int64{
-			"2025-12-10T05:30:03Z": 4, "2025-12-10T07:30:03": 4, "2025-12-10T07:30:03+02:00": 4,
+			"2031-12-17T05:30:03Z": 4, "2031-12-17T07:30:03": 4, "2031-12-17T07:30:03+02:00": 4,
 		})
 		want := rxtypes.SamplesTimeFormat{Format: "iso", HasZone: true, AssumedZone: "UTC"}
 		if resp.TimeFormat == nil || *resp.TimeFormat != want {
@@ -387,7 +387,7 @@ func TestTimestamps_Zones(t *testing.T) {
 		wall int64
 		z    string
 	}{
-		{"zone-less file in winter", timeBase, "2025-12-10T06:30:03Z"},
+		{"zone-less file in winter", timeBase, "2031-12-17T06:30:03Z"},
 		{"zone-less file in summer", time.Date(2025, 7, 1, 7, 30, 0, 0, time.UTC).UnixMilli(), "2025-07-01T05:30:03Z"},
 	} {
 		t.Run(season.name, func(t *testing.T) {
@@ -409,11 +409,11 @@ func TestTimestamps_Zones(t *testing.T) {
 		t.Cleanup(func() { time.Local = previous })
 		t.Setenv("RX_QUERY_TZ", "local")
 		lines := zonedLines(20, timeBase, "")
-		resp, err := answerByTime(t, textOf(lines), timeRequest{values: []string{"2025-12-10T10:30:03"}})
+		resp, err := answerByTime(t, textOf(lines), timeRequest{values: []string{"2031-12-17T10:30:03"}})
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
-		requireLines(t, resp, map[string]int64{"2025-12-10T10:30:03": 4})
+		requireLines(t, resp, map[string]int64{"2031-12-17T10:30:03": 4})
 	})
 }
 
@@ -427,17 +427,17 @@ type logShape struct {
 
 // logShapes are line shapes real logs write.
 var logShapes = []logShape{
-	{"iso milliseconds", func(n int) string { return fmt.Sprintf("2025-12-10 07:49:%02d.%03d INFO LINE %d", n, n*7, n) },
-		func(n int) string { return fmt.Sprintf("2025-12-10 07:49:%02d.%03d", n, n*7) }},
-	{"one-digit fields", func(n int) string { return fmt.Sprintf("2025-2-15 12:34:%d:%d [main] LINE %d", n, n*7, n) },
-		func(n int) string { return fmt.Sprintf("2025-2-15 12:34:%d:%d", n, n*7) }},
-	{"syslog", func(n int) string { return fmt.Sprintf("Dec 10 07:49:%02d.%03d host app: LINE %d", n, n*7, n) },
-		func(n int) string { return fmt.Sprintf("Dec 10 07:49:%02d.%03d", n, n*7) }},
+	{"iso milliseconds", func(n int) string { return fmt.Sprintf("2031-12-17 07:49:%02d.%03d INFO LINE %d", n, n*7, n) },
+		func(n int) string { return fmt.Sprintf("2031-12-17 07:49:%02d.%03d", n, n*7) }},
+	{"one-digit fields", func(n int) string { return fmt.Sprintf("2031-3-7 12:34:%d:%d [main] LINE %d", n, n*7, n) },
+		func(n int) string { return fmt.Sprintf("2031-3-7 12:34:%d:%d", n, n*7) }},
+	{"syslog", func(n int) string { return fmt.Sprintf("Dec 17 07:49:%02d.%03d host app: LINE %d", n, n*7, n) },
+		func(n int) string { return fmt.Sprintf("Dec 17 07:49:%02d.%03d", n, n*7) }},
 	{"postgresql", func(n int) string {
-		return fmt.Sprintf("2025-12-10 07:49:%02d UTC [42]: LINE %d\n\tplan of LINE %d", n, 2*n-1, 2*n-1)
-	}, func(n int) string { return fmt.Sprintf("2025-12-10 07:49:%02d UTC", n) }},
-	{"python logging", func(n int) string { return fmt.Sprintf("2025-12-10 07:49:%02d,%03d - app - LINE %d", n, n*7, n) },
-		func(n int) string { return fmt.Sprintf("2025-12-10 07:49:%02d,%03d", n, n*7) }},
+		return fmt.Sprintf("2031-12-17 07:49:%02d UTC [42]: LINE %d\n\tplan of LINE %d", n, 2*n-1, 2*n-1)
+	}, func(n int) string { return fmt.Sprintf("2031-12-17 07:49:%02d UTC", n) }},
+	{"python logging", func(n int) string { return fmt.Sprintf("2031-12-17 07:49:%02d,%03d - app - LINE %d", n, n*7, n) },
+		func(n int) string { return fmt.Sprintf("2031-12-17 07:49:%02d,%03d", n, n*7) }},
 }
 
 // A timestamp copied from a line of each log shape finds that line.
@@ -470,7 +470,7 @@ func TestTimestamps_CopiedTimestampFindsItsLine(t *testing.T) {
 func TestTimestamps_FileWithoutTimestamps(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "plain.txt")
 	writeFile(t, path, []byte(strings.Repeat("no time here\n", 50)))
-	_, err := askByTime(path, timeRequest{values: []string{"2025-12-10T07:30:00"}})
+	_, err := askByTime(path, timeRequest{values: []string{"2031-12-17T07:30:00"}})
 	if !errors.Is(err, ErrNoTimeFormat) || !IsUsageError(err) {
 		t.Fatalf("err = %v; want ErrNoTimeFormat as a usage error", err)
 	}

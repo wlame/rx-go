@@ -18,7 +18,7 @@ import (
 func numberedText(n int) []byte {
 	var b bytes.Buffer
 	for i := 1; i <= n; i++ {
-		fmt.Fprintf(&b, "LINE %d 2025-12-10 07:00:00.000 INFO request served in %d ms\n", i, i%997)
+		fmt.Fprintf(&b, "LINE %d 2031-12-17 07:00:00.000 INFO request served in %d ms\n", i, i%997)
 	}
 	return b.Bytes()
 }

@@ -224,7 +224,7 @@ func TestDecodeFrame_RefusesAFrameTooLargeToHoldAsTooLargeNotDamaged(t *testing.
 // file is read as the zstd stream it also is. The same text in frames
 // within the limit keeps its table.
 func TestReadSeekTable_DoesNotUseATableWithAFrameAboveTheLimit(t *testing.T) {
-	line := []byte("2025-12-10 07:00:00.000 INFO same line again\n")
+	line := []byte("2031-12-17 07:00:00.000 INFO same line again\n")
 	text := bytes.Repeat(line, (compression.WindowLimit+1<<20)/len(line))
 	encode := func(frameSize int) []byte {
 		var out bytes.Buffer

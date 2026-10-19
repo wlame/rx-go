@@ -21,8 +21,8 @@ var utcLogs = []string{"RX_LOG_TZ="}
 func timeRangeFixture(t *testing.T) (dir, timed, gz, plain, binary string) {
 	t.Helper()
 	dir = t.TempDir()
-	text := []byte("starting\n2025-12-10 07:00:04.574 INFO LINE 2\n2025-12-10 07:00:05.000 INFO LINE 3\n" +
-		"2025-12-10 07:59:59.390 INFO LINE 4\n\tat frame LINE 5\n")
+	text := []byte("starting\n2031-12-17 07:00:04.217 INFO LINE 2\n2031-12-17 07:00:05.000 INFO LINE 3\n" +
+		"2031-12-17 07:59:59.640 INFO LINE 4\n\tat frame LINE 5\n")
 	var compressed bytes.Buffer
 	w := gzip.NewWriter(&compressed)
 	_, _ = w.Write(text)
@@ -53,8 +53,8 @@ func TestTimeRange_HumanOutputIsOneLinePerFile(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
 	want := []string{
-		timed + "  iso  2025-12-10 07:00:04.574 .. 2025-12-10 07:59:59.390  UTC  scan",
-		gz + "  iso  2025-12-10 07:00:04.574 .. 2025-12-10 07:59:59.390  UTC  index",
+		timed + "  iso  2031-12-17 07:00:04.217 .. 2031-12-17 07:59:59.640  UTC  scan",
+		gz + "  iso  2031-12-17 07:00:04.217 .. 2031-12-17 07:59:59.640  UTC  index",
 		plain + "  no timestamps  scan",
 	}
 	if got := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
@@ -72,8 +72,8 @@ func TestTimeRange_JSONShapes(t *testing.T) {
 	if code != 0 || json.Unmarshal([]byte(stdout), &one) != nil {
 		t.Fatalf("one path: exit %d, stdout %q, stderr %s", code, stdout, stderr)
 	}
-	if one["first_ms"] != float64(1765350004574) || one["last_ms"] != float64(1765353599390) ||
-		one["example"] != "2025-12-10 07:00:04.574" || one["display_zone"] != "UTC" ||
+	if one["first_ms"] != float64(1955257204217) || one["last_ms"] != float64(1955260799640) ||
+		one["example"] != "2031-12-17 07:00:04.217" || one["display_zone"] != "UTC" ||
 		one["cli_command"] != "rx time-range "+timed {
 		t.Fatalf("answer %v", one)
 	}

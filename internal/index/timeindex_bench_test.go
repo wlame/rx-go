@@ -39,7 +39,7 @@ const (
 )
 
 // threadedLogStart is the first timestamp of a generated threaded log.
-var threadedLogStart = time.Date(2025, 12, 10, 7, 0, 4, 574_000_000, time.UTC)
+var threadedLogStart = time.Date(2031, 12, 17, 7, 0, 4, 217_000_000, time.UTC)
 
 // threadedLogStamps returns n timestamps in ms, in line order, as a log
 // that many threads write has them (see risePercent): each line rises
@@ -68,7 +68,7 @@ func threadedLogStamps(n int, seed uint64) []int64 {
 
 // threadedLogLines writes each timestamp as a line of an application
 // log with ISO timestamps to the millisecond, its line break included:
-// `2025-12-10 07:00:04.574 INFO [worker-3] c.e.Gateway - request served
+// `2031-12-17 07:00:04.217 INFO [worker-3] c.e.Gateway - request served
 // in 12 ms`.
 func threadedLogLines(stamps []int64) [][]byte {
 	lines := make([][]byte, len(stamps))

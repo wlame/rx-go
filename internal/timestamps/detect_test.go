@@ -66,11 +66,11 @@ func detectCases() []detectCase {
 	// tab-led query-plan lines, one of which quotes a date.
 	postgres := concat(
 		repeat(4, func(i int) string {
-			return fmt.Sprintf("2025-12-10 07:00:3%d MST [4242]: [12-1] user=app,db=orders LOG:  duration: 97.314 ms  plan:", i)
+			return fmt.Sprintf("2031-12-17 07:00:3%d MST [4242]: [12-1] user=app,db=orders LOG:  duration: 97.314 ms  plan:", i)
 		}),
 		repeat(77, func(i int) string {
 			if i == 5 {
-				return "\t  Filter: (created_at > '2025-12-01 00:00:00'::timestamp)"
+				return "\t  Filter: (created_at > '2031-12-08 00:00:00'::timestamp)"
 			}
 			return fmt.Sprintf("\t  ->  Seq Scan on t%d  (cost=0.00..35.50 rows=2550 width=4)", i)
 		}),
@@ -78,7 +78,7 @@ func detectCases() []detectCase {
 	// An application log: an ISO timestamp at column 0 and the same
 	// moment as epoch milliseconds in brackets on every line.
 	bracketedEpoch := repeat(50, func(i int) string {
-		return fmt.Sprintf("2025-12-10 07:00:04.%03d [1765375204%03d] [Worker-3] INFO Pool  Waiting", i, i)
+		return fmt.Sprintf("2031-12-17 07:00:04.%03d [1955257204%03d] [Worker-3] INFO Pool  Waiting", i, i)
 	})
 	jsonLines := repeat(10, func(i int) string {
 		if i == 3 {
@@ -117,7 +117,7 @@ func detectCases() []detectCase {
 		repeat(3, func(i int) string { return fmt.Sprintf("Oct  6 12:34:5%d host x", i) }),
 		repeat(400, func(i int) string { return fmt.Sprintf("plain text line %d", i) }),
 	)
-	pureSyslog := repeat(50, func(i int) string { return fmt.Sprintf("Dec 10 07:49:%02d.123 host app[42]: x", i) })
+	pureSyslog := repeat(50, func(i int) string { return fmt.Sprintf("Dec 17 07:49:%02d.123 host app[42]: x", i) })
 	// Three syslog lines at column 0 beat ten lines with a CLF time
 	// further in.
 	anchoredBeatsWindowed := concat(
@@ -142,7 +142,7 @@ func detectCases() []detectCase {
 		repeat(2, func(i int) string { return fmt.Sprintf("2026-10-06T12:34:5%dZ x", i) }),
 		repeat(2, func(i int) string { return fmt.Sprintf("2026-10-06 12:34:5%d x", i) }),
 	)
-	crlf := repeat(5, func(i int) string { return fmt.Sprintf("Dec 10 07:49:5%d.123 x\r", i) })
+	crlf := repeat(5, func(i int) string { return fmt.Sprintf("Dec 17 07:49:5%d.123 x\r", i) })
 
 	return []detectCase{
 		{"postgres: few anchored lines among tab-led ones", sample(postgres...), isoAnchored, true},
@@ -171,7 +171,7 @@ func detectCases() []detectCase {
 		{"has_zone when most lines carry a zone", sample(zonedMajority...), Format{Family: FamilyISO, Anchored: true, HasZone: true}, true},
 		{"no has_zone at exactly half", sample(zonedHalf...), isoAnchored, true},
 		{"CRLF lines", sample(crlf...), syslogAnchored, true},
-		{"no final newline", []byte("Dec 10 07:49:50 a\nDec 10 07:49:51 b\nDec 10 07:49:52 c"), syslogAnchored, true},
+		{"no final newline", []byte("Dec 17 07:49:50 a\nDec 17 07:49:51 b\nDec 17 07:49:52 c"), syslogAnchored, true},
 		{"empty", nil, Format{}, false},
 	}
 }
@@ -215,7 +215,7 @@ func TestDetect_LockedSlashOrder(t *testing.T) {
 	if !ok || f.DayFirst == nil || !*f.DayFirst {
 		t.Fatalf("Detect = %s, %t; want day-first slash", formatString(f), ok)
 	}
-	p := mustParser(t, f, mtime2025)
+	p := mustParser(t, f, mtime2031)
 	if s, ok := p.Own([]byte("10/13/2026 12:34:56 d")); ok {
 		t.Fatalf("a month-first line in a day-first file read as %+v", s)
 	}
@@ -240,7 +240,7 @@ func BenchmarkDetect(b *testing.B) {
 	for size := 0; size < SampleBytes; {
 		line := fmt.Sprintf("\t  ->  Seq Scan on t%d  (cost=0.00..35.50 rows=2550 width=4) Filter: (x > 42) and (y < 17) and z is not null", size)
 		if len(lines)%20 == 0 {
-			line = "2025-12-10 07:00:30 MST [4242]: [12-1] user=app,db=orders LOG:  duration: 97.314 ms  plan:"
+			line = "2031-12-17 07:00:30 MST [4242]: [12-1] user=app,db=orders LOG:  duration: 97.314 ms  plan:"
 		}
 		lines = append(lines, line)
 		size += len(line) + 1

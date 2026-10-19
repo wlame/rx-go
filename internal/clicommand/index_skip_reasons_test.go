@@ -102,7 +102,7 @@ const archiveReason = "not a text file: a NUL byte in the first 8 KiB of its dec
 // rather than failing the command.
 func TestIndex_JSONSkipsAFileThatNeedsMoreThanTheLimitToDecode(t *testing.T) {
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
-	text := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO a line\n"), 1000)
+	text := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO a line\n"), 1000)
 	path := filepath.Join(t.TempDir(), "big-dictionary.log.xz")
 	body := xzfile.WithDictionaryCode(t, xzfile.Encode(t, text, xz.WriterConfig{}), 0, 32)
 	if err := os.WriteFile(path, body, 0o600); err != nil {

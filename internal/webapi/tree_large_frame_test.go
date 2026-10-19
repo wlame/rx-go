@@ -25,7 +25,7 @@ import (
 func largeFrameDir(t *testing.T) string {
 	t.Helper()
 	const frameBytes = 256 << 20
-	line := []byte("2025-12-10 07:00:00.000 INFO same line again\n")
+	line := []byte("2031-12-17 07:00:00.000 INFO same line again\n")
 	text := bytes.Repeat(line, frameBytes/len(line))
 
 	var rxEncoded bytes.Buffer

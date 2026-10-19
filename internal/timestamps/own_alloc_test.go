@@ -11,7 +11,7 @@ import "testing"
 // TestOwn_AllocatesNothing guards the per-line path of an index build.
 func TestOwn_AllocatesNothing(t *testing.T) {
 	for _, bl := range ownBenchLines {
-		p := mustParser(t, bl.format, mtime2025)
+		p := mustParser(t, bl.format, mtime2031)
 		line := []byte(bl.line)
 		if allocs := testing.AllocsPerRun(100, func() { p.Own(line) }); allocs != 0 {
 			t.Errorf("%s: Own allocates %.1f times per call; want 0", bl.format.Family, allocs)

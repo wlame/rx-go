@@ -23,7 +23,7 @@ import (
 const largeFrameBytes = 256 << 20
 
 // largeFrameLine is the one line the large-frame text repeats.
-var largeFrameLine = []byte("2025-12-10 07:00:00.000 INFO same line again\n")
+var largeFrameLine = []byte("2031-12-17 07:00:00.000 INFO same line again\n")
 
 // largeFrameText is largeFrameBytes of text, as whole lines.
 func largeFrameText() []byte {

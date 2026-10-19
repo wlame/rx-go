@@ -28,8 +28,8 @@ import (
 // the one line that differs, at its end, so a search must read all of
 // the text to find it.
 var (
-	overLimitLine = []byte("2025-12-10 07:00:00.000 INFO same line again\n")
-	lastLine      = []byte("2025-12-10 07:00:01.000 WARN NEEDLE at the very end\n")
+	overLimitLine = []byte("2031-12-17 07:00:00.000 INFO same line again\n")
+	lastLine      = []byte("2031-12-17 07:00:01.000 WARN NEEDLE at the very end\n")
 )
 
 // overLimitText is a little more text than compression.WindowLimit,
@@ -216,7 +216,7 @@ func lineNumbers(matches []rxtypes.Match) []int64 {
 func TestTraceSamplesAndIndexRefuseAFileThatNeedsMoreThanTheLimit(t *testing.T) {
 	requireRipgrep(t)
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
-	small := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO NEEDLE in a small file\n"), 8_000) // 400 KiB
+	small := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO NEEDLE in a small file\n"), 8_000) // 400 KiB
 	over := overLimitText()
 	files := map[string][]byte{
 		"seekable, single segment":    seekablefile.EncodeSingleSegment(t, [][]byte{over}),
@@ -270,7 +270,7 @@ func TestTraceReadsZstdLong27AndSkipsZstdLong28(t *testing.T) {
 	if _, err := exec.LookPath("zstd"); err != nil {
 		t.Skip("zstd is not installed")
 	}
-	text := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO NEEDLE in a long-window file\n"), 20_000)
+	text := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO NEEDLE in a long-window file\n"), 20_000)
 	for _, tc := range []struct {
 		flag    string
 		skipped bool
@@ -303,7 +303,7 @@ func TestTraceReadsZstdLong27AndSkipsZstdLong28(t *testing.T) {
 // part of the file as a smaller file.
 func TestTraceKeepsNoMatchOfAStreamWhoseLaterFrameNeedsMoreThanTheLimit(t *testing.T) {
 	requireRipgrep(t)
-	small := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO NEEDLE before the large frame\n"), 4_000)
+	small := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO NEEDLE before the large frame\n"), 4_000)
 	body := slices.Concat(zstdStream(t, small, 1<<20), zstdStream(t, small, 256<<20))
 	path := writeFixture(t, "two-frames.log.zst", body)
 	resp := traceOnce(t, path, []string{"NEEDLE"}, Options{NoCache: true})

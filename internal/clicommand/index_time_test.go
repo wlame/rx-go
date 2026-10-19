@@ -55,13 +55,13 @@ func TestIndexInfo_ShowsTheTimeSection(t *testing.T) {
 		{
 			name: "no zone",
 			stamps: []string{
-				"2025-12-10 07:00:04.574", "2025-12-10 07:00:09.000",
-				"2025-12-10 07:00:06.500", "2025-12-10 07:00:10.250",
+				"2031-12-17 07:00:04.217", "2031-12-17 07:00:09.000",
+				"2031-12-17 07:00:06.500", "2031-12-17 07:00:10.250",
 			},
 			want: []string{
 				"  time_format: iso, at the start of each line, no zone, read as UTC\n",
-				"  first_timestamp: 2025-12-10 07:00:04.574 (line 1)\n",
-				"  last_timestamp: 2025-12-10 07:00:10.250 (line 5)\n",
+				"  first_timestamp: 2031-12-17 07:00:04.217 (line 1)\n",
+				"  last_timestamp: 2031-12-17 07:00:10.250 (line 5)\n",
 				"  timestamped_lines: 4\n",
 				"  backward_steps: 1 (largest 2500 ms)\n",
 			},
@@ -110,7 +110,7 @@ func TestIndexInfo_SaysWhenNoTimestampFormatIsRecognized(t *testing.T) {
 // max_before included, and null for a file without timestamps.
 func TestIndexJSON_CarriesTheTimeSection(t *testing.T) {
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
-	timed := writeTimedLog(t, "2025-12-10 07:00:04.574", "2025-12-10 07:00:05.000", "2025-12-10 07:00:06.000")
+	timed := writeTimedLog(t, "2031-12-17 07:00:04.217", "2031-12-17 07:00:05.000", "2031-12-17 07:00:06.000")
 	zero := 0
 	result := runIndexJSON(t, indexParams{paths: []string{timed, tinyLogFile(t)}, threshold: &zero})
 	indexed, _ := result["indexed"].([]any)
@@ -122,7 +122,7 @@ func TestIndexJSON_CarriesTheTimeSection(t *testing.T) {
 		t.Fatalf("time_index of the timed log is %v; want an object", indexed[0].(map[string]any)["time_index"])
 	}
 	first := section["first"].(map[string]any)
-	wantMs := float64(time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC).UnixMilli())
+	wantMs := float64(time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC).UnixMilli())
 	if section["format"] != "iso" || section["timestamped_lines"] != float64(3) || first["ms"] != wantMs {
 		t.Errorf("time_index = %v; want iso, 3 lines, first ms %.0f", section, wantMs)
 	}
@@ -139,7 +139,7 @@ func TestIndexJSON_CarriesTheTimeSection(t *testing.T) {
 // index` builds a new one, with its time section, in its place.
 func TestIndex_RebuildsAnIndexOfThePreviousVersion(t *testing.T) {
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
-	path := writeTimedLog(t, "2025-12-10 07:00:04.574", "2025-12-10 07:00:05.000", "2025-12-10 07:00:06.000")
+	path := writeTimedLog(t, "2031-12-17 07:00:04.217", "2031-12-17 07:00:05.000", "2031-12-17 07:00:06.000")
 	zero := 0
 	runIndexJSON(t, indexParams{paths: []string{path}, threshold: &zero})
 

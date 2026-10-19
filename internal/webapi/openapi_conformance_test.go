@@ -311,7 +311,7 @@ func conformanceFixtures(t *testing.T) string {
 	// object rather than null.
 	var timed bytes.Buffer
 	for n := 1; n <= 300; n++ {
-		fmt.Fprintf(&timed, "2025-12-10 07:%02d:%02d.%03d INFO request %d served\n", n/60, n%60, n%1000, n)
+		fmt.Fprintf(&timed, "2031-12-17 07:%02d:%02d.%03d INFO request %d served\n", n/60, n%60, n%1000, n)
 	}
 	write("timed.log", timed.Bytes())
 	// Its gzip copy, never indexed: a time range of it is unknown.
@@ -322,22 +322,22 @@ func conformanceFixtures(t *testing.T) string {
 	var traced bytes.Buffer
 	traced.WriteString("starting\nconfig loaded\n")
 	for n := 1; n <= 10; n++ {
-		fmt.Fprintf(&traced, "2025-12-10 07:00:%02d.000 ERROR request %d failed\n\tat handler(app.py:%d)\n", n, n, n)
+		fmt.Fprintf(&traced, "2031-12-17 07:00:%02d.000 ERROR request %d failed\n\tat handler(app.py:%d)\n", n, n, n)
 	}
 	write("traced.log", traced.Bytes())
 	// Timestamped lines on two dates: a time of day alone names a moment
 	// on each, so a query for one is refused.
-	write("midnight.log", []byte("2025-12-10 23:59:59.000 LINE 1\n2025-12-11 00:00:01.000 LINE 2\n"+
-		"2025-12-11 00:00:02.000 LINE 3\n"))
+	write("midnight.log", []byte("2031-12-17 23:59:59.000 LINE 1\n2031-12-18 00:00:01.000 LINE 2\n"+
+		"2031-12-18 00:00:02.000 LINE 3\n"))
 	if err := os.MkdirAll(filepath.Join(root, "emptydir"), 0o750); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
 	// A rotated log with a missing number: a log chain.
-	write("rotated/app.log", []byte("2025-12-10 07:00:03.000 LINE 3\n"))
-	write("rotated/app.log.1", []byte("2025-12-10 07:00:02.000 LINE 2\n"))
-	write("rotated/app.log.3.gz", gzipped(t, []byte("2025-12-10 07:00:01.000 LINE 1\n")))
+	write("rotated/app.log", []byte("2031-12-17 07:00:03.000 LINE 3\n"))
+	write("rotated/app.log.1", []byte("2031-12-17 07:00:02.000 LINE 2\n"))
+	write("rotated/app.log.3.gz", gzipped(t, []byte("2031-12-17 07:00:01.000 LINE 1\n")))
 	// A chain whose frozen part has no timestamps: an invalid chain.
-	write("broken/x.log", []byte("2025-12-10 07:00:03.000 LINE 2\n"))
+	write("broken/x.log", []byte("2031-12-17 07:00:03.000 LINE 2\n"))
 	write("broken/x.log.1", []byte("no time here\n"))
 	// A damaged systemd journal, whose index has a journal section with
 	// a first damaged entry, and one whose header rx cannot read, which
@@ -436,7 +436,7 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 
 	get("log samples by line", "/v1/logs/samples", q("path", at("rotated/app.log"), "lines", "1-3,2,99", "context", "1"), http.StatusOK)
 	get("log samples by time", "/v1/logs/samples",
-		q("path", at("rotated/app.log"), "timestamps", "2025-12-10 07:00:02", "timestamps", "2025-12-10 07:00:01..2025-12-10 07:00:02"),
+		q("path", at("rotated/app.log"), "timestamps", "2031-12-17 07:00:02", "timestamps", "2031-12-17 07:00:01..2031-12-17 07:00:02"),
 		http.StatusOK)
 	get("log samples of a part", "/v1/logs/samples", q("path", at("rotated/app.log"), "part", "app.log.1", "lines", "1"), http.StatusOK)
 	get("log samples with an old fingerprint", "/v1/logs/samples",
@@ -490,9 +490,9 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 	get("samples over the line limit", "/v1/samples", q("path", at("app.log"), "lines", "1-1001"), http.StatusBadRequest)
 	t.Setenv("RX_SAMPLES_MAX_LINES", "")
 	get("samples by time, a single time and a range", "/v1/samples",
-		q("path", at("timed.log"), "timestamps", "2025-12-10T07:01:00", "timestamps", "07:02:00..07:02:05"), http.StatusOK)
+		q("path", at("timed.log"), "timestamps", "2031-12-17T07:01:00", "timestamps", "07:02:00..07:02:05"), http.StatusOK)
 	get("samples with lines before the first timestamp", "/v1/samples", q("path", at("traced.log"), "lines", "1-6"), http.StatusOK)
-	get("samples by time past the last line", "/v1/samples", q("path", at("timed.log"), "timestamps", "2026-01-01"), http.StatusOK)
+	get("samples by time past the last line", "/v1/samples", q("path", at("timed.log"), "timestamps", "2032-01-08"), http.StatusOK)
 	get("samples by an invalid time", "/v1/samples", q("path", at("timed.log"), "timestamps", "soon"), http.StatusBadRequest)
 	get("samples by time and by line", "/v1/samples", q("path", at("timed.log"), "timestamps", "07:01", "lines", "1"),
 		http.StatusBadRequest)
@@ -502,7 +502,7 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 		q("path", at("midnight.log"), "timestamps", "00:00:01"), http.StatusBadRequest)
 
 	get("samples by time in a file zone", "/v1/samples",
-		q("path", at("timed.log"), "timestamps", "2025-12-10T07:01:00Z", "file_tz", "Asia/Tokyo"), http.StatusOK)
+		q("path", at("timed.log"), "timestamps", "2031-12-17T07:01:00Z", "file_tz", "Asia/Tokyo"), http.StatusOK)
 	get("samples in an invalid file zone", "/v1/samples", q("path", at("timed.log"), "lines", "1", "file_tz", "Mars/Base"),
 		http.StatusBadRequest)
 

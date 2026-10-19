@@ -318,8 +318,8 @@ func TestExitCode_InterruptedIsFive(t *testing.T) {
 func TestExitCode_SamplesByTime(t *testing.T) {
 	dir := t.TempDir()
 	timed := filepath.Join(dir, "timed.log")
-	if err := os.WriteFile(timed, []byte("2025-12-10 12:34:56,123 one\n2025-12-10 12:34:57,000 two\n"+
-		"2025-12-10 12:34:58,000 three\n"), 0o600); err != nil {
+	if err := os.WriteFile(timed, []byte("2031-12-17 12:34:56,123 one\n2031-12-17 12:34:57,000 two\n"+
+		"2031-12-17 12:34:58,000 three\n"), 0o600); err != nil {
 		t.Fatalf("write log: %v", err)
 	}
 	_, plain := writeLog(t)
@@ -328,9 +328,9 @@ func TestExitCode_SamplesByTime(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"a timestamp with a comma", []string{"samples", timed, "--timestamps=2025-12-10 12:34:56,123"}, 0},
+		{"a timestamp with a comma", []string{"samples", timed, "--timestamps=2031-12-17 12:34:56,123"}, 0},
 		{"short flag, repeated", []string{"samples", timed, "-t", "12:34:57", "-t", "12:34:58"}, 0},
-		{"no line at the time", []string{"samples", timed, "--timestamps=2026-01-01"}, 0},
+		{"no line at the time", []string{"samples", timed, "--timestamps=2032-01-08"}, 0},
 		{"with --lines", []string{"samples", timed, "--timestamps=12:34:57", "--lines=1"}, 2},
 		{"with --offsets", []string{"samples", timed, "--timestamps=12:34:57", "--offsets=0"}, 2},
 		{"not a time", []string{"samples", timed, "--timestamps=soon"}, 2},

@@ -29,7 +29,7 @@ func timeRangeServer(t *testing.T) (string, map[string]string, string) {
 	t.Setenv("RX_NO_INDEX", "")
 	t.Setenv("RX_LOG_TZ", "")
 	root := t.TempDir()
-	text := []byte("starting\n2025-12-10 07:00:04.574 INFO LINE 2\n2025-12-10 07:59:59.390 INFO LINE 3\n")
+	text := []byte("starting\n2031-12-17 07:00:04.217 INFO LINE 2\n2031-12-17 07:59:59.640 INFO LINE 3\n")
 	var gz bytes.Buffer
 	w := gzip.NewWriter(&gz)
 	_, _ = w.Write(text)
@@ -105,9 +105,9 @@ func TestTimeRange_AnswersEachKindOfFile(t *testing.T) {
 	base, files, cache := timeRangeServer(t)
 
 	plain := fetchRange(t, base, files["app.log"])
-	if plain.Source != "scan" || plain.FirstMs == nil || *plain.FirstMs != 1765350004574 ||
-		plain.LastMs == nil || *plain.LastMs != 1765353599390 || plain.Example == nil ||
-		*plain.Example != "2025-12-10 07:00:04.574" || plain.CLICommand != "rx time-range "+files["app.log"] {
+	if plain.Source != "scan" || plain.FirstMs == nil || *plain.FirstMs != 1955257204217 ||
+		plain.LastMs == nil || *plain.LastMs != 1955260799640 || plain.Example == nil ||
+		*plain.Example != "2031-12-17 07:00:04.217" || plain.CLICommand != "rx time-range "+files["app.log"] {
 		t.Fatalf("plain: %+v", plain)
 	}
 	gz := fetchRange(t, base, files["app.log.gz"])

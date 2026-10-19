@@ -28,7 +28,7 @@ func TestParseQuery_Forms(t *testing.T) {
 		{"2026-10-06T12:34", wallAt(utcMs(2026, 10, 6, 12, 34, 0, 0))},
 		{"2026-10-06 12:34:56", wallAt(utcMs(2026, 10, 6, 12, 34, 56, 0))},
 		{"2026/10/06 12:34:56", wallAt(utcMs(2026, 10, 6, 12, 34, 56, 0))},
-		{"2025-12-10 12:34:56,123", wallAt(utcMs(2025, 12, 10, 12, 34, 56, 123))},
+		{"2031-12-17 12:34:56,123", wallAt(utcMs(2031, 12, 17, 12, 34, 56, 123))},
 		{"2026-10-06 12:34:56 CEST", wallAt(utcMs(2026, 10, 6, 12, 34, 56, 0))},
 		{"2026-10-06", wallAt(utcMs(2026, 10, 6, 0, 0, 0, 0))},
 		{"2024-2-29", wallAt(utcMs(2024, 2, 29, 0, 0, 0, 0))},
@@ -65,12 +65,12 @@ func TestParseQuery_CopiedFromTheFile(t *testing.T) {
 		line   string
 		value  string
 	}{
-		{isoAnchored, "2025-2-15 18:16:22:397 (scheduler.cc:120): x", "2025-2-15 18:16:22:397"},
-		{syslogAnchored, "Dec 10 07:49:50.123 7A3F09C21B5E I x", "Dec 10 07:49:50.123"},
-		{isoAnchored, "2025-12-10 07:00:04.574 [1765375204574] [Worker-3] INFO", "2025-12-10 07:00:04.574"},
-		{isoAnchored, "2025-12-10 07:00:30 MST [4242]: [12-1] user=app", "2025-12-10 07:00:30 MST"},
-		{isoAnchored, "2025-12-10 07:49:50 UTC [123]: LOG", "2025-12-10 07:49:50 UTC"},
-		{isoAnchored, "2025-12-10 16:18:53,741 [main] [] [WARN] x", "2025-12-10 16:18:53,741"},
+		{isoAnchored, "2031-3-7 18:05:41:209 (queue.cc:88): x", "2031-3-7 18:05:41:209"},
+		{syslogAnchored, "Dec 17 07:49:50.123 5E1C08B4A93D I x", "Dec 17 07:49:50.123"},
+		{isoAnchored, "2031-12-17 07:00:04.217 [1955257204217] [Worker-3] INFO", "2031-12-17 07:00:04.217"},
+		{isoAnchored, "2031-12-17 07:00:30 MST [4242]: [12-1] user=app", "2031-12-17 07:00:30 MST"},
+		{isoAnchored, "2031-12-17 07:49:50 UTC [123]: LOG", "2031-12-17 07:49:50 UTC"},
+		{isoAnchored, "2031-12-17 16:18:53,388 [main] [] [WARN] x", "2031-12-17 16:18:53,388"},
 		{clfWindowed, `h - - [06/Oct/2026:12:34:56 +0000] "GET /"`, "[06/Oct/2026:12:34:56 +0000]"},
 		{ctimeAnchored, "[Tue Oct 06 12:34:56.123456 2026] [core:error]", "[Tue Oct 06 12:34:56.123456 2026]"},
 		{slashDayFirst, "06/10/2026 14:34:56 x", " 06/10/2026 14:34:56 "},
@@ -80,7 +80,7 @@ func TestParseQuery_CopiedFromTheFile(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.value, func(t *testing.T) {
-			p := mustParser(t, tc.format, mtime2025)
+			p := mustParser(t, tc.format, mtime2031)
 			line, ok := p.Own([]byte(tc.line))
 			if !ok {
 				t.Fatalf("the fixture line has no timestamp: %q", tc.line)
@@ -101,12 +101,12 @@ func TestParseQuery_CopiedFromTheFile(t *testing.T) {
 // the zone the file was written in decides where the instant falls in
 // it (Resolve), not the line it was copied from.
 func TestParseQuery_ZonedValueIsAnInstantInAZonelessFile(t *testing.T) {
-	p := mustParser(t, isoAnchored, mtime2025)
-	q, err := ParseQuery("[2025-12-10T07:00:07.953-0700]", p)
+	p := mustParser(t, isoAnchored, mtime2031)
+	q, err := ParseQuery("[2031-12-17T07:00:07.094+0900]", p)
 	if err != nil {
 		t.Fatalf("ParseQuery: %v", err)
 	}
-	want := Endpoint{Kind: EndpointInstant, Ms: utcMs(2025, 12, 10, 14, 0, 7, 953)}
+	want := Endpoint{Kind: EndpointInstant, Ms: utcMs(2031, 12, 16, 22, 0, 7, 94)}
 	if q.Start != want {
 		t.Errorf("Start = %+v; want %+v", q.Start, want)
 	}
@@ -144,7 +144,7 @@ func TestParseQuery_Invalid(t *testing.T) {
 	for _, value := range []string{
 		"", "   ", "..", " .. ", "a..b", "2026-13-01", "2026-02-30", "2026-10-06T25:00",
 		"2026-10-06 12:34 foo", "2026-10-06Z", "2026-10-06 2:34 PM", "14:60", "13:00 PM", "1..2..3",
-		"946684799", "4102444800", "2026", "Dec 10 07:49:50", "06/10/2026 14:34:56",
+		"946684799", "4102444800", "2026", "Dec 17 07:49:50", "06/10/2026 14:34:56",
 		strings.Repeat("1", MaxQueryBytes+1),
 	} {
 		t.Run(value, func(t *testing.T) {
@@ -161,15 +161,15 @@ func TestParseQuery_Invalid(t *testing.T) {
 
 // TestParseQuery_CommaIsNotASeparator: a comma stays inside its value.
 func TestParseQuery_CommaIsNotASeparator(t *testing.T) {
-	q, err := ParseQuery("2025-12-10 12:34:56,123..2025-12-10 12:34:57,456", nil)
+	q, err := ParseQuery("2031-12-17 12:34:56,123..2031-12-17 12:34:57,456", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Query{
-		Value: "2025-12-10 12:34:56,123..2025-12-10 12:34:57,456",
+		Value: "2031-12-17 12:34:56,123..2031-12-17 12:34:57,456",
 		Range: true,
-		Start: wallAt(utcMs(2025, 12, 10, 12, 34, 56, 123)),
-		End:   wallAt(utcMs(2025, 12, 10, 12, 34, 57, 456)),
+		Start: wallAt(utcMs(2031, 12, 17, 12, 34, 56, 123)),
+		End:   wallAt(utcMs(2031, 12, 17, 12, 34, 57, 456)),
 	}
 	if q != want {
 		t.Fatalf("got %+v; want %+v", q, want)
@@ -200,8 +200,8 @@ func TestQuery_NeedsSpan(t *testing.T) {
 func TestResolve(t *testing.T) {
 	plus1 := time.FixedZone("+01:00", 3600)
 	plus2 := time.FixedZone("+02:00", 7200)
-	w := utcMs(2025, 12, 10, 12, 0, 0, 0) // a wall-clock reading
-	oneDay := ResolveContext{FirstMs: utcMs(2025, 12, 10, 7, 0, 0, 0), LastMs: utcMs(2025, 12, 10, 23, 30, 0, 0), HasSpan: true}
+	w := utcMs(2031, 12, 17, 12, 0, 0, 0) // a wall-clock reading
+	oneDay := ResolveContext{FirstMs: utcMs(2031, 12, 17, 7, 0, 0, 0), LastMs: utcMs(2031, 12, 17, 23, 30, 0, 0), HasSpan: true}
 	withZones := func(c ResolveContext) ResolveContext { c.HasZone, c.FirstOffsetMinutes = true, 120; return c }
 	withLogZone := func(c ResolveContext, z *time.Location) ResolveContext { c.LogZone = z; return c }
 	withQueryZone := func(c ResolveContext, z *time.Location) ResolveContext { c.QueryZone = z; return c }
@@ -212,16 +212,16 @@ func TestResolve(t *testing.T) {
 		ctx   ResolveContext
 		want  int64
 	}{
-		{"zone-less file, zone-less query: as written", "2025-12-10 12:00", oneDay, w},
-		{"zone-less file, instant query, UTC logs", "2025-12-10T12:00Z", oneDay, w},
-		{"zone-less file, instant query, logs at +01:00", "2025-12-10T12:00Z", withLogZone(oneDay, plus1), w + msPerHour},
-		{"zone-less file, query zone +02:00, logs at +01:00", "2025-12-10 12:00", withQueryZone(withLogZone(oneDay, plus1), plus2), w - msPerHour},
-		{"zoned file, instant query", "2025-12-10T12:00+02:00", withZones(oneDay), w - 2*msPerHour},
-		{"zoned file, zone-less query in the first offset", "2025-12-10 12:00", withZones(oneDay), w - 2*msPerHour},
-		{"zoned file, zone-less query in the query zone", "2025-12-10 12:00", withQueryZone(withZones(oneDay), plus1), w - msPerHour},
+		{"zone-less file, zone-less query: as written", "2031-12-17 12:00", oneDay, w},
+		{"zone-less file, instant query, UTC logs", "2031-12-17T12:00Z", oneDay, w},
+		{"zone-less file, instant query, logs at +01:00", "2031-12-17T12:00Z", withLogZone(oneDay, plus1), w + msPerHour},
+		{"zone-less file, query zone +02:00, logs at +01:00", "2031-12-17 12:00", withQueryZone(withLogZone(oneDay, plus1), plus2), w - msPerHour},
+		{"zoned file, instant query", "2031-12-17T12:00+02:00", withZones(oneDay), w - 2*msPerHour},
+		{"zoned file, zone-less query in the first offset", "2031-12-17 12:00", withZones(oneDay), w - 2*msPerHour},
+		{"zoned file, zone-less query in the query zone", "2031-12-17 12:00", withQueryZone(withZones(oneDay), plus1), w - msPerHour},
 		{"time of day in a one-day file", "12:00", oneDay, w},
 		{"time of day with a fraction", "12:00:00.5", oneDay, w + 500},
-		{"epoch query, logs at +01:00", "1765368000", withLogZone(oneDay, plus1), w + msPerHour},
+		{"epoch query, logs at +01:00", "1955275200", withLogZone(oneDay, plus1), w + msPerHour},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -242,7 +242,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolve_Range(t *testing.T) {
-	ctx := ResolveContext{FirstMs: utcMs(2025, 12, 10, 7, 0, 0, 0), LastMs: utcMs(2025, 12, 10, 23, 0, 0, 0), HasSpan: true}
+	ctx := ResolveContext{FirstMs: utcMs(2031, 12, 17, 7, 0, 0, 0), LastMs: utcMs(2031, 12, 17, 23, 0, 0, 0), HasSpan: true}
 	q, err := ParseQuery("14:33:12..14:35:15", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -251,11 +251,11 @@ func TestResolve_Range(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Resolved{Range: true, Start: Bound{Ms: utcMs(2025, 12, 10, 14, 33, 12, 0)}, End: Bound{Ms: utcMs(2025, 12, 10, 14, 35, 15, 0)}}
+	want := Resolved{Range: true, Start: Bound{Ms: utcMs(2031, 12, 17, 14, 33, 12, 0)}, End: Bound{Ms: utcMs(2031, 12, 17, 14, 35, 15, 0)}}
 	if r != want {
 		t.Fatalf("got %+v; want %+v", r, want)
 	}
-	q, err = ParseQuery("..2025-12-10 14:35", nil)
+	q, err = ParseQuery("..2031-12-17 14:35", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestResolve_YearRange(t *testing.T) {
 		{"a zone pushes the instant into year 10000", "9999-12-31T23:59:59.999-23:59", zonedFile, false},
 		{"a zone pushes the instant into year 0", "0001-01-01T00:00+23:59", zonedFile, false},
 		{"the query zone pushes it into year 10000", "9999-12-31T23:00", ResolveContext{HasZone: true, QueryZone: minus5}, false},
-		{"a range with one end out of range", "2025-12-10..9999-12-31T23:59:59.999-23:59", zonedFile, false},
+		{"a range with one end out of range", "2031-12-17..9999-12-31T23:59:59.999-23:59", zonedFile, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -302,23 +302,23 @@ func TestResolve_YearRange(t *testing.T) {
 // TestResolve_TimeOfDayDate: the date of a time-only query is the one
 // date the file covers where the query is read.
 func TestResolve_TimeOfDayDate(t *testing.T) {
-	twoDays := ResolveContext{FirstMs: utcMs(2025, 12, 10, 22, 0, 0, 0), LastMs: utcMs(2025, 12, 11, 1, 0, 0, 0), HasSpan: true}
+	twoDays := ResolveContext{FirstMs: utcMs(2031, 12, 17, 22, 0, 0, 0), LastMs: utcMs(2031, 12, 18, 1, 0, 0, 0), HasSpan: true}
 	q, err := ParseQuery("00:30", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = Resolve(q, twoDays)
-	if !errors.Is(err, ErrInvalidQuery) || !strings.Contains(err.Error(), "2025-12-10") || !strings.Contains(err.Error(), "2025-12-11") {
+	if !errors.Is(err, ErrInvalidQuery) || !strings.Contains(err.Error(), "2031-12-17") || !strings.Contains(err.Error(), "2031-12-18") {
 		t.Fatalf("a two-day file: error = %v; want both dates", err)
 	}
-	// The same file read at -03:00 covers one day, 2025-12-10.
+	// The same file read at -03:00 covers one day, 2031-12-17.
 	minus3 := time.FixedZone("-03:00", -3*3600)
 	twoDays.QueryZone = minus3
 	r, err := Resolve(q, twoDays)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := utcMs(2025, 12, 10, 3, 30, 0, 0); r.Start.Ms != want {
+	if want := utcMs(2031, 12, 17, 3, 30, 0, 0); r.Start.Ms != want {
 		t.Fatalf("got %d; want %d", r.Start.Ms, want)
 	}
 	if _, err = Resolve(q, ResolveContext{}); !errors.Is(err, ErrInvalidQuery) {
@@ -358,7 +358,7 @@ func TestInstantOf(t *testing.T) {
 		t.Fatalf("load zone: %v", err)
 	}
 	east, west := time.FixedZone("+05:00", 5*3600), time.FixedZone("-05:00", -5*3600)
-	wall := utcMs(2025, 12, 10, 7, 30, 0, 0)
+	wall := utcMs(2031, 12, 17, 7, 30, 0, 0)
 	cases := []struct {
 		name    string
 		fileMs  int64

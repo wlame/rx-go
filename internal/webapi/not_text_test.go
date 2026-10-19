@@ -75,7 +75,7 @@ func TestSamplesRefusesAFileThatNeedsMoreThanTheLimitToDecode(t *testing.T) {
 	}
 	t.Cleanup(paths.Reset)
 	path := filepath.Join(root, "big-dictionary.log.xz")
-	text := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO a line\n"), 1000)
+	text := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO a line\n"), 1000)
 	if err := os.WriteFile(path, xzfile.WithDictionaryCode(t, xzfile.Encode(t, text, xz.WriterConfig{}), 0, 32), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}

@@ -12,7 +12,7 @@ import (
 
 // observeBenchLine is a line of an application log with ISO timestamps
 // to the millisecond.
-var observeBenchLine = []byte("2025-12-10 07:00:04.574 INFO [http-nio-8080-exec-3] c.e.Gateway - request served in 12 ms")
+var observeBenchLine = []byte("2031-12-17 07:00:04.217 INFO [http-nio-8080-exec-3] c.e.Gateway - request served in 12 ms")
 
 // TestTimeIndexerObserve_AllocatesNothing guards the per-line path the
 // time section adds to every index build.

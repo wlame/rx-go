@@ -163,7 +163,7 @@ func buildAt(t *testing.T, dir, name string, write func(*testing.T, string, []by
 var (
 	// fileMtime is the mtime every fixture gets, so a year-less format
 	// reads its year from a fixed date.
-	fileMtime = time.Date(2025, 12, 27, 12, 0, 0, 0, time.UTC)
+	fileMtime = time.Date(2031, 12, 27, 12, 0, 0, 0, time.UTC)
 	plus2     = time.FixedZone("+02:00", 2*60*60)
 )
 
@@ -199,23 +199,23 @@ func unpadded(t time.Time) string {
 var logShapes = []logShape{
 	{
 		name:  "iso with milliseconds",
-		first: time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC),
+		first: time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC),
 		line:  func(t time.Time) string { return t.Format("2006-01-02 15:04:05.000") + " INFO [main] request served" },
 		ms:    wallMs,
-		want:  rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2025-12-10 07:00:04.574")},
+		want:  rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2031-12-17 07:00:04.217")},
 	},
 	{
-		// A JVM application on a -07:00 host: its own lines carry no zone,
-		// and the JVM's GC lines between them carry -0700. One clock, so the
+		// A JVM application on a +09:00 host: its own lines carry no zone,
+		// and the JVM's GC lines between them carry +0900. One clock, so the
 		// GC lines read as the wall clock they show.
 		name:  "zoned GC lines in a zone-less file",
-		first: time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC),
+		first: time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC),
 		line:  func(t time.Time) string { return t.Format("2006-01-02 15:04:05.000") + " INFO [main] request served" },
 		other: func(t time.Time) string {
-			return "[" + t.Format("2006-01-02T15:04:05.000") + "-0700][812.406s][info][gc] GC(57) Pause Young"
+			return "[" + t.Format("2006-01-02T15:04:05.000") + "+0900][655.318s][info][gc] GC(31) Pause Young"
 		},
 		ms:   wallMs,
-		want: rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2025-12-10 07:00:04.574")},
+		want: rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2031-12-17 07:00:04.217")},
 	},
 	{
 		name:  "one-digit fields and milliseconds after a colon",
@@ -228,20 +228,20 @@ var logShapes = []logShape{
 		// MST is one of the zone words that name no single offset, so the
 		// lines stay zone-less.
 		name:  "postgresql zone word and tab-led continuation lines",
-		first: time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC),
+		first: time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC),
 		line: func(t time.Time) string {
 			return t.Format("2006-01-02 15:04:05") + " MST [4242]: LOG:  duration: 1.2 ms"
 		},
 		ms:           secondMs,
 		continuation: "\t->  Seq Scan on accounts  (cost=0.00..1.01 rows=1 width=4)",
-		want:         rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2025-12-10 07:00:00")},
+		want:         rxtypes.TimeIndex{Format: "iso", Anchored: true, FirstText: strPtr("2031-12-17 07:00:00")},
 	},
 	{
 		name:  "syslog without a year",
-		first: time.Date(2025, 12, 10, 7, 49, 50, 123e6, time.UTC),
+		first: time.Date(2031, 12, 17, 7, 49, 50, 123e6, time.UTC),
 		line:  func(t time.Time) string { return t.Format("Jan _2 15:04:05.000") + " host app[17]: handled" },
 		ms:    wallMs,
-		want:  rxtypes.TimeIndex{Format: "syslog", Anchored: true, YearFromMtime: true, FirstText: strPtr("Dec 10 07:49:50.123")},
+		want:  rxtypes.TimeIndex{Format: "syslog", Anchored: true, YearFromMtime: true, FirstText: strPtr("Dec 17 07:49:50.123")},
 	},
 	{
 		name:         "python logging with a comma before the milliseconds",
@@ -261,13 +261,13 @@ var logShapes = []logShape{
 	},
 	{
 		name:  "access log with the timestamp inside the line",
-		first: time.Date(2025, 12, 10, 7, 0, 4, 0, time.UTC),
+		first: time.Date(2031, 12, 17, 7, 0, 4, 0, time.UTC),
 		line: func(t time.Time) string {
 			return `10.0.0.7 - - [` + t.Format("02/Jan/2006:15:04:05 -0700") + `] "GET /health HTTP/1.1" 200 12`
 		},
 		ms: secondMs,
 		want: rxtypes.TimeIndex{Format: "clf", HasZone: true, FirstZoneOffsetMinutes: intPtr(0),
-			FirstText: strPtr("[10/Dec/2025:07:00:04 +0000]")},
+			FirstText: strPtr("[17/Dec/2031:07:00:04 +0000]")},
 	},
 }
 
@@ -331,7 +331,7 @@ func TestBuild_CountsBackwardStepsAgainstTheRunningMaximum(t *testing.T) {
 		{"each line a little below the maximum", []int64{0, 10_000, 9_500, 9_200, 8_900}, 1, 1100},
 		{"two steps, the larger kept", []int64{0, 10_000, 7_000, 12_000, 10_500}, 2, 3000},
 	}
-	base := time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC)
+	base := time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var lines []timedLine
@@ -391,7 +391,7 @@ func TestBuild_TimeIndexIsNullWithoutTimestamps(t *testing.T) {
 // randomTimedLog is a log with jitter, gaps and lines without a
 // timestamp, including continuation lines longer than a small frame.
 func randomTimedLog(rng *rand.Rand) []timedLine {
-	base := time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC).UnixMilli()
+	base := time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC).UnixMilli()
 	n := 1 + rng.IntN(600)
 	var lines []timedLine
 	clock := base
@@ -498,7 +498,7 @@ func TestBuild_MaxBeforeIsTheRunningMaximumForEveryStorage(t *testing.T) {
 // whether the frame ends at a line break or in the middle of a line.
 func TestBuild_SeekableInteriorCheckpointsCarryTheirMaximum(t *testing.T) {
 	var lines []timedLine
-	at := time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC)
+	at := time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC)
 	for i := 0; i < 25_000; i++ {
 		if i%3 == 2 {
 			lines = append(lines, timedLine{text: "\tcontinued"})
@@ -559,7 +559,7 @@ func TestBuild_SeekableWithoutAnalysisRecordsOnlyTheTimeSection(t *testing.T) {
 // reads no more of a plain file than that.
 func TestDetectTimeFormat_ReadsOnlyTheHead(t *testing.T) {
 	var buf bytes.Buffer
-	at := time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC)
+	at := time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC)
 	for buf.Len() < 4*timestamps.SampleBytes {
 		fmt.Fprintf(&buf, "%s INFO request served\n", at.Format("2006-01-02 15:04:05.000"))
 		at = at.Add(time.Millisecond)

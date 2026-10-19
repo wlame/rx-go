@@ -136,7 +136,7 @@ func parserFor(t testing.TB, text []byte) *timestamps.Parser {
 // window's edge, a timestamp that ends at the edge, an unterminated
 // last line.
 func awkwardLines(rng *rand.Rand) [][]byte {
-	stamp := "2025-12-10 07:30:00.000"
+	stamp := "2031-12-17 07:30:00.000"
 	var lines [][]byte
 	for i := range 300 {
 		var line string
@@ -155,7 +155,7 @@ func awkwardLines(rng *rand.Rand) [][]byte {
 			// The window's last byte is the \r of a \r\n line break.
 			line = strings.Repeat("x", timestamps.WindowBytes-1) + "\r"
 		default:
-			line = fmt.Sprintf("2025-12-10 07:30:%02d.%03d end", rng.IntN(60), rng.IntN(1000))
+			line = fmt.Sprintf("2031-12-17 07:30:%02d.%03d end", rng.IntN(60), rng.IntN(1000))
 		}
 		lines = append(lines, []byte(line+"\n"))
 	}
@@ -212,7 +212,7 @@ func TestStampReaders_AgreeWithTheIndexWalk(t *testing.T) {
 // traceback), the read back goes one step further.
 func TestLastStampFromEnd_StepsBackPastATimelessTail(t *testing.T) {
 	var b bytes.Buffer
-	b.WriteString("2025-12-10 07:30:00.000 first\n2025-12-10 07:30:01.000 last stamped\n")
+	b.WriteString("2031-12-17 07:30:00.000 first\n2031-12-17 07:30:01.000 last stamped\n")
 	for b.Len() < 3*tailStepBytes {
 		b.WriteString("    at a frame of a very long traceback\n")
 	}
@@ -227,12 +227,12 @@ func TestLastStampFromEnd_StepsBackPastATimelessTail(t *testing.T) {
 // about a step long and longer, ended by a \n, by another byte, or by
 // the end of the text, after lines with a timestamp.
 func tailLines() map[string][]byte {
-	const stamp = "2025-12-10 07:30:05.000"
+	const stamp = "2031-12-17 07:30:05.000"
 	texts := map[string][]byte{}
 	for _, run := range []int{tailStepBytes - 60, tailStepBytes + 60, 3 * tailStepBytes} {
 		for _, ending := range []string{"\n", "x\n", "", "\nabc"} {
 			var b bytes.Buffer
-			b.WriteString("2025-12-10 07:30:00.000 first\n")
+			b.WriteString("2031-12-17 07:30:00.000 first\n")
 			b.WriteString(stamp + strings.Repeat("\r", run) + ending)
 			b.WriteString("abc" + strings.Repeat("\r", run) + "\r" + strings.Repeat("\r", timestamps.WindowBytes) + ending)
 			texts[fmt.Sprintf("run %d ending %q", run, ending)] = b.Bytes()
@@ -375,7 +375,7 @@ func TestBudget_LookbackReadsAtMostTheSetting(t *testing.T) {
 func crlfTail(lines int) []byte {
 	var b bytes.Buffer
 	for b.Len() < tailStepBytes {
-		b.WriteString("2025-12-10 07:30:00.000 INFO first\n")
+		b.WriteString("2031-12-17 07:30:00.000 INFO first\n")
 	}
 	for range lines {
 		b.WriteString(strings.Repeat("x", timestamps.WindowBytes-1) + "\r\n")

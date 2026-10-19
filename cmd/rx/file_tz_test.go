@@ -16,8 +16,8 @@ func zonedLogFixture(t *testing.T) (dir, path string) {
 	t.Helper()
 	dir = t.TempDir()
 	path = filepath.Join(dir, "zoned.log")
-	text := "2025-12-10T07:00:04.574+02:00 INFO LINE 1\n2025-12-10T07:30:00.000+02:00 INFO LINE 2\n" +
-		"2025-12-10T07:59:59.390+02:00 INFO LINE 3\n"
+	text := "2031-12-17T07:00:04.217+02:00 INFO LINE 1\n2031-12-17T07:30:00.000+02:00 INFO LINE 2\n" +
+		"2031-12-17T07:59:59.640+02:00 INFO LINE 3\n"
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -36,14 +36,14 @@ func TestFileTZ_TimeRangeOfAZonelessFile(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q, stderr %s", code, stdout, stderr)
 	}
 	const nine = 9 * 3600 * 1000
-	if answer["first_ms"] != float64(1765350004574-nine) || answer["last_ms"] != float64(1765353599390-nine) ||
+	if answer["first_ms"] != float64(1955257204217-nine) || answer["last_ms"] != float64(1955260799640-nine) ||
 		answer["display_zone"] != "Asia/Tokyo" || answer["has_zone"] != false ||
 		answer["cli_command"] != "rx time-range "+timed+" --file-tz=Asia/Tokyo" {
 		t.Fatalf("answer %v", answer)
 	}
 
 	code, stdout, stderr = runRxIn(t, dir, utcLogs, "time-range", timed, "--file-tz=Asia/Tokyo")
-	want := timed + "  iso  2025-12-10 07:00:04.574 .. 2025-12-10 07:59:59.390  Asia/Tokyo  scan\n"
+	want := timed + "  iso  2031-12-17 07:00:04.217 .. 2031-12-17 07:59:59.640  Asia/Tokyo  scan\n"
 	if code != clicommand.ExitSuccess || stdout != want {
 		t.Fatalf("exit %d, stdout %q, want %q; stderr %s", code, stdout, want, stderr)
 	}
@@ -59,13 +59,13 @@ func TestFileTZ_TimeRangeOfAZonedFile(t *testing.T) {
 	if code != clicommand.ExitSuccess || json.Unmarshal([]byte(stdout), &answer) != nil {
 		t.Fatalf("exit %d, stdout %q, stderr %s", code, stdout, stderr)
 	}
-	// 2025-12-10 07:00:04.574 in Tokyo.
-	if answer["first_ms"] != float64(1765317604574) || answer["display_zone"] != "Asia/Tokyo" || answer["has_zone"] != true {
+	// 2031-12-17 07:00:04.217 in Tokyo.
+	if answer["first_ms"] != float64(1955224804217) || answer["display_zone"] != "Asia/Tokyo" || answer["has_zone"] != true {
 		t.Fatalf("answer %v", answer)
 	}
 	code, stdout, stderr = runRxIn(t, dir, nil, "time-range", path, "--file-tz=Asia/Tokyo")
-	if code != clicommand.ExitSuccess || !strings.Contains(stdout, "2025-12-10T07:00:04.574") ||
-		!strings.Contains(stdout, "2025-12-10T07:59:59.390") || !strings.Contains(stdout, "  Asia/Tokyo  scan") {
+	if code != clicommand.ExitSuccess || !strings.Contains(stdout, "2031-12-17T07:00:04.217") ||
+		!strings.Contains(stdout, "2031-12-17T07:59:59.640") || !strings.Contains(stdout, "  Asia/Tokyo  scan") {
 		t.Fatalf("exit %d, stdout %q, stderr %s", code, stdout, stderr)
 	}
 }
@@ -73,7 +73,7 @@ func TestFileTZ_TimeRangeOfAZonedFile(t *testing.T) {
 // rx samples --file-tz finds a line by the wall clock read in the zone.
 func TestFileTZ_SamplesFindsTheLineInTheZone(t *testing.T) {
 	dir, path := zonedLogFixture(t)
-	code, stdout, stderr := runRxIn(t, dir, nil, "samples", path, "--timestamps=2025-12-10T07:30:00Z",
+	code, stdout, stderr := runRxIn(t, dir, nil, "samples", path, "--timestamps=2031-12-17T07:30:00Z",
 		"--file-tz=UTC", "--context=0", "--json")
 	var answer struct {
 		Timestamps map[string]int64 `json:"timestamps"`
@@ -82,7 +82,7 @@ func TestFileTZ_SamplesFindsTheLineInTheZone(t *testing.T) {
 	if code != clicommand.ExitSuccess || json.Unmarshal([]byte(stdout), &answer) != nil {
 		t.Fatalf("exit %d, stdout %q, stderr %s", code, stdout, stderr)
 	}
-	if answer.Timestamps["2025-12-10T07:30:00Z"] != 2 || answer.TimeFormat["assumed_zone"] != "UTC" ||
+	if answer.Timestamps["2031-12-17T07:30:00Z"] != 2 || answer.TimeFormat["assumed_zone"] != "UTC" ||
 		answer.TimeFormat["has_zone"] != true {
 		t.Fatalf("answer %+v", answer)
 	}

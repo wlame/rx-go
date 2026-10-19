@@ -145,7 +145,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose maximum decreases", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = storedPoint(2_000_000, 100)
 				values := make([]any, len(checkpoints))
 				for i := range values {
@@ -204,12 +204,12 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose first text holds a control byte", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10\x1b[31m"
+				ti["first_text"] = "2031-12-17\x1b[31m"
 			})
 		}},
 		{"time section with a first text and no first line", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 			})
 		}},
 		// A stored value is a moment in the years 1 to 9999; a search adds
@@ -217,14 +217,14 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose first value is after the year 9999", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["first"] = storedPoint(int64(math.MaxInt64), 1)
 			})
 		}},
 		{"time section whose last value is before the year 1", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["last"] = storedPoint(int64(-62135596800001), 200)
 			})
 		}},
@@ -234,7 +234,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section without max for its timestamped lines", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = nil
 			})
 		}},
@@ -259,21 +259,21 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max is below its last value", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = storedPoint(1, 100)
 			})
 		}},
 		{"time section whose max is below its first value", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["first"] = storedPoint(3, 1)
 			})
 		}},
 		{"time section whose max is below a max_before entry", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				values := make([]any, len(checkpoints))
 				values[len(checkpoints)-1] = 3
 				ti["max_before"] = values
@@ -282,7 +282,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max is after the year 9999", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = storedPoint(int64(253402300800000), 200)
 			})
 		}},
@@ -354,14 +354,14 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"zone offsets null for a file whose timestamps carry no zone", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["zone_offsets"] = nil
 			})
 		}},
 		{"zone offsets other than one zero for a file whose timestamps carry no zone", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["zone_offsets"] = []any{[]any{1, 0}, []any{90, -420}}
 			})
 		}},
@@ -371,14 +371,14 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose first offset is negative", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["first"] = map[string]any{"ms": 1, "line": 1, "offset": -1}
 			})
 		}},
 		{"time section whose max offset is before its first offset", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["first"] = storedPoint(1, 50)
 				ti["zone_offsets"] = []any{[]any{50, 0}}
 				ti["max"] = map[string]any{"ms": 2, "line": 100, "offset": lineOffset(40)}
@@ -388,7 +388,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max offset is after its last offset", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = map[string]any{"ms": 2, "line": 100, "offset": lineOffset(200) + 1}
 				ti["max_before"] = maxBeforeOf(checkpoints, 100, 2)
 			})
@@ -396,7 +396,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max and last share an offset on two lines", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = map[string]any{"ms": 2, "line": 100, "offset": lineOffset(200)}
 				ti["max_before"] = maxBeforeOf(checkpoints, 100, 2)
 			})
@@ -404,7 +404,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max and last name one line at two offsets", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = map[string]any{"ms": 2, "line": 200, "offset": lineOffset(199)}
 			})
 		}},
@@ -414,7 +414,7 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max_before after max's line is not max", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = storedPoint(2, 100)
 				ti["max_before"] = maxBeforeOf(checkpoints, 100, 1)
 			})
@@ -422,14 +422,14 @@ func TestLoadFromPath_DamagedIndexIsAbsentAndLogged(t *testing.T) {
 		{"time section whose max_before after max's line is null", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, _ []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				ti["max"] = storedPoint(2, 100)
 			})
 		}},
 		{"time section whose max_before up to max's line equals max", func(t *testing.T, cachePath string) {
 			rewriteTimeIndex(t, cachePath, func(ti map[string]any, checkpoints []int64) {
 				setFirstAndLast(ti)
-				ti["first_text"] = "2025-12-10 07:00:04.574"
+				ti["first_text"] = "2031-12-17 07:00:04.217"
 				values := make([]any, len(checkpoints))
 				values[len(checkpoints)-1] = 2
 				ti["max_before"] = values

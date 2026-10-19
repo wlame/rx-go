@@ -18,7 +18,7 @@ import (
 )
 
 // maxBase is the moment the generated logs of these tests start at.
-var maxBase = time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC)
+var maxBase = time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC)
 
 // isoAt is a zone-less ISO line with milliseconds written d after maxBase,
 // followed by rest.
@@ -240,16 +240,16 @@ func TestBuild_MaxIsInTheFrameOfFirstAndLast(t *testing.T) {
 		zonedLines = append(zonedLines, zoned(maxBase.Add(3*time.Hour+time.Duration(30+i)*time.Second), plus2))
 	}
 
-	// A zone-less file with one line that writes -07:00: as an instant
-	// it would be the latest (14:59Z), but it shows 07:59 and counts as
-	// that, below the 08:00 lines around it.
+	// A zone-less file with one line that writes +09:00: as an instant
+	// it would be the earliest (23:59Z the day before), but it shows 08:59
+	// and counts as that, above the 08:00 lines around it.
 	var walls []timedLine
 	for i := 0; i < 20; i++ {
 		walls = append(walls, isoAt(time.Hour+time.Duration(i)*time.Second, "INFO served"))
 	}
-	gcAt := maxBase.Add(59 * time.Minute)
+	gcAt := maxBase.Add(time.Hour + 59*time.Minute)
 	walls = append(walls, timedLine{
-		text: "[" + gcAt.Format("2006-01-02T15:04:05.000") + "-0700][812.406s][info][gc] Pause Young",
+		text: "[" + gcAt.Format("2006-01-02T15:04:05.000") + "+0900][655.318s][info][gc] Pause Young",
 		ms:   gcAt.UnixMilli(), has: true,
 	})
 	walls = append(walls, isoAt(time.Hour+30*time.Second, "INFO served"))
@@ -261,7 +261,7 @@ func TestBuild_MaxIsInTheFrameOfFirstAndLast(t *testing.T) {
 		wantMax int
 	}{
 		{"zoned file: the latest instant", zonedLines, true, 21},
-		{"zone-less file: the latest wall clock", walls, false, 22},
+		{"zone-less file: the latest wall clock", walls, false, 21},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

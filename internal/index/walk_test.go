@@ -16,7 +16,7 @@ import (
 // mixes short timestamped lines with lines of 600, 300 and 270 KiB, the
 // last one without a final newline.
 func TestWalkLines_LongLinesAreJoinedAndNumbered(t *testing.T) {
-	at := time.Date(2025, 12, 10, 7, 0, 0, 0, time.UTC)
+	at := time.Date(2031, 12, 17, 7, 0, 0, 0, time.UTC)
 	stamp := func(i int) string {
 		return at.Add(time.Duration(i)*time.Second).Format("2006-01-02 15:04:05.000") + " INFO short"
 	}

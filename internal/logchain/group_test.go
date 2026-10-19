@@ -19,23 +19,23 @@ import (
 // other encodings are its duplicates.
 func TestGroup_OneGenerationInSeveralEncodingsIsOnePart(t *testing.T) {
 	dir := t.TempDir()
-	text := textLines("x.log-2025121008")
+	text := textLines("x.log-2031121708")
 	writeFiles(t, dir, map[string][]byte{
-		"x.log-2025121008":     text,
-		"x.log-2025121008.gz":  compressedcopy.Encode(t, compressedcopy.Gzip, text),
-		"x.log-2025121008.zst": compressedcopy.Encode(t, compressedcopy.Zstd, text),
+		"x.log-2031121708":     text,
+		"x.log-2031121708.gz":  compressedcopy.Encode(t, compressedcopy.Gzip, text),
+		"x.log-2031121708.zst": compressedcopy.Encode(t, compressedcopy.Zstd, text),
 	})
 	if got := Group(dir, listedEntries(t, dir), ClassifyPinned); len(got) != 0 {
 		t.Fatalf("one generation formed chains %v", chainsByName(got))
 	}
 
-	writeFiles(t, dir, map[string][]byte{"x.log-2025121009": textLines("x.log-2025121009")})
+	writeFiles(t, dir, map[string][]byte{"x.log-2031121709": textLines("x.log-2031121709")})
 	got := Group(dir, listedEntries(t, dir), ClassifyPinned)
-	if len(got) != 1 || !slices.Equal(partNames(got[0]), []string{"x.log-2025121008", "x.log-2025121009"}) {
+	if len(got) != 1 || !slices.Equal(partNames(got[0]), []string{"x.log-2031121708", "x.log-2031121709"}) {
 		t.Fatalf("chains %v", chainsByName(got))
 	}
 	first := got[0].Parts[0]
-	if !slices.Equal(first.Duplicates, []string{"x.log-2025121008.zst", "x.log-2025121008.gz"}) {
+	if !slices.Equal(first.Duplicates, []string{"x.log-2031121708.zst", "x.log-2031121708.gz"}) {
 		t.Fatalf("duplicates %v, want the zstd copy then the gzip copy", first.Duplicates)
 	}
 	if first.Format != compression.FormatNone || got[0].Parts[1].Duplicates == nil || len(got[0].Parts[1].Duplicates) != 0 {
@@ -95,12 +95,12 @@ func TestGroup_MissingNumbers(t *testing.T) {
 		missing []string
 	}{
 		{"a hole", []string{"syslog.1", "syslog.2", "syslog.4"}, []string{"syslog.3"}},
-		{"from 0", []string{"dmesg.0", "dmesg.2.gz"}, []string{"dmesg.1"}},
+		{"from 0", []string{"hwlog.0", "hwlog.2.gz"}, []string{"hwlog.1"}},
 		{"the first one", []string{"x.2", "x.3"}, []string{"x.1"}},
 		{"none", []string{"syslog", "syslog.1", "syslog.2.gz"}, []string{}},
 		{"dated parts", []string{"app.log-20261001", "app.log-20261005", "app.log"}, []string{}},
 		{"before the extension", []string{"app.log", "app.1.log", "app.3.log.gz"}, []string{"app.2.log"}},
-		{"named without a compression suffix", []string{"dpkg.log.1", "dpkg.log.4.gz"}, []string{"dpkg.log.2", "dpkg.log.3"}},
+		{"named without a compression suffix", []string{"jobs.log.1", "jobs.log.4.gz"}, []string{"jobs.log.2", "jobs.log.3"}},
 		{"in numeric order", []string{"z.1", "z.2", "z.3", "z.4", "z.5", "z.6", "z.12"},
 			[]string{"z.7", "z.8", "z.9", "z.10", "z.11"}},
 		{"as many missing as present", []string{"x.1", "x.4"}, []string{"x.2", "x.3"}},
@@ -154,12 +154,12 @@ func TestGroup_MissingNamesStopAtTheirLimit(t *testing.T) {
 func TestGroup_BinaryFilesAreExcludedAndEmptyFilesAreText(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string][]byte{
-		"wtmp":          binaryBytes,
-		"wtmp.1":        binaryBytes,
-		"kern.log":      textLines("kern.log"),
-		"kern.log.1":    binaryBytes,
-		"kern.log.2.gz": compressedcopy.Encode(t, compressedcopy.Gzip, textLines("kern.log.2")),
-		"kern.log.3.gz": compressedcopy.Encode(t, compressedcopy.Gzip, binaryBytes),
+		"logins":        binaryBytes,
+		"logins.1":      binaryBytes,
+		"task.log":      textLines("task.log"),
+		"task.log.1":    binaryBytes,
+		"task.log.2.gz": compressedcopy.Encode(t, compressedcopy.Gzip, textLines("task.log.2")),
+		"task.log.3.gz": compressedcopy.Encode(t, compressedcopy.Gzip, binaryBytes),
 		"agent.log":     nil, "agent.log.1": nil, "agent.log.2": nil,
 	})
 	var classified []string
@@ -169,10 +169,10 @@ func TestGroup_BinaryFilesAreExcludedAndEmptyFilesAreText(t *testing.T) {
 	}
 	got := chainsByName(Group(dir, listedEntries(t, dir), classify))
 	want := map[string][]string{
-		"kern.log":  {"kern.log.2.gz", "kern.log"},
+		"task.log":  {"task.log.2.gz", "task.log"},
 		"agent.log": {"agent.log.2", "agent.log.1", "agent.log"},
 	}
-	if len(got) != len(want) || !slices.Equal(got["kern.log"], want["kern.log"]) ||
+	if len(got) != len(want) || !slices.Equal(got["task.log"], want["task.log"]) ||
 		!slices.Equal(got["agent.log"], want["agent.log"]) {
 		t.Fatalf("chains %v, want %v", got, want)
 	}
@@ -357,29 +357,29 @@ func TestGroup_LogDirectoryWithRotatedEmptyAndBinaryFiles(t *testing.T) {
 	empty := func(name string) { files[name] = nil }
 	binary := func(name string) { files[name] = binaryBytes }
 
-	empty("alternatives.log")
-	text("alternatives.log.1")
+	empty("choices.log")
+	text("choices.log.1")
 	for n := 2; n <= 6; n++ {
-		gz(fmt.Sprintf("alternatives.log.%d.gz", n))
+		gz(fmt.Sprintf("choices.log.%d.gz", n))
 	}
-	text("auth.log")
+	text("gate.log")
 	for _, d := range []string{"20260309-1773014400", "20260310-1773100801", "20260311-1773187201",
 		"20260312-1773273601", "20260313-1773360001", "20260314-1773446401", "20260315-1773532800"} {
-		gz("auth.log-" + d + ".gz")
+		gz("gate.log-" + d + ".gz")
 		gz("syslog-" + d + ".gz")
 	}
 	text("syslog")
-	binary("btmp")
-	binary("btmp.1")
-	text("dmesg")
-	text("dmesg.0")
-	gz("dmesg.1.gz")
-	gz("dmesg.2.gz")
+	binary("denied")
+	binary("denied.1")
+	text("hwlog")
+	text("hwlog.0")
+	gz("hwlog.1.gz")
+	gz("hwlog.2.gz")
 	text("bootnotes")
-	empty("dpkg.log")
-	text("dpkg.log.1")
+	empty("jobs.log")
+	text("jobs.log.1")
 	for n := 2; n <= 11; n++ {
-		gz(fmt.Sprintf("dpkg.log.%d.gz", n))
+		gz(fmt.Sprintf("jobs.log.%d.gz", n))
 	}
 	text("agent-bpf.log")
 	empty("agent.log")
@@ -388,14 +388,14 @@ func TestGroup_LogDirectoryWithRotatedEmptyAndBinaryFiles(t *testing.T) {
 	}
 	text("agentctl.log")
 	empty("agentd.log")
-	text("fontconfig.log")
-	empty("kern.log")
-	gz("kern.log-20260308-1772928000.gz")
-	gz("kern.log-20260312-1773273601.gz")
-	gz("kern.log-20260313-1773360001.gz")
+	text("fontcache.log")
+	empty("task.log")
+	gz("task.log-20260308-1772928000.gz")
+	gz("task.log-20260312-1773273601.gz")
+	gz("task.log-20260313-1773360001.gz")
 	binary("lastlog")
-	binary("wtmp")
-	binary("wtmp.1")
+	binary("logins")
+	binary("logins.1")
 	writeFiles(t, dir, files)
 	for _, sub := range []string{"apt", "cache", "db", "installer", "journal", "metrics", "monitor", "private", "web"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o750); err != nil {
@@ -405,8 +405,8 @@ func TestGroup_LogDirectoryWithRotatedEmptyAndBinaryFiles(t *testing.T) {
 
 	got := Group(dir, listedEntries(t, dir), ClassifyPinned)
 	wantCounts := map[string]int{
-		"agent.log": 8, "alternatives.log": 7, "auth.log": 8, "dmesg": 4, "dpkg.log": 12,
-		"kern.log": 4, "syslog": 8,
+		"agent.log": 8, "choices.log": 7, "gate.log": 8, "hwlog": 4, "jobs.log": 12,
+		"syslog": 8, "task.log": 4,
 	}
 	inChain := map[string]bool{}
 	var names []string
@@ -422,7 +422,7 @@ func TestGroup_LogDirectoryWithRotatedEmptyAndBinaryFiles(t *testing.T) {
 			inChain[p.Name] = true
 		}
 	}
-	if !slices.Equal(names, []string{"agent.log", "alternatives.log", "auth.log", "dmesg", "dpkg.log", "kern.log", "syslog"}) {
+	if !slices.Equal(names, []string{"agent.log", "choices.log", "gate.log", "hwlog", "jobs.log", "syslog", "task.log"}) {
 		t.Fatalf("chains %v", names)
 	}
 	parts := 0

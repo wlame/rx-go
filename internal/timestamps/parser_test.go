@@ -31,9 +31,9 @@ var (
 	epochWindowed   = Format{Family: FamilyEpoch, HasZone: true}
 )
 
-// mtime2025 is the mtime of a year-less log last written in December
-// 2025, whose lines take their year from it.
-var mtime2025 = time.Date(2025, 12, 27, 10, 0, 0, 0, time.UTC)
+// mtime2031 is the mtime of a year-less log last written in December
+// 2031, whose lines take their year from it.
+var mtime2031 = time.Date(2031, 12, 27, 10, 0, 0, 0, time.UTC)
 
 func mustParser(t testing.TB, f Format, mtime time.Time) *Parser {
 	t.Helper()
@@ -73,14 +73,14 @@ func runOwnCases(t *testing.T, cases []ownCase, mtime time.Time) {
 
 func TestOwn_ISO(t *testing.T) {
 	runOwnCases(t, []ownCase{
-		{"one-digit fields and colon millis", isoAnchored, "2025-2-15 18:16:22:397 (scheduler.cc:120): Setting", wall(utcMs(2025, 2, 15, 18, 16, 22, 397)), true},
-		{"one-digit second and colon millis", isoAnchored, "2025-2-15 12:34:5:123 x", wall(utcMs(2025, 2, 15, 12, 34, 5, 123)), true},
-		{"dot millis", isoAnchored, "2025-12-10 12:34:56.123 [main] INFO", wall(utcMs(2025, 12, 10, 12, 34, 56, 123)), true},
-		{"comma millis", isoAnchored, "2025-12-10 12:34:56,123 [main] [WARN]", wall(utcMs(2025, 12, 10, 12, 34, 56, 123)), true},
-		{"UTC word converts", isoZoned, "2025-12-10 07:49:50 UTC [123]: LOG", zoned(utcMs(2025, 12, 10, 7, 49, 50, 0), 0), true},
-		{"GMT word converts", isoZoned, "2025-12-10 07:49:50 GMT x", zoned(utcMs(2025, 12, 10, 7, 49, 50, 0), 0), true},
-		{"MST word stays zone-less", isoAnchored, "2025-12-10 07:00:30 MST [4242]: [12-1]", wall(utcMs(2025, 12, 10, 7, 0, 30, 0)), true},
-		{"CEST word stays zone-less", isoAnchored, "2025-12-10 07:00:30 CEST x", wall(utcMs(2025, 12, 10, 7, 0, 30, 0)), true},
+		{"one-digit fields and colon millis", isoAnchored, "2031-3-7 18:05:41:209 (queue.cc:88): Setting", wall(utcMs(2031, 3, 7, 18, 5, 41, 209)), true},
+		{"one-digit second and colon millis", isoAnchored, "2031-3-7 12:34:5:123 x", wall(utcMs(2031, 3, 7, 12, 34, 5, 123)), true},
+		{"dot millis", isoAnchored, "2031-12-17 12:34:56.123 [main] INFO", wall(utcMs(2031, 12, 17, 12, 34, 56, 123)), true},
+		{"comma millis", isoAnchored, "2031-12-17 12:34:56,123 [main] [WARN]", wall(utcMs(2031, 12, 17, 12, 34, 56, 123)), true},
+		{"UTC word converts", isoZoned, "2031-12-17 07:49:50 UTC [123]: LOG", zoned(utcMs(2031, 12, 17, 7, 49, 50, 0), 0), true},
+		{"GMT word converts", isoZoned, "2031-12-17 07:49:50 GMT x", zoned(utcMs(2031, 12, 17, 7, 49, 50, 0), 0), true},
+		{"MST word stays zone-less", isoAnchored, "2031-12-17 07:00:30 MST [4242]: [12-1]", wall(utcMs(2031, 12, 17, 7, 0, 30, 0)), true},
+		{"CEST word stays zone-less", isoAnchored, "2031-12-17 07:00:30 CEST x", wall(utcMs(2031, 12, 17, 7, 0, 30, 0)), true},
 		{"RFC 3339 with offset", isoZoned, "2026-10-06T12:34:56.123+02:00 msg", zoned(utcMs(2026, 10, 6, 10, 34, 56, 123), 120), true},
 		{"Z", isoZoned, "2026-10-06T12:34:56Z msg", zoned(utcMs(2026, 10, 6, 12, 34, 56, 0), 0), true},
 		{"offset without colon", isoZoned, "2026-10-06T12:34:56+0200 msg", zoned(utcMs(2026, 10, 6, 10, 34, 56, 0), 120), true},
@@ -101,8 +101,8 @@ func TestOwn_ISO(t *testing.T) {
 		{"hour 24", isoAnchored, "2026-10-06 24:00:00 x", Stamp{}, false},
 		{"minute 60", isoAnchored, "2026-10-06 12:60:00 x", Stamp{}, false},
 		{"second 60", isoAnchored, "2026-10-06 12:34:60 x", Stamp{}, false},
-		{"unpadded colon millis, two digits", isoAnchored, "2025-2-15 18:16:41:34 (webrtc_voice_engine.cc:1)", wall(utcMs(2025, 2, 15, 18, 16, 41, 34)), true},
-		{"unpadded colon millis, one digit", isoAnchored, "2025-2-15 18:16:41:7 (x.cc:1)", wall(utcMs(2025, 2, 15, 18, 16, 41, 7)), true},
+		{"unpadded colon millis, two digits", isoAnchored, "2031-3-7 18:05:47:34 (audio_mixer.cc:1)", wall(utcMs(2031, 3, 7, 18, 5, 47, 34)), true},
+		{"unpadded colon millis, one digit", isoAnchored, "2031-3-7 18:05:47:7 (x.cc:1)", wall(utcMs(2031, 3, 7, 18, 5, 47, 7)), true},
 		{"colon millis with 4 digits", isoAnchored, "2026-10-06 12:34:56:1234 x", Stamp{}, false},
 		{"ten fraction digits", isoAnchored, "2026-10-06 12:34:56.1234567890 x", Stamp{}, false},
 		{"three-digit second", isoAnchored, "2026-10-06 12:34:567 x", Stamp{}, false},
@@ -110,31 +110,31 @@ func TestOwn_ISO(t *testing.T) {
 		{"mixed date separators", isoAnchored, "2026-10/06 12:34:56 x", Stamp{}, false},
 		{"five-digit year", isoAnchored, "12026-10-06 12:34:56 x", Stamp{}, false},
 		{"offset hour 24", isoAnchored, "2026-10-06T12:34:56+24:00 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 // A file's values are in one frame. In a file whose format has zones,
 // every line is a UTC instant, and a line without a zone is read as
 // UTC. In a file whose format has none, every line is a wall-clock
 // reading, and a line that does carry a zone keeps the wall clock it
-// shows: a host on -07:00 that writes zone-less lines and, from another
-// component, `2025-12-10T07:00:07.953-0700` lines writes one clock, and
-// reading the zoned ones as instants would put them seven hours after
+// shows: a host on +09:00 that writes zone-less lines and, from another
+// component, `2031-12-17T07:00:07.094+0900` lines writes one clock, and
+// reading the zoned ones as instants would put them nine hours before
 // their neighbors. Zoned and OffsetMinutes still say what was written.
 func TestOwn_OneFramePerFile(t *testing.T) {
-	gcLine := "[2025-12-10T07:00:07.953-0700][812.406s][info][gc] GC(57) Pause Young"
+	gcLine := "[2031-12-17T07:00:07.094+0900][655.318s][info][gc] GC(31) Pause Young"
 	runOwnCases(t, []ownCase{
 		{"zoned line, zone-less file", isoAnchored, gcLine,
-			Stamp{Ms: utcMs(2025, 12, 10, 7, 0, 7, 953), Zoned: true, OffsetMinutes: -420}, true},
+			Stamp{Ms: utcMs(2031, 12, 17, 7, 0, 7, 94), Zoned: true, OffsetMinutes: 540}, true},
 		{"zoned line, zoned file", isoZoned, gcLine,
-			zoned(utcMs(2025, 12, 10, 14, 0, 7, 953), -420), true},
-		{"zone-less line, zoned file", isoZoned, "2025-12-10 07:00:04.574 INFO x",
-			wall(utcMs(2025, 12, 10, 7, 0, 4, 574)), true},
-		{"UTC line, zone-less file", isoAnchored, "2025-12-10 07:49:50 UTC [123]: LOG",
-			zoned(utcMs(2025, 12, 10, 7, 49, 50, 0), 0), true},
+			zoned(utcMs(2031, 12, 16, 22, 0, 7, 94), 540), true},
+		{"zone-less line, zoned file", isoZoned, "2031-12-17 07:00:04.217 INFO x",
+			wall(utcMs(2031, 12, 17, 7, 0, 4, 217)), true},
+		{"UTC line, zone-less file", isoAnchored, "2031-12-17 07:49:50 UTC [123]: LOG",
+			zoned(utcMs(2031, 12, 17, 7, 49, 50, 0), 0), true},
 		{"numeric zone, windowed zone-less file", isoWindowed, "host app 2026-10-06T12:34:56+02:00 msg",
 			Stamp{Ms: utcMs(2026, 10, 6, 12, 34, 56, 0), Zoned: true, OffsetMinutes: 120}, true},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_CLF(t *testing.T) {
@@ -144,7 +144,7 @@ func TestOwn_CLF(t *testing.T) {
 		{"at column 0", Format{Family: FamilyCLF, Anchored: true, HasZone: true}, `[06/Oct/2026:12:34:56 +0000] x`, zoned(utcMs(2026, 10, 6, 12, 34, 56, 0), 0), true},
 		{"unknown month", clfWindowed, `h - - [06/Foo/2026:12:34:56 +0000] x`, Stamp{}, false},
 		{"missing bracket", clfWindowed, `h - - [06/Oct/2026:12:34:56 +0000 x`, Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_Ctime(t *testing.T) {
@@ -156,17 +156,17 @@ func TestOwn_Ctime(t *testing.T) {
 		{"windowed after a prefix", ctimeWindowed, "pid=1 Tue Oct 06 12:34:56 2026 x", wall(utcMs(2026, 10, 6, 12, 34, 56, 0)), true},
 		{"unknown weekday", ctimeAnchored, "Xyz Oct 06 12:34:56 2026", Stamp{}, false},
 		{"no year", ctimeAnchored, "Tue Oct 06 12:34:56 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_Syslog(t *testing.T) {
 	runOwnCases(t, []ownCase{
-		{"milliseconds and a thread id", syslogAnchored, "Dec 10 07:49:50.123 7A3F09C21B5E I      job.scheduler.retry", wall(utcMs(2025, 12, 10, 7, 49, 50, 123)), true},
-		{"space-padded day", syslogAnchored, "Oct  6 12:34:56 host sshd[1]: x", wall(utcMs(2025, 10, 6, 12, 34, 56, 0)), true},
-		{"upper-case month", syslogAnchored, "DEC 10 07:49:50 x", wall(utcMs(2025, 12, 10, 7, 49, 50, 0)), true},
-		{"full month name", syslogAnchored, "December 10 07:49:50 x", Stamp{}, false},
+		{"milliseconds and a thread id", syslogAnchored, "Dec 17 07:49:50.123 5E1C08B4A93D I      job.scheduler.retry", wall(utcMs(2031, 12, 17, 7, 49, 50, 123)), true},
+		{"space-padded day", syslogAnchored, "Oct  6 12:34:56 host sshd[1]: x", wall(utcMs(2031, 10, 6, 12, 34, 56, 0)), true},
+		{"upper-case month", syslogAnchored, "DEC 17 07:49:50 x", wall(utcMs(2031, 12, 17, 7, 49, 50, 0)), true},
+		{"full month name", syslogAnchored, "December 17 07:49:50 x", Stamp{}, false},
 		{"February 30", syslogAnchored, "Feb 30 07:49:50 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_SyslogYearInference(t *testing.T) {
@@ -211,7 +211,7 @@ func TestOwn_Slash(t *testing.T) {
 		{"day-first lock refuses month 13", slashDayFirst, "10/13/2026 14:34:56 x", Stamp{}, false},
 		{"month-first lock refuses month 13", slashMonthFirst, "13/10/2026 14:34:56 x", Stamp{}, false},
 		{"three-digit year", slashDayFirst, "06/10/202 14:34:56 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_Dotted(t *testing.T) {
@@ -220,7 +220,7 @@ func TestOwn_Dotted(t *testing.T) {
 		{"comma fraction", dottedAnchored, "06.10.2026 12:34:56,5 x", wall(utcMs(2026, 10, 6, 12, 34, 56, 500)), true},
 		{"day 32", dottedAnchored, "32.10.2026 12:34:56 x", Stamp{}, false},
 		{"month 13", dottedAnchored, "06.13.2026 12:34:56 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 func TestOwn_Epoch(t *testing.T) {
@@ -230,7 +230,7 @@ func TestOwn_Epoch(t *testing.T) {
 		{"seconds with one fraction digit", epochAnchored, "1696600000.5 msg", zoned(1696600000500, 0), true},
 		{"milliseconds", epochAnchored, "1696600000123 msg", zoned(1696600000123, 0), true},
 		{"after a bracket at column 0", epochAnchored, "[1696600000] msg", zoned(1696600000000, 0), true},
-		{"windowed after a bracket", epochWindowed, "2025-12-10 07:00:04.574 [1765375204574] [Worker-3] INFO", zoned(1765375204574, 0), true},
+		{"windowed after a bracket", epochWindowed, "2031-12-17 07:00:04.217 [1955257204217] [Worker-3] INFO", zoned(1955257204217, 0), true},
 		{"windowed needs a bracket", epochWindowed, "id=1696600000 x", Stamp{}, false},
 		{"first second of 2000", epochAnchored, "946684800 x", Stamp{}, false},
 		{"before 2000", epochAnchored, "0946684799 x", Stamp{}, false},
@@ -241,7 +241,7 @@ func TestOwn_Epoch(t *testing.T) {
 		{"eleven digits", epochAnchored, "16966000001 x", Stamp{}, false},
 		{"twelve digits", epochAnchored, "169660000012 x", Stamp{}, false},
 		{"fourteen digits", epochAnchored, "16966000001234 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 // TestOwn_AnchoredAndWindowed: an anchored file reads column 0, or
@@ -261,14 +261,14 @@ func TestOwn_AnchoredAndWindowed(t *testing.T) {
 		{"windowed takes the first match, even in a message", isoWindowed,
 			`{"msg":"x 2099-01-01 00:00:00","ts":"2026-10-06T12:34:56Z"}`, wall(utcMs(2099, 1, 1, 0, 0, 0, 0)), true},
 		{"windowed slash does not start inside a year", Format{Family: FamilySlash, DayFirst: boolPtr(true)}, "2026/10/06 12:34:56 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 // TestOwn_Window: a timestamp must end within the first maxEnd bytes, and
 // one cut by the window never reads as a shorter timestamp.
 func TestOwn_Window(t *testing.T) {
 	stamp := "2026-10-06 12:34:56"
-	p := mustParser(t, isoWindowed, mtime2025)
+	p := mustParser(t, isoWindowed, mtime2031)
 	for end := maxEnd - 2; end <= WindowBytes+2; end++ {
 		line := strings.Repeat("x", end-len(stamp)-1) + " " + stamp + " tail"
 		_, ok := p.Own([]byte(line))
@@ -290,7 +290,7 @@ func TestOwn_YearRange(t *testing.T) {
 		{"a zone pushes the instant into year 0", isoZoned, "0001-01-01 00:00:00+23:59 x", Stamp{}, false},
 		{"year 0 as written, year 1 as an instant", isoAnchored, "0000-12-31T23:00:00-05:00 x", Stamp{}, false},
 		{"year 9999 as written, year 10000 as an instant", isoAnchored, "9999-12-31T23:59:59.999-23:59 x", Stamp{}, false},
-	}, mtime2025)
+	}, mtime2031)
 }
 
 // TestValueRange_MatchesTimeDate pins the value range to the standard

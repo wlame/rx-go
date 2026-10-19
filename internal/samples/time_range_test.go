@@ -112,7 +112,7 @@ func TestTimeRange_EveryStorageWithAndWithoutAnIndex(t *testing.T) {
 		plain.LastMs == nil || *plain.LastMs != lastMs {
 		t.Fatalf("plain without an index: %s; want first %d, last %d from a scan", rangeText(plain), firstMs, lastMs)
 	}
-	if plain.Example == nil || *plain.Example != "2025-12-10 07:30:00.000" {
+	if plain.Example == nil || *plain.Example != "2031-12-17 07:30:00.000" {
 		t.Fatalf("example %s", rangeText(plain))
 	}
 
@@ -165,24 +165,24 @@ func TestTimeRange_DisplayZoneAndExampleOfEachShape(t *testing.T) {
 		displayZone string
 		firstMs     int64
 	}{
-		{"iso with milliseconds", "", "2025-12-10 07:00:04.574 [1765375204574] INFO a\n2025-12-10 07:00:05.000 INFO b\n2025-12-10 07:00:06.000 INFO c\n",
-			"2025-12-10 07:00:04.574", "UTC", time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC).UnixMilli()},
-		{"iso read in Tokyo", "Asia/Tokyo", "2025-12-10 07:00:04.574 INFO a\n2025-12-10 07:00:05.000 INFO b\n2025-12-10 07:00:06.000 INFO c\n",
-			"2025-12-10 07:00:04.574", "Asia/Tokyo", time.Date(2025, 12, 9, 22, 0, 4, 574e6, time.UTC).UnixMilli()},
-		{"a fixed RX_LOG_TZ", "-07:00", "2025-12-10 07:00:04.574 INFO a\n2025-12-10 07:00:05.000 INFO b\n2025-12-10 07:00:06.000 INFO c\n",
-			"2025-12-10 07:00:04.574", "-07:00", time.Date(2025, 12, 10, 14, 0, 4, 574e6, time.UTC).UnixMilli()},
-		{"one-digit fields and colon milliseconds", "", "2025-2-15 18:16:22:397 (scheduler.cc:120): a\n2025-2-15 18:16:22:5 b\n2025-2-15 18:16:23:12 c\n",
-			"2025-2-15 18:16:22:397", "UTC", time.Date(2025, 2, 15, 18, 16, 22, 397e6, time.UTC).UnixMilli()},
-		{"postgresql", "", "2025-12-10 07:49:50 UTC [123]: LOG a\n\tplan line\n2025-12-10 07:49:51 UTC [123]: LOG b\n2025-12-10 07:49:52 UTC [123]: LOG c\n",
-			"2025-12-10 07:49:50 UTC", "+00:00", time.Date(2025, 12, 10, 7, 49, 50, 0, time.UTC).UnixMilli()},
-		{"python logging", "", "2025-12-10 16:18:53,741 INFO a\n2025-12-10 16:18:54,000 INFO b\n2025-12-10 16:18:55,000 INFO c\n",
-			"2025-12-10 16:18:53,741", "UTC", time.Date(2025, 12, 10, 16, 18, 53, 741e6, time.UTC).UnixMilli()},
+		{"iso with milliseconds", "", "2031-12-17 07:00:04.217 [1955257204217] INFO a\n2031-12-17 07:00:05.000 INFO b\n2031-12-17 07:00:06.000 INFO c\n",
+			"2031-12-17 07:00:04.217", "UTC", time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC).UnixMilli()},
+		{"iso read in Tokyo", "Asia/Tokyo", "2031-12-17 07:00:04.217 INFO a\n2031-12-17 07:00:05.000 INFO b\n2031-12-17 07:00:06.000 INFO c\n",
+			"2031-12-17 07:00:04.217", "Asia/Tokyo", time.Date(2031, 12, 16, 22, 0, 4, 217e6, time.UTC).UnixMilli()},
+		{"a fixed RX_LOG_TZ", "-07:00", "2031-12-17 07:00:04.217 INFO a\n2031-12-17 07:00:05.000 INFO b\n2031-12-17 07:00:06.000 INFO c\n",
+			"2031-12-17 07:00:04.217", "-07:00", time.Date(2031, 12, 17, 14, 0, 4, 217e6, time.UTC).UnixMilli()},
+		{"one-digit fields and colon milliseconds", "", "2031-3-7 18:05:41:209 (queue.cc:88): a\n2031-3-7 18:05:41:5 b\n2031-3-7 18:05:42:12 c\n",
+			"2031-3-7 18:05:41:209", "UTC", time.Date(2031, 3, 7, 18, 5, 41, 209e6, time.UTC).UnixMilli()},
+		{"postgresql", "", "2031-12-17 07:49:50 UTC [123]: LOG a\n\tplan line\n2031-12-17 07:49:51 UTC [123]: LOG b\n2031-12-17 07:49:52 UTC [123]: LOG c\n",
+			"2031-12-17 07:49:50 UTC", "+00:00", time.Date(2031, 12, 17, 7, 49, 50, 0, time.UTC).UnixMilli()},
+		{"python logging", "", "2031-12-17 16:18:53,388 INFO a\n2031-12-17 16:18:54,000 INFO b\n2031-12-17 16:18:55,000 INFO c\n",
+			"2031-12-17 16:18:53,388", "UTC", time.Date(2031, 12, 17, 16, 18, 53, 388e6, time.UTC).UnixMilli()},
 		{"a numeric zone", "Asia/Tokyo", "2026-10-06T12:34:56.123+02:00 a\n2026-10-06T12:34:57.000+02:00 b\n2026-10-06T12:34:58.000+02:00 c\n",
 			"2026-10-06T12:34:56.123+02:00", "+02:00", time.Date(2026, 10, 6, 10, 34, 56, 123e6, time.UTC).UnixMilli()},
-		{"syslog", "", "Dec 10 07:00:12.156 host a\nDec 10 07:00:13.000 host b\nDec 10 07:00:14.000 host c\n",
-			"Dec 10 07:00:12.156", "UTC", time.Date(2025, 12, 10, 7, 0, 12, 156e6, time.UTC).UnixMilli()},
+		{"syslog", "", "Dec 17 07:00:12.382 host a\nDec 17 07:00:13.000 host b\nDec 17 07:00:14.000 host c\n",
+			"Dec 17 07:00:12.382", "UTC", time.Date(2031, 12, 17, 7, 0, 12, 382e6, time.UTC).UnixMilli()},
 	}
-	mtime := time.Date(2025, 12, 27, 12, 0, 0, 0, time.UTC)
+	mtime := time.Date(2031, 12, 27, 12, 0, 0, 0, time.UTC)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("RX_LOG_TZ", tc.logTZ)

@@ -8,7 +8,7 @@ import (
 // An instant is written the way the file's example writes its first
 // timestamp, in the zone given.
 func TestFileTime_FollowsTheExample(t *testing.T) {
-	instant := time.Date(2025, 12, 10, 7, 0, 4, 574e6, time.UTC).UnixMilli()
+	instant := time.Date(2031, 12, 17, 7, 0, 4, 217e6, time.UTC).UnixMilli()
 	plus2 := time.FixedZone("+02:00", 2*3600)
 	tokyo, err := time.LoadLocation("Asia/Tokyo")
 	if err != nil {
@@ -20,21 +20,21 @@ func TestFileTime_FollowsTheExample(t *testing.T) {
 		loc   *time.Location
 		want  string
 	}{
-		{"iso with dot millis", FileTimeStyle{Family: "iso", Example: "2025-12-10 07:00:04.574"}, time.UTC, "2025-12-10 07:00:04.574"},
-		{"iso read in a zone", FileTimeStyle{Family: "iso", Example: "2025-12-10 07:00:04.574"}, tokyo, "2025-12-10 16:00:04.574"},
-		{"iso with comma millis", FileTimeStyle{Family: "iso", Example: "2025-12-10 16:18:53,741"}, time.UTC, "2025-12-10 07:00:04,574"},
-		{"iso with colon millis", FileTimeStyle{Family: "iso", Example: "2025-2-15 18:16:22:5"}, time.UTC, "2025-12-10 07:00:04:574"},
-		{"iso without a fraction", FileTimeStyle{Family: "iso", Example: "2025-12-10 07:49:50 UTC"}, time.UTC, "2025-12-10 07:00:04 UTC"},
-		{"iso with T and a numeric zone", FileTimeStyle{Family: "iso", Example: "2026-10-06T12:34:56.123+02:00"}, plus2, "2025-12-10T09:00:04.574+02:00"},
-		{"iso with Z and microseconds", FileTimeStyle{Family: "iso", Example: "2026-10-06T12:34:56.123456Z"}, time.UTC, "2025-12-10T07:00:04.574000Z"},
-		{"iso with slashes", FileTimeStyle{Family: "iso", Example: "2026/10/06 12:34:56"}, time.UTC, "2025/12/10 07:00:04"},
-		{"syslog", FileTimeStyle{Family: "syslog", Example: "Dec 10 07:00:12.156"}, time.UTC, "Dec 10 07:00:04.574"},
-		{"clf", FileTimeStyle{Family: "clf", Example: "[06/Oct/2026:12:34:56 +0000]"}, time.UTC, "[10/Dec/2025:07:00:04 +0000]"},
-		{"ctime", FileTimeStyle{Family: "ctime", Example: "Tue Oct  6 12:34:56 2026"}, time.UTC, "Wed Dec 10 07:00:04 2025"},
-		{"slash month first, 12-hour", FileTimeStyle{Family: "slash", Example: "10/06/2026 12:34:56 PM"}, time.UTC, "12/10/2025 07:00:04 AM"},
-		{"slash day first", FileTimeStyle{Family: "slash", DayFirst: true, Example: "13/10/2026 14:34:56"}, time.UTC, "10/12/2025 07:00:04"},
-		{"dotted", FileTimeStyle{Family: "dotted", Example: "06.10.2026 12:34:56,789"}, time.UTC, "10.12.2025 07:00:04,574"},
-		{"epoch", FileTimeStyle{Family: "epoch", Example: "1696600000.123"}, time.UTC, "2025-12-10T07:00:04.574Z"},
+		{"iso with dot millis", FileTimeStyle{Family: "iso", Example: "2031-12-17 07:00:04.217"}, time.UTC, "2031-12-17 07:00:04.217"},
+		{"iso read in a zone", FileTimeStyle{Family: "iso", Example: "2031-12-17 07:00:04.217"}, tokyo, "2031-12-17 16:00:04.217"},
+		{"iso with comma millis", FileTimeStyle{Family: "iso", Example: "2031-12-17 16:18:53,388"}, time.UTC, "2031-12-17 07:00:04,217"},
+		{"iso with colon millis", FileTimeStyle{Family: "iso", Example: "2031-3-7 18:05:41:5"}, time.UTC, "2031-12-17 07:00:04:217"},
+		{"iso without a fraction", FileTimeStyle{Family: "iso", Example: "2031-12-17 07:49:50 UTC"}, time.UTC, "2031-12-17 07:00:04 UTC"},
+		{"iso with T and a numeric zone", FileTimeStyle{Family: "iso", Example: "2026-10-06T12:34:56.123+02:00"}, plus2, "2031-12-17T09:00:04.217+02:00"},
+		{"iso with Z and microseconds", FileTimeStyle{Family: "iso", Example: "2026-10-06T12:34:56.123456Z"}, time.UTC, "2031-12-17T07:00:04.217000Z"},
+		{"iso with slashes", FileTimeStyle{Family: "iso", Example: "2026/10/06 12:34:56"}, time.UTC, "2031/12/17 07:00:04"},
+		{"syslog", FileTimeStyle{Family: "syslog", Example: "Dec 17 07:00:12.382"}, time.UTC, "Dec 17 07:00:04.217"},
+		{"clf", FileTimeStyle{Family: "clf", Example: "[06/Oct/2026:12:34:56 +0000]"}, time.UTC, "[17/Dec/2031:07:00:04 +0000]"},
+		{"ctime", FileTimeStyle{Family: "ctime", Example: "Tue Oct  6 12:34:56 2026"}, time.UTC, "Wed Dec 17 07:00:04 2031"},
+		{"slash month first, 12-hour", FileTimeStyle{Family: "slash", Example: "10/06/2026 12:34:56 PM"}, time.UTC, "12/17/2031 07:00:04 AM"},
+		{"slash day first", FileTimeStyle{Family: "slash", DayFirst: true, Example: "13/10/2026 14:34:56"}, time.UTC, "17/12/2031 07:00:04"},
+		{"dotted", FileTimeStyle{Family: "dotted", Example: "06.10.2026 12:34:56,789"}, time.UTC, "17.12.2031 07:00:04,217"},
+		{"epoch", FileTimeStyle{Family: "epoch", Example: "1696600000.123"}, time.UTC, "2031-12-17T07:00:04.217Z"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

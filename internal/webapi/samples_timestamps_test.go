@@ -26,10 +26,10 @@ func timedRoot(t *testing.T) map[string]string {
 	t.Setenv("RX_NO_INDEX", "")
 	root := t.TempDir()
 	files := map[string]string{
-		"app.log": "2025-12-10 12:34:55,000 INFO LINE 1\n2025-12-10 12:34:56,123 ERROR LINE 2\n" +
-			"Traceback LINE 3\n2025-12-10 12:34:57,000 INFO LINE 4\n2025-12-10 12:34:58,000 INFO LINE 5\n",
-		"midnight.log": "2025-12-10 23:59:59,000 LINE 1\n2025-12-11 00:00:01,000 LINE 2\n" +
-			"2025-12-11 00:00:02,000 LINE 3\n",
+		"app.log": "2031-12-17 12:34:55,000 INFO LINE 1\n2031-12-17 12:34:56,123 ERROR LINE 2\n" +
+			"Traceback LINE 3\n2031-12-17 12:34:57,000 INFO LINE 4\n2031-12-17 12:34:58,000 INFO LINE 5\n",
+		"midnight.log": "2031-12-17 23:59:59,000 LINE 1\n2031-12-18 00:00:01,000 LINE 2\n" +
+			"2031-12-18 00:00:02,000 LINE 3\n",
 		"plain.log": "alpha\nbeta\ngamma\n",
 	}
 	out := map[string]string{}
@@ -76,7 +76,7 @@ func getSamples(t testing.TB, base string, query url.Values) (int, []byte) {
 func TestSamples_TimestampsOverHTTP(t *testing.T) {
 	files := timedRoot(t)
 	ts := newTestServer(t)
-	values := []string{"2025-12-10 12:34:56,123", "12:34:56..12:34:57"}
+	values := []string{"2031-12-17 12:34:56,123", "12:34:56..12:34:57"}
 	query := url.Values{"path": {files["app.log"]}, "timestamps": values, "context": {"1"}}
 
 	got := samplesanswer.ColdAndIndexed(t, files["app.log"], 0, func(t testing.TB) any {
@@ -101,7 +101,7 @@ func TestSamples_TimestampsOverHTTP(t *testing.T) {
 	if s := answer.Samples[values[1]]; len(s) != 3 || !strings.HasSuffix(s[2], "LINE 4") {
 		t.Errorf("range sample %q, want lines 2 to 4", s)
 	}
-	wantCLI := "rx samples " + files["app.log"] + " --timestamps='2025-12-10 12:34:56,123' " +
+	wantCLI := "rx samples " + files["app.log"] + " --timestamps='2031-12-17 12:34:56,123' " +
 		"--timestamps=12:34:56..12:34:57 --context=1"
 	if answer.CLICommand != wantCLI {
 		t.Errorf("cli_command %q, want %q", answer.CLICommand, wantCLI)
@@ -125,7 +125,7 @@ func TestSamples_TimestampsRefusedAsBadRequest(t *testing.T) {
 		{"with offsets", url.Values{"path": {files["app.log"]}, "timestamps": {"12:34:56"}, "offsets": {"0"}}, "Cannot use 'timestamps'"},
 		{"not a time", url.Values{"path": {files["app.log"]}, "timestamps": {"soon"}}, "soon"},
 		{"no timestamps in the file", url.Values{"path": {files["plain.log"]}, "timestamps": {"12:34:56"}}, "no timestamp format recognized"},
-		{"a time of day on two dates", url.Values{"path": {files["midnight.log"]}, "timestamps": {"00:00:01"}}, "2025-12-11"},
+		{"a time of day on two dates", url.Values{"path": {files["midnight.log"]}, "timestamps": {"00:00:01"}}, "2031-12-18"},
 		{"no address at all", url.Values{"path": {files["app.log"]}}, "'timestamps'"},
 	}
 	for _, tc := range cases {
@@ -156,7 +156,7 @@ func TestSamples_LineTimestampsOverHTTP(t *testing.T) {
 	if err := json.Unmarshal(got.(json.RawMessage), &answer); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	line2, line4 := int64(1765370096123), int64(1765370097000)
+	line2, line4 := int64(1955277296123), int64(1955277297000)
 	if got := answer.LineTimestamps["3"]; len(got) != 3 || got[0] == nil || *got[0] != line2 ||
 		got[1] == nil || *got[1] != line2 || got[2] == nil || *got[2] != line4 {
 		t.Errorf("line_timestamps[3] = %v, want lines 2, 2 and 4's timestamps", got)

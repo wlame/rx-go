@@ -153,9 +153,9 @@ func TestFileZone_IndexShiftsTheQueryByEachSegmentsOffset(t *testing.T) {
 // is read in the file zone too, with the file's first and last wall
 // clocks giving the date.
 func TestFileZone_PlusTwoFileReadAtPlusThree(t *testing.T) {
-	day := time.Date(2025, 12, 10, 0, 0, 0, 0, time.UTC).UnixMilli()
+	day := time.Date(2031, 12, 17, 0, 0, 0, 0, time.UTC).UnixMilli()
 	lines := writtenLines(writtenRun{300, day + 12*3600*1000, 30_000, "+02:00"}) // 12:00 to 14:29:30 written
-	values := []string{"2025-12-10T10:00:00Z", "2025-12-10T10:00:10Z", "13:30:15", "2025-12-10T15:00:00"}
+	values := []string{"2031-12-17T10:00:00Z", "2031-12-17T10:00:10Z", "13:30:15", "2031-12-17T15:00:00"}
 	resp, err := answerByTime(t, textOf(lines), timeRequest{values: values, zone: zoneNamed(t, "+03:00")})
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)

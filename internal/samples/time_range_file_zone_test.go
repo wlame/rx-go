@@ -50,7 +50,7 @@ func TestTimeRange_FileZoneOnAZonelessFile(t *testing.T) {
 	lines := timeRangeLines(300)
 	_, _, firstMs, lastMs := firstAndLastStamped(lines)
 	const nine = 9 * 3600 * 1000
-	want := wantRange{hasZone: false, displayZone: "Asia/Tokyo", example: "2025-12-10 07:30:00.000",
+	want := wantRange{hasZone: false, displayZone: "Asia/Tokyo", example: "2031-12-17 07:30:00.000",
 		firstMs: firstMs - nine, lastMs: lastMs - nine}
 	tokyo := zoneNamed(t, "Asia/Tokyo")
 	for name, path := range timeCopies(t, textOf(lines)) {
@@ -177,7 +177,7 @@ func TestTimeRange_FileZoneWithoutZoneOffsetsReadsTheLastLineAgain(t *testing.T)
 // past the window: to the line break (dropped) or to more text (kept).
 // A run of \r bytes longer than the bound leaves the line unknown.
 func TestStampOfLineAt_ReadsTheLineAsTheIndexDoes(t *testing.T) {
-	stamp := "2025-12-10T07:30:00.000+02:00"
+	stamp := "2031-12-17T07:30:00.000+02:00"
 	cases := map[string]string{
 		"short":                            stamp + " a\n",
 		"no line break at the end":         stamp + " a",

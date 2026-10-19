@@ -287,7 +287,7 @@ func zstdWithWindow(t *testing.T, text []byte, window int) []byte {
 // frame whose window is WindowLimit (what `zstd --long` writes) and
 // refuses one whose window is above it, before reserving it.
 func TestNewReader_AppliesTheWindowLimitToZstd(t *testing.T) {
-	text := bytes.Repeat([]byte("2025-12-10 07:00:00.000 INFO a line of the text\n"), 10_000)
+	text := bytes.Repeat([]byte("2031-12-17 07:00:00.000 INFO a line of the text\n"), 10_000)
 	read := func(body []byte) ([]byte, error) {
 		r, err := NewReader(io.NopCloser(bytes.NewReader(body)), FormatZstd)
 		if err != nil {

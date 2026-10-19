@@ -23,19 +23,19 @@ func chainPart(family, example string, lines int64) rxtypes.ChainPart {
 // millisecond otherwise: parts in two layouts, or a part whose layout
 // is not known. Empty parts do not count.
 func TestChainTimes_FollowTheParts(t *testing.T) {
-	at := time.Date(2025, 12, 10, 7, 0, 30, 0, time.UTC).UnixMilli()
-	seconds, millis := "2025-12-10 07:00:30", "2025-12-10 07:00:30.000"
+	at := time.Date(2031, 12, 17, 7, 0, 30, 0, time.UTC).UnixMilli()
+	seconds, millis := "2031-12-17 07:00:30", "2031-12-17 07:00:30.000"
 	cases := []struct {
 		name  string
 		parts []rxtypes.ChainPart
 		want  string
 	}{
-		{"one layout, seconds", []rxtypes.ChainPart{chainPart("iso", "2025-12-10 07:00:12", 3), chainPart("iso", "2025-12-10 08:00:00", 2)}, seconds},
-		{"an empty part beside", []rxtypes.ChainPart{chainPart("", "", 0), chainPart("iso", "2025-12-10 07:00:12", 3)}, seconds},
-		{"one layout, a T and a comma", []rxtypes.ChainPart{chainPart("iso", "2025-12-10T07:00:12,123", 3)}, "2025-12-10T07:00:30,000"},
-		{"one layout, syslog", []rxtypes.ChainPart{chainPart("syslog", "Dec 10 07:00:12", 3), chainPart("syslog", "Dec  9 23:59:59", 1)}, "Dec 10 07:00:30"},
-		{"two layouts", []rxtypes.ChainPart{chainPart("iso", "2025-12-10 07:00:12", 3), chainPart("iso", "2025-12-10 07:00:12.345", 3)}, millis},
-		{"a layout not known", []rxtypes.ChainPart{chainPart("iso", "2025-12-10 07:00:12", 3), chainPart("", "", 3)}, millis},
+		{"one layout, seconds", []rxtypes.ChainPart{chainPart("iso", "2031-12-17 07:00:12", 3), chainPart("iso", "2031-12-17 08:00:00", 2)}, seconds},
+		{"an empty part beside", []rxtypes.ChainPart{chainPart("", "", 0), chainPart("iso", "2031-12-17 07:00:12", 3)}, seconds},
+		{"one layout, a T and a comma", []rxtypes.ChainPart{chainPart("iso", "2031-12-17T07:00:12,123", 3)}, "2031-12-17T07:00:30,000"},
+		{"one layout, syslog", []rxtypes.ChainPart{chainPart("syslog", "Dec 17 07:00:12", 3), chainPart("syslog", "Dec 16 23:59:59", 1)}, "Dec 17 07:00:30"},
+		{"two layouts", []rxtypes.ChainPart{chainPart("iso", "2031-12-17 07:00:12", 3), chainPart("iso", "2031-12-17 07:00:12.345", 3)}, millis},
+		{"a layout not known", []rxtypes.ChainPart{chainPart("iso", "2031-12-17 07:00:12", 3), chainPart("", "", 3)}, millis},
 		{"no part with lines", []rxtypes.ChainPart{chainPart("", "", 0)}, millis},
 	}
 	for _, tc := range cases {
