@@ -121,9 +121,10 @@ This has three consequences for `rx`:
    reaching one means decompressing up to it.** Every offset `rx` reports for a
    compressed file — a trace match, the `lines` map of `samples` — is a
    position in the decompressed text, the same number the plain copy of
-   the file gives. A `NullPointerException` match in a 465 MB log is at
-   offset 403366791, line 1191541, in the plain file, its `.gz` copy and
-   a seekable `.zst` made from it alike. `rx samples --offsets` takes
+   the file gives. A `PaymentDeclinedException` match in a generated
+   422 MB log is at offset 378998905, line 1114285, in the plain file,
+   its `.gz` copy and a seekable `.zst` made from it alike.
+   `rx samples --offsets` takes
    the same positions and answers with the same lines; on a gzip,
    bzip2, xz or plain zstd file it decompresses from the first byte up
    to the line holding the last offset.
@@ -329,7 +330,7 @@ checkpoint are dropped without being split into lines, line counting
 starts at the checkpoint's line, and `--lines=-N` takes the line count
 from the index, so the file is read once instead of twice.
 
-<!-- TODO: re-measure line 1191541 of the 113 MB .gz of the 465 MB log: the first lookup (head, index build, lookup) and a later one with the index. The old figures, 3.0 s and 1.6 s, were measured when every lookup read to the end of the stream. -->
+<!-- TODO: re-measure a line about 85% into the 113 MB .gz of the 465 MB log: the first lookup (head, index build, lookup) and a later one with the index. The old figures, 3.0 s and 1.6 s, were measured when every lookup read to the end of the stream. -->
 
 For seekable zstd with a built index, the seek is much faster —
 `rx` jumps to the relevant frame via the seek table, decompresses only

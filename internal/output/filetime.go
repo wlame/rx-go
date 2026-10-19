@@ -47,8 +47,8 @@ var familyLayouts = map[string]familyLayout{
 
 // FileTime renders instantMs, milliseconds since the Unix epoch, in loc
 // the way a file of the given style writes its timestamps, so a person
-// can match it with the file's lines: `2025-12-10 07:00:04.574`,
-// `Dec 10 07:00:12.156`, `2025-12-10 16:18:53,741`.
+// can match it with the file's lines: `2031-06-14 08:00:04.217`,
+// `Jun 14 08:00:11.382`, `2031-06-14 16:42:19,388`.
 //
 // It follows the example in the choices above, and not in every detail:
 // numbers are always zero-padded, a two-digit year is written with four

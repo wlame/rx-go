@@ -26,7 +26,7 @@ type TimeRangeResponse struct {
 	// DisplayZone is the zone the file's own lines show their times in.
 	DisplayZone *string `json:"display_zone" doc:"The zone to show this file's times in so that they read as its lines do: RX_LOG_TZ (UTC, an IANA name or ±HH:MM) for a file whose timestamps carry no zone; the offset of the first timestamp (±HH:MM) for one whose timestamps do; null when that offset is unknown. The request's file_tz, whatever the file, when it names one."`
 	// Example is the first timestamp as its line writes it.
-	Example *string `json:"example" doc:"The first timestamp as its line writes it, such as 2025-12-10 07:00:04.574: printable ASCII, any other byte written as \\xHH, at most 64 bytes; null when no line has a timestamp."`
+	Example *string `json:"example" doc:"The first timestamp as its line writes it, such as 2031-06-14 08:00:04.217: printable ASCII, any other byte written as \\xHH, at most 64 bytes; null when no line has a timestamp."`
 	// FirstMs and LastMs are the first and the last line, in file
 	// order, with a timestamp of their own.
 	FirstMs *int64 `json:"first_ms" doc:"The timestamp of the first line that has one, as a UTC instant in ms; null when unknown. Under file_tz, the wall clock the line writes read in that zone."`

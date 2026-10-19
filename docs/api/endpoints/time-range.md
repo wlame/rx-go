@@ -64,21 +64,21 @@ zstd file, which cannot be read at an offset, then answers
 
 ```bash
 curl -sG 'http://127.0.0.1:7777/v1/time-range' \
-    --data-urlencode 'path=/var/log/app.log-2025121008' --data-urlencode 'file_tz=Europe/Berlin'
+    --data-urlencode 'path=/var/log/app.log-2031061408' --data-urlencode 'file_tz=Europe/Berlin'
 ```
 
 ```json
 {
-  "path": "/var/log/app.log-2025121008",
+  "path": "/var/log/app.log-2031061408",
   "format": "iso",
   "has_zone": false,
   "day_first": null,
   "display_zone": "Europe/Berlin",
-  "example": "2025-12-10 07:00:04.574",
-  "first_ms": 1765346404574,
-  "last_ms": 1765350004390,
+  "example": "2031-06-14 08:00:04.217",
+  "first_ms": 1939183204217,
+  "last_ms": 1939186748141,
   "source": "scan",
-  "cli_command": "rx time-range /var/log/app.log-2025121008 --file-tz=Europe/Berlin"
+  "cli_command": "rx time-range /var/log/app.log-2031061408 --file-tz=Europe/Berlin"
 }
 ```
 
@@ -86,16 +86,16 @@ curl -sG 'http://127.0.0.1:7777/v1/time-range' \
 
 ```json
 {
-  "path": "/var/log/app.log-2025121008",
+  "path": "/var/log/app.log-2031061408",
   "format": "iso",
   "has_zone": false,
   "day_first": null,
   "display_zone": "UTC",
-  "example": "2025-12-10 07:00:04.574",
-  "first_ms": 1765350004574,
-  "last_ms": 1765353604390,
+  "example": "2031-06-14 08:00:04.217",
+  "first_ms": 1939190404217,
+  "last_ms": 1939193948141,
   "source": "scan",
-  "cli_command": "rx time-range /var/log/app.log-2025121008"
+  "cli_command": "rx time-range /var/log/app.log-2031061408"
 }
 ```
 
@@ -125,7 +125,7 @@ A file without a recognized format:
 | `has_zone` | bool \| null | Whether most timestamps carry a zone |
 | `day_first` | bool \| null | For `slash`, whether the day comes before the month; `null` for every other format |
 | `display_zone` | string \| null | The zone to show this file's times in so they read as its lines do: `RX_LOG_TZ` as set (`UTC` by default, an IANA name or `±HH:MM`) for a file whose timestamps carry no zone, the offset of its first timestamp (`±HH:MM`) for one whose timestamps do; `null` when that offset is unknown (no first timestamp was read). A stream read without an index (`source: none`) still gives the offset of the first timestamp of its head |
-| `example` | string \| null | The first timestamp as its line writes it (`2025-12-10 07:00:04.574`, `Dec 10 07:00:12.156`, `2025-12-10 16:18:53,741`): printable ASCII, any other byte as `\xHH`, at most 64 bytes |
+| `example` | string \| null | The first timestamp as its line writes it (`2031-06-14 08:00:04.217`, `Jun 14 08:00:11.382`, `2031-06-14 16:42:19,388`): printable ASCII, any other byte as `\xHH`, at most 64 bytes |
 | `first_ms` | int \| null | The timestamp of the first line that has one, as a UTC instant in ms. A file whose timestamps carry no zone has its wall clock read in `RX_LOG_TZ`, as `line_timestamps` reads it. `null` with `source: none` |
 | `last_ms` | int \| null | The same for the last line that has one. `null` with `source: none`, and from a scan when no line within the last 16 MiB of the text has a timestamp or, for a seekable file, when the frames that hold it decode to more than 32 MiB |
 | `source` | string | `index`, `scan` or `none` (above) |

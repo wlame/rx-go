@@ -107,11 +107,11 @@ leave an end open. The rule, the accepted forms of a time and the zone
 settings (`RX_LOG_TZ`, `RX_QUERY_TZ`) are in
 [Timestamps](../../concepts/timestamps.md). The parameter repeats, one
 query per value, because a comma is part of some timestamp formats
-(`2025-12-10 12:34:56,123`):
+(`2031-06-14 12:34:56,123`):
 
 ```bash
 curl -sG 'http://127.0.0.1:7777/v1/samples' --data-urlencode 'path=/var/log/app.log' \
-    --data-urlencode 'timestamps=2025-12-10 12:34:56,123' --data-urlencode 'timestamps=12:34:56..12:34:57' \
+    --data-urlencode 'timestamps=2031-06-14 12:34:56,123' --data-urlencode 'timestamps=12:34:56..12:34:57' \
     --data-urlencode 'context=1'
 ```
 
@@ -124,24 +124,24 @@ curl -sG 'http://127.0.0.1:7777/v1/samples' --data-urlencode 'path=/var/log/app.
   "after_context": 1,
   "samples": {
     "12:34:56..12:34:57": [
-      "2025-12-10 12:34:56,123 ERROR LINE 2",
+      "2031-06-14 12:34:56,123 ERROR LINE 2",
       "Traceback LINE 3",
-      "2025-12-10 12:34:57,000 INFO LINE 4"
+      "2031-06-14 12:34:57,000 INFO LINE 4"
     ],
-    "2025-12-10 12:34:56,123": [
-      "2025-12-10 12:34:55,000 INFO LINE 1",
-      "2025-12-10 12:34:56,123 ERROR LINE 2",
+    "2031-06-14 12:34:56,123": [
+      "2031-06-14 12:34:55,000 INFO LINE 1",
+      "2031-06-14 12:34:56,123 ERROR LINE 2",
       "Traceback LINE 3"
     ]
   },
   "is_compressed": false,
   "compression_format": null,
-  "cli_command": "rx samples /var/log/app.log --timestamps='2025-12-10 12:34:56,123' --timestamps=12:34:56..12:34:57 --context=1",
-  "timestamps": {"12:34:56..12:34:57": 2, "2025-12-10 12:34:56,123": 2},
+  "cli_command": "rx samples /var/log/app.log --timestamps='2031-06-14 12:34:56,123' --timestamps=12:34:56..12:34:57 --context=1",
+  "timestamps": {"12:34:56..12:34:57": 2, "2031-06-14 12:34:56,123": 2},
   "time_format": {"format": "iso", "has_zone": false, "assumed_zone": "UTC"},
   "line_timestamps": {
-    "12:34:56..12:34:57": [1765370096123, 1765370096123, 1765370097000],
-    "2025-12-10 12:34:56,123": [1765370095000, 1765370096123, 1765370096123]
+    "12:34:56..12:34:57": [1939206896123, 1939206896123, 1939206897000],
+    "2031-06-14 12:34:56,123": [1939206895000, 1939206896123, 1939206896123]
   },
   "index_build": null
 }

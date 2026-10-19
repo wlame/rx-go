@@ -70,8 +70,8 @@ a missing cache directory gracefully return "no cache".
 For example, after a trace and an index of one log:
 
 ```text
-rx/indexes/app.log-2025121008_3f9c1e07a2b45d18.json
-rx/trace_cache/c41a8e2f90d7b356/3f9c1e07a2b45d18_app.log-2025121008.json
+rx/indexes/app.log-2031061408_3f9c1e07a2b45d18.json
+rx/trace_cache/c41a8e2f90d7b356/3f9c1e07a2b45d18_app.log-2031061408.json
 ```
 
 ### `indexes/`
@@ -140,7 +140,7 @@ bounds cuts them as a scan under those bounds does. An entry written
 before the spans were stored is a miss. A scan
 reads the file with one ripgrep per chunk in parallel. On a 465 MB log
 in the page cache, a rare pattern took 65 ms to scan and 15 ms from the
-cache, but `WARN` with 51,817 matches (a 4.3 MB entry) took 96 ms to
+cache, but `WARN` with about 52,000 matches (a 4.3 MB entry) took 96 ms to
 scan and 183 ms from the cache (the `time` field). On a 6.3 GB log the rare pattern took
 481 ms to scan and 12 ms from the cache.
 
@@ -486,7 +486,7 @@ No hard cap. Caches grow as you index more files. Typical sizes:
 
 - **Index cache**: about one checkpoint per MB of source; a 465 MB log
   gave a 9.3 KB index with 429 checkpoints
-- **Trace cache**: grows with the match count; 51,817 matches of the
+- **Trace cache**: grows with the match count; about 52,000 matches of the
   same log took 4.3 MB
 - **Findings cache**: a few small JSON files per scanned file, one per
   signature checked; each holds at most `RX_FINDINGS_MAX_PER_SIGNATURE`

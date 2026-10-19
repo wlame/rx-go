@@ -110,8 +110,8 @@ GET /v1/tasks/{task_id}
     "time_summary": {
       "format":            "iso",
       "has_zone":          false,
-      "first_ms":          1765350004574,
-      "last_ms":           1765353604390,
+      "first_ms":          1772323202117,
+      "last_ms":           1775001598640,
       "timestamped_lines": 3402771,
       "backward_steps":    0,
       "max_backward_ms":   0

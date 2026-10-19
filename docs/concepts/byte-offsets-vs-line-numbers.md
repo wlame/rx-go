@@ -141,8 +141,8 @@ more useful.
 A byte offset `rx` reports for a compressed file is a position in the
 decompressed text — the same number the plain copy of the file gives.
 `rx trace` on a log, its `.gz` copy and a seekable `.zst` made from it
-reports the same offset and line for each match (403366791 and
-1191541 for one match in a 465 MB log), and the `lines` map of
+reports the same offset and line for each match (378998905 and
+1114285 for one match in a generated 422 MB log), and the `lines` map of
 `rx samples --lines` on the `.gz` reports that offset too.
 
 `rx samples --offsets` takes the same positions, so `--lines=N` and

@@ -40,7 +40,7 @@ type Family string
 const (
 	// FamilyISO is ISO 8601 and its everyday relatives:
 	// `2026-10-06T12:34:56.123+02:00`, `2026-10-06 12:34:56,123`,
-	// `2025-2-15 12:34:5:123`, `2026/10/06 12:34:56 UTC`.
+	// `2031-3-7 12:34:5:123`, `2026/10/06 12:34:56 UTC`.
 	FamilyISO Family = "iso"
 	// FamilyCLF is the Apache/nginx access-log form:
 	// `[06/Oct/2026:12:34:56 +0000]`.
@@ -49,7 +49,7 @@ const (
 	// error log: `Tue Oct 06 12:34:56.123456 2026`.
 	FamilyCtime Family = "ctime"
 	// FamilySyslog is the BSD syslog form, which has no year:
-	// `Oct  6 12:34:56`, `Dec 10 12:34:56.123`.
+	// `Oct  6 12:34:56`, `Jun 14 12:34:56.123`.
 	FamilySyslog Family = "syslog"
 	// FamilySlash is a date with slashes and the year last:
 	// `10/06/2026 12:34:56 PM`, `06/10/26 14:34:56`. Whether the first

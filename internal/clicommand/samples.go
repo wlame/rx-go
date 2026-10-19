@@ -32,7 +32,7 @@ import (
 //	rx samples PATH --lines=200-350,450-600       # multi-range
 //	rx samples PATH --lines=-1 --before=2 --after=5
 //	rx samples PATH --lines=100 --regex 'error.*' --color=always
-//	rx samples PATH --timestamps='2025-12-10 12:34:56,123'  # by time
+//	rx samples PATH --timestamps='2031-06-14 12:34:56,123'  # by time
 //	rx samples PATH -t 14:33:12..14:35:15                  # a time range
 //
 // Exactly one of --offsets / --lines / --timestamps is required. // rework: both modes now dispatch to internal/samples.Resolve which is

@@ -13,7 +13,7 @@ This guide assumes you've already [installed `rx` and `ripgrep`](installation.md
 ## Step 1 — run a trace
 
 Pick a log file you want to search. For this walkthrough we use a
-531 MB PostgreSQL log, `/var/log/postgresql/postgresql.log`, and look for
+408 MB PostgreSQL log, `/var/log/postgresql/postgresql.log`, and look for
 statements that took a second or more; any large text file works.
 
 ```bash
@@ -33,11 +33,11 @@ Parallel chunks: 20 (1 file(s) chunked)
 Matches: 5
 
 Matches (file:line:offset [pattern]):
-  /var/log/postgresql/postgresql.log:4127:51830562 [duration: [0-9]{4}\.[0-9]+ ms]
-  /var/log/postgresql/postgresql.log:4688:58904117 [duration: [0-9]{4}\.[0-9]+ ms]
-  /var/log/postgresql/postgresql.log:7203:80466390 [duration: [0-9]{4}\.[0-9]+ ms]
-  /var/log/postgresql/postgresql.log:11954:131307288 [duration: [0-9]{4}\.[0-9]+ ms]
-  /var/log/postgresql/postgresql.log:39870:442915063 [duration: [0-9]{4}\.[0-9]+ ms]
+  /var/log/postgresql/postgresql.log:3508:31682074 [duration: [0-9]{4}\.[0-9]+ ms]
+  /var/log/postgresql/postgresql.log:5692:51356445 [duration: [0-9]{4}\.[0-9]+ ms]
+  /var/log/postgresql/postgresql.log:10867:98125310 [duration: [0-9]{4}\.[0-9]+ ms]
+  /var/log/postgresql/postgresql.log:16363:146575699 [duration: [0-9]{4}\.[0-9]+ ms]
+  /var/log/postgresql/postgresql.log:42513:379199587 [duration: [0-9]{4}\.[0-9]+ ms]
 ```
 
 The file was split into 20 chunks that were searched in parallel. Add
@@ -83,8 +83,8 @@ rx index /var/log/postgresql/postgresql.log
 Output:
 
 ```text
-Indexed 1 files in 0.1s
-  /var/log/postgresql/postgresql.log: 46,812 lines, 531.40 MB
+Indexed 1 files in 0.0s
+  /var/log/postgresql/postgresql.log: 48,000 lines, 408.46 MB
 ```
 
 By default only files of 50 MB or more are indexed (configurable via
@@ -110,17 +110,17 @@ like and when entries are invalidated.
 `rx samples` jumps to a line and prints it with context:
 
 ```bash
-rx samples /var/log/postgresql/postgresql.log --lines=4127 --context=1
+rx samples /var/log/postgresql/postgresql.log --lines=3508 --context=1
 ```
 
 ```text
 File: /var/log/postgresql/postgresql.log
 Context: 1 before, 1 after
 
-=== /var/log/postgresql/postgresql.log:4127:51830562 ===
-	                    Heap Fetches: 0
-2025-12-10 07:06:25 MST [48213]: [41-1] user=app,db=orders,app=billing,client=127.0.0.1 LOG:  duration: 1503.226 ms  execute <unnamed>: s…
-2025-12-10 07:06:27 MST [48219]: [7-1] user=app,db=orders,app=billing,client=127.0.0.1 LOG:  duration: 211.480 ms  plan:
+=== /var/log/postgresql/postgresql.log:3508:31682074 ===
+2031-06-14 08:23:06 UTC [56364]: [1-1] user=app,db=orders,app=billing,client=127.0.0.1 LOG:  duration: 536.632 ms  execute <unnamed>: S…
+2031-06-14 08:23:06 UTC [57036]: [1-1] user=app,db=orders,app=billing,client=127.0.0.1 LOG:  duration: 8859.686 ms  execute <unnamed>: S…
+        Buffers: shared hit=304
 ```
 
 (The long line is cut here; `rx` prints it whole.) The header of each
@@ -136,7 +136,7 @@ line and reads forward from there. Without one, `rx samples` builds and
 stores the index first when the file is compressed or 50 MB or more —
 the first call pays for a full read of the file, later calls are fast.
 A lookup whose lines all lie in the first 64 MiB of the file's text
-(`RX_SAMPLES_HEAD_MB`), such as line 4127 above, is the exception: it
+(`RX_SAMPLES_HEAD_MB`), such as line 3508 above, is the exception: it
 reads only that head and builds no index (see
 [the first lookup of a large file](concepts/line-indexes.md#the-first-lookup-of-a-large-file)).
 A smaller plain file is read from the start. `--no-index` (or
@@ -191,7 +191,7 @@ curl -s "http://127.0.0.1:7777/v1/trace?path=/var/log/postgresql/postgresql.log&
 # 5
 
 # Samples.
-curl -s "http://127.0.0.1:7777/v1/samples?path=/var/log/postgresql/postgresql.log&lines=4127&context=0" \
+curl -s "http://127.0.0.1:7777/v1/samples?path=/var/log/postgresql/postgresql.log&lines=3508&context=0" \
     | jq '.samples'
 
 # Health check.

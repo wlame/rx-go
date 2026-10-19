@@ -155,7 +155,7 @@ const maxMissingShown = 3
 //
 //	/var/log: 2 chains
 //	NAME      PARTS  SIZE      IDX  MISSING
-//	dpkg.log  12     24.31 KB  -    -
+//	jobs.log  12     24.31 KB  -    -
 //	syslog    8      24.79 KB  idx  syslog.3
 func writeChainTable(out io.Writer, resp *rxtypes.ChainsResponse) {
 	_, _ = fmt.Fprintf(out, "%s: %s\n", output.Printable(resp.Path), chainCount(len(resp.Chains)))

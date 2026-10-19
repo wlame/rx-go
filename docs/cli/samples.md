@@ -176,16 +176,20 @@ optional), a date, a time of day, epoch seconds or milliseconds, or
 exactly as the file writes it. Each query is its own flag:
 
 ```bash
-rx samples app.log --timestamps='2025-12-10 12:34:56,123'
+rx samples app.log --timestamps='2031-06-14 12:34:56,123'
 rx samples app.log -t 14:33:12..14:35:15 -t 15:00
-rx samples app.log.gz --timestamps=2025-12-10T07:30:00Z --context=10
+rx samples app.log.gz --timestamps=2031-06-14T08:30:00Z --context=10
 ```
 
-The heading names the line each query found:
+The heading names the line each query found, here line 2 of a log whose
+lines 1 to 4 are shown below:
 
 ```text
-=== app.log:4 @ 2025-12-10 12:34:57,000 ===
-2025-12-10 12:34:57,000 INFO LINE 4
+=== app.log:2 @ 2031-06-14 12:34:56,123 ===
+2031-06-14 12:34:55,000 INFO LINE 1
+2031-06-14 12:34:56,123 ERROR LINE 2
+Traceback LINE 3
+2031-06-14 12:34:57,000 INFO LINE 4
 ```
 
 A range heading names its lines (`app.log:2-4 @ 12:34:56..12:34:57`).
@@ -215,7 +219,7 @@ a zone. A query without a zone is read in ZONE too, unless
 digits each, up to 18 hours); another value exits 2.
 
 ```bash
-rx samples app.log --timestamps=2025-12-10T07:30:00Z --file-tz=Asia/Tokyo
+rx samples app.log --timestamps=2031-06-14T08:30:00Z --file-tz=Asia/Tokyo
 ```
 
 For a file whose timestamps carry no zone, the index serves the search
@@ -377,20 +381,20 @@ show it: each line's text already carries its time. On a log whose
 lines 2 to 4 read
 
 ```text
-2025-12-10 12:34:56,123 ERROR LINE 2
+2031-06-14 12:34:56,123 ERROR LINE 2
 Traceback LINE 3
-2025-12-10 12:34:57,000 INFO LINE 4
+2031-06-14 12:34:57,000 INFO LINE 4
 ```
 
 `--lines=3 --context=1 --json` answers
-`"line_timestamps": {"3": [1765370096123, 1765370096123, 1765370097000]}`:
+`"line_timestamps": {"3": [1939206896123, 1939206896123, 1939206897000]}`:
 the traceback line carries line 2's time.
 
 ### Compressed file
 
 ```bash
 rx samples /var/log/audit-2026-03.log.gz --lines=5000 --context=2
-rx samples /var/log/audit-2026-03.log.gz --offsets=403366791
+rx samples /var/log/audit-2026-03.log.gz --offsets=378998905
 ```
 
 Both modes work on `.gz`, `.bz2`, `.xz` and `.zst` files, and on

@@ -41,17 +41,17 @@ rx logs list /var/log
 ```text
 /var/log: 5 chains
 NAME      PARTS  SIZE       IDX  MISSING
-auth.log  4      43.04 KB   -    -
-dmesg     2      165.00 B   -    -
-dpkg.log  4      1.99 KB    -    dpkg.log.3
-kern.log  3      4.03 KB    -    -
+gate.log  4      43.04 KB   -    -
+hwlog     2      165.00 B   -    -
+jobs.log  4      1.99 KB    -    jobs.log.3
 syslog    5      554.77 KB  -    -
+task.log  3      4.03 KB    -    -
 ```
 
-On that host `wtmp` and `wtmp.1` are no chain (they are binary),
-`lastlog` and `notes.txt` have no rotated parts, and `dpkg.log.3` is
-missing between `dpkg.log.4.gz` and `dpkg.log.2.gz`. `dmesg` and
-`dmesg.0` form a chain by their names; [`rx logs show`](#rx-logs-show)
+On that host `logins` and `logins.1` are no chain (they are binary),
+`lastlog` and `notes.txt` have no rotated parts, and `jobs.log.3` is
+missing between `jobs.log.4.gz` and `jobs.log.2.gz`. `hwlog` and
+`hwlog.0` form a chain by their names; [`rx logs show`](#rx-logs-show)
 finds it invalid, as its lines carry no timestamp.
 
 One block per directory: a line with the directory and how many
@@ -142,7 +142,7 @@ Then a `gap:` line per stretch of time no part covers and a `missing:`
 line naming absent numbered parts.
 
 The times are written in the layout the parts write their timestamps
-(`Sep 29 00:00:00`, `2025-12-10 07:00:30`, `2025-12-10 07:00:04.574`),
+(`Sep 29 00:00:00`, `2031-06-14 08:00:37`, `2031-06-14 08:00:04.217`),
 as [`rx time-range`](time-range.md) writes one file's, when every part
 with lines writes them one way; when the parts write them in several
 layouts, they are written to the millisecond
@@ -287,19 +287,19 @@ counted as parts (`Indexed 4 parts`, `No parts indexed.`); then the
 chain is printed as `rx logs show` prints it, every part `idx`.
 
 ```bash
-rx logs index /var/log/kern.log
+rx logs index /var/log/task.log
 ```
 
 ```text
 Indexed 3 parts in 0.0s
-  /var/log/kern.log.2.gz: 12 lines, 211.00 B
-  /var/log/kern.log.1: 31 lines, 3.12 KB
-  /var/log/kern.log: 7 lines, 721.00 B
-/var/log/kern.log: ready, 3 parts, 50 lines, fingerprint 32162d49a340e7f6, times in UTC
+  /var/log/task.log.2.gz: 12 lines, 211.00 B
+  /var/log/task.log.1: 31 lines, 3.12 KB
+  /var/log/task.log: 7 lines, 721.00 B
+/var/log/task.log: ready, 3 parts, 50 lines, fingerprint 32162d49a340e7f6, times in UTC
 #  NAME           COMPRESSION  LINES  GLOBAL LINES  FIRST TIME       HIGHEST TIME     IDX
-1  kern.log.2.gz  gzip         12     1-12          Sep 26 03:00:00  Sep 26 10:31:00  idx
-2  kern.log.1     -            31     13-43         Sep 30 01:00:00  Sep 30 21:30:00  idx
-3  kern.log       -            7      44-50         Oct  3 02:00:00  Oct  3 06:06:00  idx
+1  task.log.2.gz  gzip         12     1-12          Sep 26 03:00:00  Sep 26 10:31:00  idx
+2  task.log.1     -            31     13-43         Sep 30 01:00:00  Sep 30 21:30:00  idx
+3  task.log       -            7      44-50         Oct  3 02:00:00  Oct  3 06:06:00  idx
 ```
 
 Every part is indexed whatever its size: `RX_LARGE_FILE_MB`, below

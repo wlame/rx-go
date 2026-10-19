@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The examples of the documentation are invented: their offsets, line
+  numbers, times, file names and index fields were measured on
+  generated files, never on a real log. The OpenAPI document's
+  description of the `example` member of `GET /v1/time-range` and its
+  example of the `timestamps` parameter of `GET /v1/samples` use the
+  same invented times. No behaviour changes.
+
 ## [0.9.1] - 2026-10-18
 
 ### Added
@@ -955,7 +964,7 @@ History maps every removed surface to what replaces it.
 ### Added
 
 - Log chains: a rotated log (`syslog`, `syslog.1`, `syslog.2.gz`,
-  `auth.log-20261001.gz`, `app-2026-10-01.3.log.gz`, …) is read, searched
+  `gate.log-20261001.gz`, `app-2026-10-01.3.log.gz`, …) is read, searched
   and numbered as one text. rx finds a chain from the names in one
   directory listing, by a table of four name templates; orders its parts
   by their first timestamps; checks that every part with lines has
@@ -1003,7 +1012,7 @@ History maps every removed surface to what replaces it.
     are missing than numbered parts are present. One generation in several encodings is
     one part (plain, seekable zstd, zstd, gzip, bzip2, xz, by the bytes);
     directories, hidden entries, `.tmp` files and files that are not text
-    are no parts, so `wtmp` and `wtmp.1` form no chain; a file that cannot
+    are no parts, so `logins` and `logins.1` form no chain; a file that cannot
     be opened stays a part and is named in `unreadable`; a chain needs two
     parts and may have 10,000. A larger chain is listed with
     `too_many_parts` and no parts, and its files are checked only until
@@ -1057,7 +1066,7 @@ History maps every removed surface to what replaces it.
     10,000 parts says `too many parts (N)`. `rx logs time-range
     CHAIN... [--json] [--file-tz=ZONE]` prints each chain's first and last
     time in the layout of `rx time-range`. Both write times in the layout
-    the parts write them (`Sep 29 00:00:00`, `2025-12-10 07:00:30`) when
+    the parts write them (`Sep 29 00:00:00`, `2031-06-14 08:00:37`) when
     every part with lines writes them one way, as `rx time-range` writes
     one file's, and to the millisecond otherwise. Exit 3 when a handle names no
     chain, 6 when a chain is invalid, 7 when `--fingerprint=` differs
@@ -1496,7 +1505,7 @@ History maps every removed surface to what replaces it.
   and last timestamps fall on one date, refused with both dates
   otherwise), epoch seconds or milliseconds, or a timestamp copied from
   a line. The flag repeats, and a value is never split on commas
-  (`2025-12-10 12:34:56,123` is one value); at most 1,000 per request.
+  (`2031-06-14 12:34:56,123` is one value); at most 1,000 per request.
   It cannot be combined with `--lines` or `--offsets`, and a value that
   is not a time or a file without a timestamp format exits 2. A time no
   line reaches answers `-1` and a `null` sample, with a warning, as a
@@ -1772,7 +1781,7 @@ History maps every removed surface to what replaces it.
 - Trace-cache entries are written as compact JSON instead of indented
   JSON. With the submatch spans each record now stores, an entry is
   still about 12% smaller than before them: on a 465 MB log, `WARN`
-  (51,817 matches) takes 4.3 MB instead of 4.9 MB and `INFO`
+  (about 52,000 matches) takes 4.3 MB instead of 4.9 MB and `INFO`
   (1,327,224 matches) 110 MB instead of 125 MB. Readers accept either
   layout.
 

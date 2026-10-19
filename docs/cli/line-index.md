@@ -123,22 +123,22 @@ Indexed 1 files in 1.2s
 ### Inspect without rebuilding
 
 ```bash
-rx index /var/log/app.log-2025121008 --info
+rx index /var/log/app.log-2031061408 --info
 ```
 
 Output:
 
 ```text
-Index for: /var/log/app.log-2025121008
+Index for: /var/log/app.log-2031061408
   file_type: text
-  size_bytes: 487603212
-  created_at: 2026-10-06T02:07:47.806161Z
-  line_count: 1418377
-  index_entries: 431
+  size_bytes: 442153633
+  created_at: 2031-06-20T03:12:41.583207Z
+  line_count: 1300000
+  index_entries: 422
   time_format: iso, at the start of each line, no zone, read as UTC
-  first_timestamp: 2025-12-10 07:00:04.574 (line 1)
-  last_timestamp: 2025-12-10 08:00:04.390 (line 1418377)
-  timestamped_lines: 1372906
+  first_timestamp: 2031-06-14 08:00:04.217 (line 1)
+  last_timestamp: 2031-06-14 08:59:08.141 (line 1300000)
+  timestamped_lines: 1288102
   backward_steps: 0
 ```
 
@@ -158,7 +158,7 @@ build records:
   time line.
 - `first_timestamp` and `last_timestamp` are the first and the last
   timestamped line, with their line numbers. A file without zones shows
-  the wall-clock time as written (`2025-12-10 07:00:04.574`); a file
+  the wall-clock time as written (`2031-06-14 08:00:04.217`); a file
   with zones shows the UTC instant (`2026-10-06T10:34:56.123Z`).
 - `timestamped_lines` counts the lines that carry a timestamp.
 - `backward_steps` counts the lines whose timestamp is more than one
@@ -288,7 +288,7 @@ the highest timestamp), `max_before` and `zone_offsets` included, or
 `null` for a file with no timestamp format:
 
 ```bash
-rx index /var/log/app.log-2025121008 --json \
+rx index /var/log/app.log-2031061408 --json \
     | jq '.indexed[0].time_index | {format, timestamped_lines, first, last, max, backward_steps}'
 ```
 

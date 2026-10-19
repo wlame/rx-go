@@ -96,7 +96,7 @@ Peak RSS (`/usr/bin/time -l`) on the same machine:
 
 | Command | Peak RSS |
 |---|---:|
-| `rx trace NullPointerException` on the 6.3 GB log (58 matches) | 22 MB |
+| `rx trace` of a rare pattern on the 6.3 GB log (a few dozen matches) | 22 MB |
 | `rx trace " E " --json` on the 6.3 GB log (894,264 matches) | 5.9 GB |
 | `rx index` on the 465 MB log | 16 MB |
 | `rx index` on the 6.3 GB log | 17 MB |
@@ -129,7 +129,7 @@ If you're hitting OOM on scans with many matches:
 |---|---|---|
 | `rx index` on the 465 MB log | 120 ms (build) | 11 ms (valid index found) |
 | `rx trace` rare literal, 6.3 GB log | 0.48 s | 12 ms (trace cache hit) |
-| `rx trace WARN`, 465 MB log, 51,817 matches (`time` field) | 96 ms | 183 ms (trace cache hit) |
+| `rx trace WARN`, 465 MB log, about 52,000 matches (`time` field) | 96 ms | 183 ms (trace cache hit) |
 | `rx trace WARN --max-results=100`, 465 MB log (`time` field) | 15 ms | 39 ms (trace cache hit) |
 | `rx samples --lines=40000000`, 6.3 GB log | 2.46 s | 20 ms (index) |
 
@@ -273,7 +273,7 @@ expect noticeably worse latency per lookup.
 
 Caches are written via a temporary file and a rename. An index is
 about one checkpoint per MB of source (9.3 KB for the 465 MB log); a
-trace cache entry grows with the match count (4.3 MB for 51,817
+trace cache entry grows with the match count (4.3 MB for about 52,000
 matches).
 
 ## Extrapolation to very large files

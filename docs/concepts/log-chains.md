@@ -1,7 +1,7 @@
 # Log chains
 
 Rotation tools split one log into many files: `syslog`, `syslog.1`,
-`syslog.2.gz`, or `auth.log-20261001.gz`. A person reading the log wants
+`syslog.2.gz`, or `gate.log-20261001.gz`. A person reading the log wants
 one thing to scroll, search and jump in by line or by time. A **log
 chain** is that thing: the files of one rotated log in one directory,
 ordered by time and numbered as one text, read and searched through the
@@ -92,11 +92,11 @@ Some names and what the templates make of them:
 | Name | Template | Chain name | Key | Key kind |
 |---|---|---|---|---|
 | `syslog.1` | `numbered` | `syslog` | `1` | number |
-| `dpkg.log.11.gz` | `numbered` | `dpkg.log` | `11` | number |
-| `dmesg.0` | `numbered` | `dmesg` | `0` | number |
+| `jobs.log.11.gz` | `numbered` | `jobs.log` | `11` | number |
+| `hwlog.0` | `numbered` | `hwlog` | `0` | number |
 | `my app (1).log.2.gz` | `numbered` | `my app (1).log` | `2` | number |
 | `report.2023` | `numbered` | `report` | `2023` | date (a year) |
-| `auth.log-20261001.gz` | `dated` | `auth.log` | `20261001` | date |
+| `gate.log-20261001.gz` | `dated` | `gate.log` | `20261001` | date |
 | `syslog-20260401-1775001601.gz` | `dated` | `syslog` | `20260401-1775001601` | date |
 | `app.log.2026-10-01_12` | `dated` | `app.log` | `2026-10-01_12` | date |
 | `access_log.1774915200` | `dated` | `access_log` | `1774915200` | date |
@@ -129,17 +129,17 @@ parts before it.
    `numbered-ext` part of `user.journal`).
 3. A chain needs two parts; the active file counts when it exists. One
    file alone is no chain.
-4. One generation in several encodings (`app.log-2025121008`, its `.gz`
+4. One generation in several encodings (`app.log-2031061408`, its `.gz`
    and its `.zst`) is one part. rx reads the encoding that comes first
    in this order, by the bytes of each file, not by its name: plain,
    seekable zstd, zstd, gzip, bzip2, xz. The others are the part's
    `duplicates`; a search skips them with the reason `duplicate_part`.
-   So `worker.log-2025121008` beside `worker.log-2025121008.gz` is one part,
+   So `task.log-2031061408` beside `task.log-2031061408.gz` is one part,
    and no chain.
 5. Left out of every chain: directories, hidden entries (unless
    `--hidden`), names that end in `.tmp`, and files that are not text by
    the rule every command applies (a NUL byte in the first 8 KiB of the
-   text), so `wtmp` and `wtmp.1` are no chain. An empty file is text: a
+   text), so `logins` and `logins.1` are no chain. An empty file is text: a
    chain of empty files is a chain, and it is ready with 0 lines. A
    journal chain keeps its files that are not text as parts, and is
    invalid for them (see [Rotated journals](#rotated-journals)).
@@ -156,7 +156,7 @@ parts before it.
 In a chain with numbered parts, every number from the lowest expected
 one to the highest present must exist. The lowest expected number is 0
 when a `.0` part exists, else 1. Each absent number is a **missing
-part**, named as it would be without a compression suffix (`dpkg.log.3`,
+part**, named as it would be without a compression suffix (`jobs.log.3`,
 since rx cannot know whether it was compressed). Missing parts are
 named only when no more numbers are missing than numbered parts are
 present (`x.1` beside `x.500` names none), at most 100 of them;

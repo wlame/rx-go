@@ -202,7 +202,7 @@ func docSyslogPart(start time.Time, n int, step time.Duration, oom map[int]int) 
 	return lines
 }
 
-// docAuthPart is one day of the generated auth.log: n lines from start.
+// docAuthPart is one day of the generated gate.log: n lines from start.
 func docAuthPart(start time.Time, n int) []docLogLine {
 	messages := []string{
 		"web01 sshd[%d]: Accepted publickey for deploy from 10.0.4.17 port %d ssh2: ED25519 SHA256:3f9Qe0r1",
@@ -283,9 +283,9 @@ func day(month time.Month, d int) time.Time {
 // logsDocHost generates the host the examples run on.
 //
 // /var/log holds the chains syslog (numbered, one day per part, three
-// out-of-memory lines), auth.log (dated names), kern.log, dpkg.log (part
-// 3 missing, the active file empty) and dmesg (no timestamps: invalid),
-// the binary wtmp, wtmp.1 and lastlog, and notes.txt. /srv/app/logs
+// out-of-memory lines), gate.log (dated names), task.log, jobs.log (part
+// 3 missing, the active file empty) and hwlog (no timestamps: invalid),
+// the binary logins, logins.1 and lastlog, and notes.txt. /srv/app/logs
 // holds a logback chain, app.log. /srv/journals holds a chain of
 // rotated systemd journals: system.journal and two archives of one
 // counter, the invented fixture journals of internal/journal/testdata.
@@ -321,10 +321,10 @@ func logsDocHost(t *testing.T) logsDocDirs {
 		start time.Time
 		gz    bool
 	}{
-		{"auth.log-20261001.gz", day(time.September, 30), true},
-		{"auth.log-20261002.gz", day(time.October, 1), true},
-		{"auth.log-20261003", day(time.October, 2), false},
-		{"auth.log", day(time.October, 3), false},
+		{"gate.log-20261001.gz", day(time.September, 30), true},
+		{"gate.log-20261002.gz", day(time.October, 1), true},
+		{"gate.log-20261003", day(time.October, 2), false},
+		{"gate.log", day(time.October, 3), false},
 	}
 	for _, d := range authDays {
 		body := syslogLines(docAuthPart(d.start.Add(17*time.Second), 180))
@@ -343,9 +343,9 @@ func logsDocHost(t *testing.T) logsDocDirs {
 		return syslogLines(lines)
 	}
 	files = append(files,
-		docLogFile{"kern.log.2.gz", gzipped(t, kern(day(time.September, 26).Add(3*time.Hour), 12)), day(time.September, 27)},
-		docLogFile{"kern.log.1", kern(day(time.September, 30).Add(time.Hour), 31), day(time.October, 1)},
-		docLogFile{"kern.log", kern(day(time.October, 3).Add(2*time.Hour), 7), day(time.October, 3).Add(7 * time.Hour)},
+		docLogFile{"task.log.2.gz", gzipped(t, kern(day(time.September, 26).Add(3*time.Hour), 12)), day(time.September, 27)},
+		docLogFile{"task.log.1", kern(day(time.September, 30).Add(time.Hour), 31), day(time.October, 1)},
+		docLogFile{"task.log", kern(day(time.October, 3).Add(2*time.Hour), 7), day(time.October, 3).Add(7 * time.Hour)},
 	)
 
 	dpkg := func(start time.Time, n int) []byte {
@@ -357,14 +357,14 @@ func logsDocHost(t *testing.T) logsDocDirs {
 		return spaceLines(lines)
 	}
 	files = append(files,
-		docLogFile{"dpkg.log.4.gz", gzipped(t, dpkg(day(time.June, 2).Add(6*time.Hour), 48)), day(time.July, 1)},
-		docLogFile{"dpkg.log.2.gz", gzipped(t, dpkg(day(time.August, 11).Add(7*time.Hour), 25)), day(time.September, 1)},
-		docLogFile{"dpkg.log.1", dpkg(day(time.September, 22).Add(7*time.Hour), 24), day(time.October, 1)},
-		docLogFile{"dpkg.log", nil, day(time.October, 1)},
-		docLogFile{"dmesg.0", []byte("[    0.000000] Linux version 6.1.0-26-amd64\n[    0.000000] Command line: ro quiet\n"), day(time.October, 1)},
-		docLogFile{"dmesg", []byte("[    0.000000] Linux version 6.1.0-26-amd64\n[    1.204518] EXT4-fs (sda1): mounted\n"), day(time.October, 3)},
-		docLogFile{"wtmp", []byte("\x07\x00\x00\x00\x8c\x02\x00\x00pts/0\x00\x00\x00"), day(time.October, 3)},
-		docLogFile{"wtmp.1", []byte("\x07\x00\x00\x00\x8c\x02\x00\x00pts/1\x00\x00\x00"), day(time.October, 1)},
+		docLogFile{"jobs.log.4.gz", gzipped(t, dpkg(day(time.June, 2).Add(6*time.Hour), 48)), day(time.July, 1)},
+		docLogFile{"jobs.log.2.gz", gzipped(t, dpkg(day(time.August, 11).Add(7*time.Hour), 25)), day(time.September, 1)},
+		docLogFile{"jobs.log.1", dpkg(day(time.September, 22).Add(7*time.Hour), 24), day(time.October, 1)},
+		docLogFile{"jobs.log", nil, day(time.October, 1)},
+		docLogFile{"hwlog.0", []byte("[    0.000000] Linux version 6.1.0-26-amd64\n[    0.000000] Command line: ro quiet\n"), day(time.October, 1)},
+		docLogFile{"hwlog", []byte("[    0.000000] Linux version 6.1.0-26-amd64\n[    1.204518] EXT4-fs (sda1): mounted\n"), day(time.October, 3)},
+		docLogFile{"logins", []byte("\x07\x00\x00\x00\x8c\x02\x00\x00pts/0\x00\x00\x00"), day(time.October, 3)},
+		docLogFile{"logins.1", []byte("\x07\x00\x00\x00\x8c\x02\x00\x00pts/1\x00\x00\x00"), day(time.October, 1)},
 		docLogFile{"lastlog", []byte("\x00\x00\x00\x00pts/0\x00\x00"), day(time.October, 3)},
 		docLogFile{"notes.txt", []byte("2026-10-02 web01 maintenance: upstream timeout raised to 30s\n"), day(time.October, 2)},
 	)
@@ -593,7 +593,7 @@ func runDocumentedLogsCommand(t *testing.T, dirs logsDocDirs, cache []string, co
 // The comparison has to tell a wrong output from a right one.
 func TestLogsDocExamples_TheComparisonRejectsAnotherOutput(t *testing.T) {
 	doc := []string{"/var/log: 2 chains", "NAME  PARTS  SIZE", "...", "syslog  5  1.20 MB", "Time: 0.041s", "Request ID: 0199c8a2-…"}
-	same := []string{"/var/log: 2 chains", "NAME PARTS SIZE", "auth.log 4 3.10 KB", "syslog   5   80.00 KB", "Time: 1.5s", "Request ID: abc"}
+	same := []string{"/var/log: 2 chains", "NAME PARTS SIZE", "gate.log 4 3.10 KB", "syslog   5   80.00 KB", "Time: 1.5s", "Request ID: abc"}
 	if !outputMatches(doc, same) {
 		t.Fatal("an output with other spacing, sizes, times and request ids does not match")
 	}

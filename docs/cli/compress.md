@@ -173,14 +173,14 @@ rx compress /var/log/audit-2026-03.log
 ```
 
 Produces `/var/log/audit-2026-03.log.zst` with 4 MiB frames at zstd
-level 3, and its index. Stdout, for a 465 MB application log:
+level 3, and its index. Stdout, for a generated 500 MB application log:
 
 ```text
-wrote /var/log/audit-2026-03.log.zst (487603212 bytes → 47851149 bytes, 10.19x) in 114 frames
+wrote /var/log/audit-2026-03.log.zst (523830270 bytes → 100022260 bytes, 5.23x) in 125 frames
 ```
 
-The 10.19x ratio reads as "source-size / compressed-size" — i.e., the
-file shrank to about 10% of its original size.
+The 5.23x ratio reads as "source-size / compressed-size" — i.e., the
+file shrank to about 19% of its original size.
 
 ### Tune the frame size
 
@@ -189,7 +189,7 @@ rx compress /var/log/audit-2026-03.log --frame-size=1M
 ```
 
 1 MiB frames — about four times as many frames and a worse ratio: on
-the 465 MB log, 429 frames and 95.3 MB (5.11x) against 114 frames and
+a 465 MB application log, 429 frames and 95.3 MB (5.11x) against 114 frames and
 47.8 MB at 4 MiB. Smaller frames mean finer-grained random access: a
 line-index lookup decompresses only the enclosing 1 MiB instead of
 4 MiB. See [frame size trade-offs](../concepts/compression.md#frame-size-trade-offs).

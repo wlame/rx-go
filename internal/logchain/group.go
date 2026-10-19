@@ -421,7 +421,7 @@ type keepsMember func(checked textResult) bool
 
 // textChainKeeps is the rule of a chain of text logs: it keeps its text
 // files, and the files it cannot read so that its description says
-// why. A file that is not text (`wtmp.1`, a NUL byte in a log) is no
+// why. A file that is not text (`logins.1`, a NUL byte in a log) is no
 // part.
 func textChainKeeps(checked textResult) bool { return checked.notText == "" }
 
@@ -557,7 +557,7 @@ func choosePart(members []member, classify Classify, keeps keepsMember) (Part, b
 // parts: every number from the lowest expected one (0 when a part has
 // number 0, else 1) up to the highest present one that no part has. A
 // missing part is named like the highest-numbered part, without a
-// compression suffix (`dpkg.log.4`, `app.4.log`): its encoding cannot be
+// compression suffix (`jobs.log.4`, `app.4.log`): its encoding cannot be
 // known. Dated parts have no missing numbers, years included; rotation
 // skips quiet days.
 //

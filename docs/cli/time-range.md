@@ -54,11 +54,11 @@ byte offset the index stores (one line), and a gzip, bzip2, xz or plain
 zstd file, which cannot be read at an offset, answers source `none`.
 
 ```bash
-rx time-range app.log-2025121008 --file-tz=Europe/Berlin
+rx time-range app.log-2031061408 --file-tz=Europe/Berlin
 ```
 
 ```text
-app.log-2025121008  iso  2025-12-10 07:00:04.574 .. 2025-12-10 08:00:04.390  Europe/Berlin  scan
+app.log-2031061408  iso  2031-06-14 08:00:04.217 .. 2031-06-14 08:59:08.141  Europe/Berlin  scan
 ```
 
 ## Flags
@@ -78,13 +78,13 @@ timestamp written the way the file writes them and in its zone, the
 zone, and the source. A timestamp the answer does not know is `?`.
 
 ```bash
-rx time-range app.log-2025121008 worker.log-2025121008 db.log-2025121008.gz notes.txt
+rx time-range app.log-2031061408 worker.log-2031061408 db.log-2031061408.gz notes.txt
 ```
 
 ```text
-app.log-2025121008  iso  2025-12-10 07:00:04.574 .. 2025-12-10 08:00:04.390  UTC  scan
-worker.log-2025121008  syslog  Dec 10 07:00:12.156 .. Dec 10 08:00:13.175  UTC  scan
-db.log-2025121008.gz  iso  2025-12-10 07:00:30 .. 2025-12-10 08:00:11  UTC  index
+app.log-2031061408  iso  2031-06-14 08:00:04.217 .. 2031-06-14 08:59:08.141  UTC  scan
+worker.log-2031061408  syslog  Jun 14 08:00:11.382 .. Jun 14 09:00:01.810  UTC  scan
+db.log-2031061408.gz  iso  2031-06-14 08:00:37 .. 2031-06-14 08:59:45  UTC  index
 notes.txt  no timestamps  scan
 ```
 
@@ -96,21 +96,21 @@ with four digits and milliseconds after a `:` with three.
 ### `--json`
 
 ```bash
-rx time-range app.log-2025121008 --json
+rx time-range app.log-2031061408 --json
 ```
 
 ```json
 {
-  "path": "app.log-2025121008",
+  "path": "app.log-2031061408",
   "format": "iso",
   "has_zone": false,
   "day_first": null,
   "display_zone": "UTC",
-  "example": "2025-12-10 07:00:04.574",
-  "first_ms": 1765350004574,
-  "last_ms": 1765353604390,
+  "example": "2031-06-14 08:00:04.217",
+  "first_ms": 1939190404217,
+  "last_ms": 1939193948141,
   "source": "scan",
-  "cli_command": "rx time-range app.log-2025121008"
+  "cli_command": "rx time-range app.log-2031061408"
 }
 ```
 

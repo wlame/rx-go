@@ -10,52 +10,53 @@ checkpoint, whatever the file size.
 
 An index is stored as a JSON document with the full `UnifiedFileIndex`
 schema, format version 12. The critical field is `line_index`. The
-start of the index `rx samples` built for a 465 MB log (most of the
-other members trimmed; `rx index --info --json` prints all of them):
+start of the index `rx index` built for a generated 422 MB log of
+1.3 million lines (most of the other members trimmed; `rx index --info
+--json` prints all of them):
 
 ```json
 {
   "version": 12,
-  "source_path": "/var/log/app.log-2025121008",
-  "source_modified_at": "2025-12-11T09:14:22.418305",
-  "source_size_bytes": 487603212,
-  "created_at": "2026-10-03T04:04:39.896939Z",
-  "build_time_seconds": 0.123523083,
-  "source_inode": 48213377,
-  "source_changed_at": "2026-03-02T11:05:48.227160",
-  "source_fingerprint": "5d2a91c4e07b38f6a1c90d4e7b2f58a3c61e0f9d84b7a2e5c3f19d06b8e4a7c2",
-  "source_mtime_ns": 1765440862418305000,
-  "source_ctime_ns": 1772445948227160000,
-  "source_device": 16777229,
+  "source_path": "/var/log/app.log-2031061408",
+  "source_modified_at": "2031-06-14T09:00:05",
+  "source_size_bytes": 442153633,
+  "created_at": "2031-06-20T03:12:41.583207Z",
+  "build_time_seconds": 0.100469959,
+  "source_inode": 31877402,
+  "source_changed_at": "2031-06-14T09:00:05.311842",
+  "source_fingerprint": "2d65e4ac22a6fc83223df742e6006acc48b4d24c2162b626381c15b805ad0b19",
+  "source_mtime_ns": 1939186805000000000,
+  "source_ctime_ns": 1939186805311842000,
+  "source_device": 64769,
   "file_type": "text",
   "index_step_bytes": 1048576,
-  "line_count": 1418377,
-  "line_index": [[1, 0], [3561, 1048703], [6894, 2097412], [10236, 3146190]],
+  "line_count": 1300000,
+  "line_index": [[1, 0], [3091, 1048894], [6178, 2097736], [9233, 3146328]],
   "time_index": {
     "format": "iso",
     "anchored": true,
     "day_first": null,
     "has_zone": false,
     "year_from_mtime": false,
-    "timestamped_lines": 1372906,
-    "first": {"ms": 1765350004574, "line": 1, "offset": 0},
-    "last": {"ms": 1765353604390, "line": 1418377, "offset": 487603089},
-    "max": {"ms": 1765353604390, "line": 1418376, "offset": 487602833},
+    "timestamped_lines": 1288102,
+    "first": {"ms": 1939190404217, "line": 1, "offset": 0},
+    "last": {"ms": 1939193948141, "line": 1300000, "offset": 442153361},
+    "max": {"ms": 1939193948141, "line": 1299999, "offset": 442152970},
     "first_zone_offset_minutes": null,
     "backward_steps": 0,
     "max_backward_ms": 0,
-    "max_before": [null, 1765350019707, 1765350027397, 1765350030944],
-    "first_text": "2025-12-10 07:00:04.574",
+    "max_before": [null, 1939190412475, 1939190420966, 1939190429378],
+    "first_text": "2031-06-14 08:00:04.217",
     "zone_offsets": [[1, 0]]
   }
 }
 ```
 
-The real `line_index` has 431 entries. Each checkpoint is a
+The full `line_index` has 422 entries. Each checkpoint is a
 `[line_number, byte_offset]` pair; a seekable zstd index adds the frame
 as a third element, `[line_number, byte_offset, frame_index]`. Between
-checkpoints, no data is recorded — to find line 6000 you seek to the
-checkpoint for line 3561 and scan forward.
+checkpoints, no data is recorded — to find line 5000 you seek to the
+checkpoint for line 3091 and scan forward.
 
 Every checkpoint names a line the file has: the first is `[1, 0]`, and
 each one is at the byte where its line starts (in a seekable zstd
@@ -77,8 +78,8 @@ Trade-off:
   scan from checkpoint to target
 - Larger step → smaller index, longer forward scan
 
-The default balances disk size against seek latency. The 465 MB log
-above has 429 checkpoints in a 15.8 KB file, its time section
+The default balances disk size against seek latency. A 465 MB log
+has 429 checkpoints in a 15.8 KB file, its time section
 included, and `rx index --info` on it
 takes 11 ms, process start included.
 
@@ -94,9 +95,9 @@ there.
 
 The format is decided once per file, from the first mebibyte of its
 text (decompressed for a compressed file): ISO 8601 and its everyday
-relatives (`2025-12-10 07:00:04.574`, `2025-2-15 18:16:22:397`,
-`2025-12-10 16:18:53,741`, `2026-10-06T12:34:56+02:00`), the Apache
-access-log form, the C `ctime` form, syslog (`Dec 10 07:49:50.123`),
+relatives (`2031-06-14 08:00:04.217`, `2031-3-7 18:05:41:209`,
+`2031-06-14 16:42:19,388`, `2026-10-06T12:34:56+02:00`), the Apache
+access-log form, the C `ctime` form, syslog (`Jun 14 08:21:37.123`),
 dates with slashes or dots, and epoch seconds or milliseconds. Each
 line's own timestamp is read with that one format; a line without one
 (a traceback, a continuation line) has none.
@@ -125,10 +126,10 @@ In a file whose timestamps carry a zone (`Z`, `+02:00`, `UTC`, `GMT`),
 a value is the UTC instant, and a line without a zone is read as UTC.
 In a file whose timestamps carry none, a value is the wall-clock time
 the line shows, as if it were UTC, and a line that does carry a zone
-keeps the wall clock it shows too: the 465 MB log above is written on a
-host at UTC-7, and the JVM's `[2025-12-10T07:00:07.953-0700]` lines
-between its own zone-less lines read as 07:00:07.953, beside them, not
-seven hours later. Zone words that name no single offset (`MST`,
+keeps the wall clock it shows too: the 422 MB log above is written on a
+host at UTC+9, and the JVM's `[2031-06-14T08:00:35.094+0900]` lines
+between its own zone-less lines read as 08:00:35.094, beside them, not
+nine hours earlier. Zone words that name no single offset (`MST`,
 `CEST`) are not converted. The index never applies a time zone, so its
 values do not depend on the environment of the process that built it.
 
@@ -138,10 +139,10 @@ values do not depend on the environment of the process that built it.
 | `year_from_mtime` | `true` for a format without a year (syslog): each timestamp takes the year of the file's modification time, `source_mtime_ns`, or the latest earlier year that puts it no more than a day after the mtime (up to 8 years back, for a February 29). A December line in a file last written in January is read in the previous year, and a rebuild of the same file reads the same years |
 | `timestamped_lines` | How many lines carry a timestamp |
 | `first`, `last` | The first and the last timestamped line: `{ms, line, offset}`, its value, its line number and the byte where it starts; `null` when no line has one |
-| `max` | The line with the highest timestamp of the file, `{ms, line, offset}` like `first` and `last`; when several lines share the highest value, the first of them (in the example, line 1,436,841 and the last line hold the same millisecond). It is not `last` when the lines go back in time, and it covers the lines after the last checkpoint, which `max_before` does not; `null` when no line has a timestamp |
+| `max` | The line with the highest timestamp of the file, `{ms, line, offset}` like `first` and `last`; when several lines share the highest value, the first of them (in the example, line 1,299,999 and the last line hold the same millisecond). It is not `last` when the lines go back in time, and it covers the lines after the last checkpoint, which `max_before` does not; `null` when no line has a timestamp |
 | `first_zone_offset_minutes` | The zone offset, in minutes east of UTC, of the first timestamp of a file whose timestamps carry zones; `null` otherwise |
 | `backward_steps`, `max_backward_ms` | How many lines carry a timestamp more than one second earlier than the latest timestamp before them, and the largest such step. Several programs writing one file disagree by a second or so; a large count says the file is mixed |
-| `first_text` | The first timestamp as its line writes it, such as `2025-12-10 07:00:04.574` or `Dec 10 07:00:12.156`: printable ASCII, any other byte written as `\xHH`, at most 64 bytes; `null` when no line has a timestamp. [`rx time-range`](../cli/time-range.md) and `GET /v1/time-range` give it as `example`, so a client can show the file's times in the layout of its lines |
+| `first_text` | The first timestamp as its line writes it, such as `2031-06-14 08:00:04.217` or `Jun 14 08:00:11.382`: printable ASCII, any other byte written as `\xHH`, at most 64 bytes; `null` when no line has a timestamp. [`rx time-range`](../cli/time-range.md) and `GET /v1/time-range` give it as `example`, so a client can show the file's times in the layout of its lines |
 | `max_before` | One entry per `line_index` checkpoint: the latest timestamp of every line numbered below the checkpoint's line, or `null` when none of them has one. It never decreases, so a lookup by time can skip every checkpoint whose earlier lines all come before the time it looks for |
 | `zone_offsets` | Where the zone offset the lines write changes: `[line, minutes]` pairs in line order, the first at the first timestamped line, each later one at the first line that writes another offset. A value plus its line's offset is the wall clock the line writes, which a request that reads the file in another zone (`--file-tz`) needs. A line that writes no zone counts as 0, the offset its value is in; a file whose timestamps carry no zone records `[[first, 0]]`. Empty when no line has a timestamp, and `null` when the offset changes too often for 1,024 entries (see [timestamps](timestamps.md#a-file-zone)) |
 
@@ -220,7 +221,7 @@ Given target line N:
 2. Seek the file to `checkpoint.byte_offset`
 3. Read forward, counting `\n` bytes, until line N is reached
 
-Step 3 scans at most about `index_step_bytes` bytes. On the 465 MB
+Step 3 scans at most about `index_step_bytes` bytes. On a 465 MB
 log, `rx samples --lines=700000 --context=3` took 13 ms with the index
 and 90 ms without it.
 
@@ -425,8 +426,8 @@ find /var/log/ -name "*.log" -size +50M -exec rx index {} \;
 
 ### Index files are small
 
-An index has about one checkpoint per MB of source: 9.3 KB for the
-465 MB log above.
+An index has about one checkpoint per MB of source: 9.3 KB for a
+465 MB log.
 
 ### Compressed-file indexes are different
 

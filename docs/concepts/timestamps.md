@@ -11,10 +11,10 @@ A file has one format, chosen from these families:
 
 | Family | Examples |
 |---|---|
-| `iso` | `2026-10-06T12:34:56.123+02:00`, `2026-10-06 12:34:56,123`, `2025-2-15 12:34:5:123`, `2026/10/06 12:34:56`, `2025-12-10 07:49:50 UTC` |
+| `iso` | `2026-10-06T12:34:56.123+02:00`, `2026-10-06 12:34:56,123`, `2031-3-7 12:34:5:123`, `2026/10/06 12:34:56`, `2031-06-14 08:21:37 UTC` |
 | `clf` | `[06/Oct/2026:12:34:56 +0000]` (Apache and nginx access logs) |
 | `ctime` | `Tue Oct 06 12:34:56.123456 2026` |
-| `syslog` | `Oct  6 12:34:56`, `Dec 10 12:34:56.123` (no year: it comes from the file's modification time) |
+| `syslog` | `Oct  6 12:34:56`, `Jun 14 12:34:56.123` (no year: it comes from the file's modification time) |
 | `slash` | `10/06/2026 12:34:56 PM`, `06/10/2026 14:34:56` (day or month first, decided once for the file) |
 | `dotted` | `06.10.2026 12:34:56` (day first) |
 | `epoch` | `1696600000`, `1696600000.123`, `1696600000123` (at the start of the line or after `[`) |
@@ -114,8 +114,8 @@ Each end of a query may be:
 4. Epoch seconds or milliseconds: 10 or 13 digits, an optional
    fraction.
 5. A timestamp as the file writes it, copied from a line:
-   `Dec 10 07:49:50.123`, `[06/Oct/2026:12:34:56 +0000]`,
-   `2025-12-10 12:34:56,123`. Spaces around it and one pair of `[ ]`
+   `Jun 14 08:21:37.123`, `[06/Oct/2026:12:34:56 +0000]`,
+   `2031-06-14 12:34:56,123`. Spaces around it and one pair of `[ ]`
    are ignored.
 
 A value is never split on commas, since `,` is part of Python's

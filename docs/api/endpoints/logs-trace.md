@@ -144,8 +144,8 @@ without its signature fields (`signatures`, `findings`,
   "request_id": "…",
   "path": ["/var/log"],
   "patterns": {"p1": "Accepted"},
-  "files": {"f1": "/var/log/auth.log.3.gz", "f2": "/var/log/auth.log.2.gz", "f3": "/var/log/auth.log.1",
-            "f4": "/var/log/auth.log", "f5": "/var/log/notes.txt"},
+  "files": {"f1": "/var/log/gate.log.3.gz", "f2": "/var/log/gate.log.2.gz", "f3": "/var/log/gate.log.1",
+            "f4": "/var/log/gate.log", "f5": "/var/log/notes.txt"},
   "matches": [
     {"pattern": "p1", "file": "f2", "offset": 81234, "relative_line_number": 500, "absolute_line_number": 500,
      "line_text": "…", "submatches": [ … ], "line_text_truncated": false, "submatches_truncated": false,
@@ -155,7 +155,7 @@ without its signature fields (`signatures`, `findings`,
      "chain": null, "chain_line": -1}
   ],
   "chains": {
-    "c1": {"path": "/var/log/auth.log", "name": "auth.log", "parts": ["f1", "f2", "f3", "f4"],
+    "c1": {"path": "/var/log/gate.log", "name": "gate.log", "parts": ["f1", "f2", "f3", "f4"],
            "fingerprint": "730320a18b6dd2fc", "state": "ready", "reasons": []}
   },
   "scanned_files": [ … ],

@@ -175,7 +175,7 @@ const unknownTime = "?"
 // zone, and where the range came from. fileZone is the request's file
 // zone, which the times are shown in when it names one.
 //
-//	app.log  iso  2025-12-10 07:00:04.574 .. 2025-12-10 07:59:59.390  UTC  index
+//	app.log  iso  2031-06-14 08:00:04.217 .. 2031-06-14 08:59:08.141  UTC  index
 //	notes.txt  no timestamps  scan
 func timeRangeLine(resp *rxtypes.TimeRangeResponse, fileZone config.Zone) string {
 	path := output.Printable(resp.Path)

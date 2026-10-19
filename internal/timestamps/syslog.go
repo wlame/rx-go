@@ -2,7 +2,7 @@ package timestamps
 
 // matchSyslog reads the BSD syslog form, which has no year: month name,
 // day (space-padded or not), the clock with an optional fraction.
-// `Oct  6 12:34:56`, `Dec 10 12:34:56.123`. The year comes later, from
+// `Oct  6 12:34:56`, `Jun 14 12:34:56.123`. The year comes later, from
 // the file's mtime (see inferYear); r.year stays 0 here.
 func matchSyslog(b []byte, i int) (r fields, end int, ok bool) {
 	j := i

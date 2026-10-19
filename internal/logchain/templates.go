@@ -116,7 +116,7 @@ const (
 // runs.
 var (
 	// numberedPattern: `{name}.{N}`, N of 1 to 5 digits (`syslog.1`,
-	// `dpkg.log.11.gz`, `dmesg.0`).
+	// `jobs.log.11.gz`, `hwlog.0`).
 	numberedPattern = regexp.MustCompile(`^(?P<name>(?s:.+))\.(?P<n>\d{1,5})` + compressionSuffix + `$`)
 	// datedPattern: `{name}{sep}{DATE}`, optionally `{sep}{digits}`
 	// (`syslog-20260401-1775001601.gz`, `app.log.2026-10-01_12`,
@@ -211,7 +211,7 @@ type nameMatch struct {
 	// year a numbered row read (see yearKey).
 	newestLow bool
 	// beforeNumber and afterNumber are what the generation holds before
-	// and after the rotation number of a numbered row (`dpkg.log.`, "";
+	// and after the rotation number of a numbered row (`jobs.log.`, "";
 	// `app.`, `.log`), to name a missing number; empty for other rows.
 	beforeNumber, afterNumber string
 }

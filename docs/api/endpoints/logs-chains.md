@@ -27,8 +27,8 @@ GET /v1/logs/chains?path=<dir>
 ## Which files form a chain
 
 A file is a part of a chain when its name has the shape of one of five
-name templates: numbered (`syslog.1`, `dpkg.log.11.gz`), dated
-(`auth.log-20261001.gz`), both with the number or date before the
+name templates: numbered (`syslog.1`, `jobs.log.11.gz`), dated
+(`gate.log-20261001.gz`), both with the number or date before the
 extension (`app.1.log.gz`, `app-2026-10-01.3.log.gz`), and the name
 systemd-journald gives an archived journal (`system@….journal`, a part
 of `system.journal`). The chain's name
@@ -46,7 +46,7 @@ answer shows:
 - Left out of every chain: directories, hidden entries (unless the
   server runs with `--hidden`), names ending in `.tmp`, and files that
   are not text by the rule every route applies (a NUL byte in the first
-  8 KiB of the text, so `wtmp` and `wtmp.1` are no chain), except in a
+  8 KiB of the text, so `logins` and `logins.1` are no chain), except in a
   journal chain (rotated systemd journals), which keeps them as parts
   that cannot be read as journals: `GET /v1/logs/chain` answers it
   invalid, with the reason `unreadable`. An empty file is text, so a
@@ -55,7 +55,7 @@ answer shows:
   permissions, an I/O error) stays a part and is named in `unreadable`:
   the chain cannot be read as one text until it can, and
   [`GET /v1/logs/chain`](logs-chain.md) says so.
-- One generation in several encodings (`app.log-2025121008`, its `.gz`
+- One generation in several encodings (`app.log-2031061408`, its `.gz`
   and its `.zst`) is one part: the encoding found first in this order,
   by the bytes of each file, not by its name: plain, seekable zstd,
   zstd, gzip, bzip2, xz. The others are its duplicates and are not
@@ -68,11 +68,11 @@ answer shows:
   "path": "/var/log",
   "chains": [
     {
-      "path": "/var/log/dpkg.log",
-      "name": "dpkg.log",
-      "parts": ["dpkg.log.4.gz", "dpkg.log.2.gz", "dpkg.log.1", "dpkg.log"],
+      "path": "/var/log/jobs.log",
+      "name": "jobs.log",
+      "parts": ["jobs.log.4.gz", "jobs.log.2.gz", "jobs.log.1", "jobs.log"],
       "has_active": true,
-      "missing": ["dpkg.log.3"],
+      "missing": ["jobs.log.3"],
       "missing_count": 1,
       "size": 20147,
       "compression_formats": ["gzip"],
