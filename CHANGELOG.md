@@ -2876,7 +2876,7 @@ History maps every removed surface to what replaces it.
   frame holding no line break as holding one line, so every later
   frame, and every `rx samples --lines` answer after it, was one line
   too high per such frame; on a 465 MB log cut into 64 KB frames the
-  last frame claimed line 1439124 of 1436842. A line longer than a
+  last frame claimed line 1302282 of 1300000. A line longer than a
   frame also came back cut short. A full `rx trace` of such a file
   left every match after the first such frame at `-1`, and the trace
   cache stored them under their line number inside their frame. The
