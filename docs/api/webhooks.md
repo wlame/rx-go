@@ -185,9 +185,10 @@ The validation runs at three points:
 2. **DNS resolution check** — for hostnames, `rx` resolves the name
    (2-second timeout) and checks every returned IP against the same
    address-space rules
-3. **Connect-time check** — the HTTP client's dialer applies the same
-   rules to the literal IP it is about to connect to, which is what
-   defeats DNS rebinding; see
+3. **Connect-time check** — when a call goes out, the hook client
+   resolves the name again, applies the same rules to every address, and
+   connects only to the checked ones, which is what defeats DNS
+   rebinding; see
    [concepts/security](../concepts/security.md#dns-rebinding-is-checked-at-connect-time)
 
 A DNS failure at the second point is a **soft-accept** — better to let

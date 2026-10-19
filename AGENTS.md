@@ -635,9 +635,10 @@ Paste the output. Do not summarize it.
   answer but `200`, a failed request, a body that is not a digest and a
   mismatch refuse the bundle and keep the cached viewer.
 - Webhook targets are checked against internal address ranges twice: when the
-  URL is validated, and again in the HTTP client's dialer against the literal
-  IP it is about to connect to. The second check is the one that survives DNS
-  rebinding — do not remove it.
+  URL is validated, and again in the HTTP client's dialer (`hooks.DialGuard`),
+  which resolves a name itself, checks every address and dials only the
+  checked ones. The second check is the one that survives DNS rebinding — do
+  not remove it.
 - Threat model and defences: `docs/concepts/security.md`. Keep it current when
   you change a defence.
 

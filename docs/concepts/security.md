@@ -664,8 +664,9 @@ cannot be raced:
 2. **DNS resolution check**: for hostname URLs, `rx` resolves the
    name (2-second timeout) and rejects if **any** returned IP falls
    in a blocked range
-8. **Dial-time check** (rx-go): the same table is applied again to the
-   literal IP the HTTP client is about to connect to. See "DNS rebinding
+8. **Dial-time check**: the name is resolved again when a call goes
+   out, and the same table is applied to every address the client is
+   about to connect to. See "DNS rebinding
    is checked at connect time" below for why the first two are not enough
    on their own.
 
@@ -705,9 +706,16 @@ a public address for the first lookup and `127.0.0.1` for the second. The
 same thing happens without an attacker whenever a short-TTL record
 changes in between.
 
-So the client's dialer re-applies the whole address policy to the literal
-IP it is about to connect to. By that point resolution has already
-happened and there is no window left for the answer to change.
+So the hook client resolves the name itself when the call goes out,
+checks **every** address the answer holds against the whole address
+policy, and connects only to those checked addresses. One internal address
+among the answers refuses the call (`refusing to connect to
+"hooks.example.test:443": it resolved to 10.0.0.7, which points at a
+private-network address`), so the client cannot fall through to it after
+a public one fails. The request still names the host in its `Host` header
+and as the TLS server name. There is no window left for the answer to
+change between the check and the connection. A name that does not resolve
+when the call goes out fails that call (`dial tcp: lookup <host>: …`).
 
 `RX_ALLOW_INTERNAL_HOOKS=true` is honored there too, so an operator who
 deliberately points a hook at a local collector is unaffected.

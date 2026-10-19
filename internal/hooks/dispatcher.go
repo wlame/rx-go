@@ -80,6 +80,12 @@ type DispatcherConfig struct {
 	// the snapshot the URLs were validated under (HookEnv.Policy). nil
 	// reads the environment once, when the dispatcher is built.
 	Policy *Policy
+
+	// resolve and dial replace the dial guard's resolver and dialer in
+	// tests (nil: the system resolver and net.Dialer), so a test can give
+	// an invented name an address and connect it to a local listener.
+	resolve resolveFunc
+	dial    dialFunc
 }
 
 // hookEvent is a single unit of work on the queue. Which URL to hit
@@ -128,13 +134,13 @@ func NewDispatcher(cfg DispatcherConfig) *Dispatcher {
 				return http.ErrUseLastResponse
 			},
 			// SECURITY: re-apply the address policy at dial time.
-			// ValidateURL resolves the hostname when the hook is
-			// configured; this client resolves it again when the request
-			// goes out, and a name can answer differently the second
-			// time. guardedDialer checks the literal IP being connected
-			// to, which is the only point with no window left.
+			// ValidateURL resolves the host name when the hook is
+			// configured, and a name can answer differently by the time
+			// a call goes out. The dial guard resolves it again, checks
+			// every address and dials only the checked ones, which is
+			// the only point with no window left.
 			Transport: &http.Transport{
-				DialContext:         guardedDialer(nil, cfg.Policy.AllowInternal),
+				DialContext:         guardedDialer(cfg.dial, cfg.resolve, cfg.Policy.AllowInternal),
 				TLSHandshakeTimeout: cfg.Timeout,
 			},
 		},

@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   example of the `timestamps` parameter of `GET /v1/samples` use the
   same invented times. No behaviour changes.
 
+### Fixed
+
+- A webhook named by a host name delivers. The hook client resolves the
+  name when a call goes out, through the resolver the URL check uses,
+  checks every address against the internal address classes and connects
+  only to the checked addresses; the request keeps the name in its `Host`
+  header and as the TLS server name. One internal address among the
+  answers refuses the call (`refusing to connect to "<host>:<port>": it
+  resolved to <address>, which <reason>`), and a name that does not
+  resolve fails it (`dial tcp: lookup <host>: <reason>`). Before, every
+  call to a name was refused (`not a resolved address`) unless
+  `RX_ALLOW_INTERNAL_HOOKS` was set, so only hooks named by an IP address
+  delivered.
+
 ## [0.9.1] - 2026-10-18
 
 ### Added
