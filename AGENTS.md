@@ -137,8 +137,8 @@ just ci                                          # exactly what GitHub CI runs
 just check                                       # ci + cover + build + vuln
 ```
 
-`just ci` is `fmt-check vet lint tidy-check scaffolding-check spec-check
-test-race docs-build`, in that order, and `.github/workflows/ci.yml` runs `just ci` — the two cannot
+`just ci` is `fmt-check vet lint tidy-check scaffolding-check
+real-data-check spec-check test-race docs-build`, in that order, and `.github/workflows/ci.yml` runs `just ci` — the two cannot
 disagree. The **coverage floor is 80%** (87.0% on 2026-10-17), enforced by
 `just cover`; raise it as coverage improves and never lower it to make a red
 build green.

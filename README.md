@@ -193,7 +193,8 @@ just test-race    # the tests under the race detector
 just lint         # golangci-lint
 just fmt          # gofmt every Go file
 just ci           # exactly what GitHub CI runs: fmt-check vet lint tidy-check
-                  # scaffolding-check spec-check test-race docs-build
+                  # scaffolding-check real-data-check spec-check test-race
+                  # docs-build
 just cover        # tests with the coverage floor
 just clean        # remove build and coverage artifacts
 ```

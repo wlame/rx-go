@@ -14,6 +14,9 @@ jobs:
     # The gates run through `just ci`, so a developer and CI cannot
     # disagree about what "passing" means. No untrusted input reaches any
     # run: block, so the github.event.* injection class does not apply.
+    #
+    # One gate skips here: real-data-check needs a pattern file that is
+    # never committed; it runs on the developer's machine.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

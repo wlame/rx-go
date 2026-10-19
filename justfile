@@ -112,6 +112,10 @@ tidy-check:
 scaffolding-check:
     ./scripts/no-build-scaffolding.sh
 
+# Fail when a file names a real playground file or this host (CI gate; skips without the pattern file)
+real-data-check:
+    ./scripts/real-data-check.sh
+
 # Copy the golden OpenAPI document to docs/, where it is published
 spec-sync:
     cp internal/webapi/testdata/openapi.golden.json docs/api/openapi.json
@@ -197,7 +201,7 @@ journal-fixtures *args:
 # ── aggregates ───────────────────────────────────────────────────────────
 
 # Exactly what GitHub CI enforces, in the same order
-ci: fmt-check vet lint tidy-check scaffolding-check spec-check test-race docs-build
+ci: fmt-check vet lint tidy-check scaffolding-check real-data-check spec-check test-race docs-build
 
 # The full pre-push battery
 check: ci cover build vuln
