@@ -58,6 +58,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   v0.9.1 (cached).` Before, such a bundle from a wrong `RX_FRONTEND_URL`
   or a broken release replaced the cached viewer, and `/` redirected to
   `/docs` until the next good download.
+- A viewer bundle that holds a symbolic link is refused at that entry,
+  whatever the link's target: `Warning: symbolic link not allowed:
+  assets/current. Viewer: v0.9.1 (cached).`, nothing installed and the
+  cached viewer kept. Before, a link whose target stayed inside the
+  bundle by its text was made, and a chain of such links (`y` to `.`, `x`
+  to `y/..`, `z` to `x/..`) led a later entry out of the staging
+  directory, so a bundle could write a file above it. A viewer build
+  needs no link. A hard link was and is refused
+  (`unsupported tarball entry type: h (typeflag 1)`).
 
 ## [0.9.1] - 2026-10-18
 

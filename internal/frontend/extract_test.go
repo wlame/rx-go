@@ -122,25 +122,69 @@ func TestExtractTarGz_RejectsDeepTraversal(t *testing.T) {
 	}
 }
 
-func TestExtractTarGz_SymlinkInsideOK(t *testing.T) {
-	dest := t.TempDir()
-	tb := writeTarGz(t, []tarEntry{
-		{name: "real.js", data: []byte("real")},
-		{name: "alias.js", typeflag: tar.TypeSymlink, linkname: "real.js"},
-	})
-	if err := extractTarGz(tb, dest); err != nil {
-		t.Fatalf("extractTarGz: %v", err)
+// A bundle holds regular files and directories only: every symbolic
+// link is refused at its entry, whatever its target, and nothing after
+// it is written. A link inside the tree is refused too, because a chain
+// of links whose targets stay inside by their text can still lead a
+// later entry out (y -> ., x -> y/.., z -> x/.., then z/evil.txt).
+func TestExtractTarGz_RefusesEverySymbolicLink(t *testing.T) {
+	unpack := func(entries []tarEntry) (string, string) {
+		dest := filepath.Join(t.TempDir(), "out")
+		if err := os.Mkdir(dest, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		err := extractTarGz(writeTarGz(t, entries), dest)
+		if err == nil {
+			t.Fatalf("extractTarGz(%v) = nil, want a refusal", entries)
+		}
+		return err.Error(), dest
 	}
-}
 
-func TestExtractTarGz_SymlinkEscapingIsRejected(t *testing.T) {
-	dest := t.TempDir()
-	tb := writeTarGz(t, []tarEntry{
-		{name: "outside", typeflag: tar.TypeSymlink, linkname: "/etc/passwd"},
+	// A link inside the tree, to a sibling directory.
+	text, dest := unpack([]tarEntry{
+		{name: "assets/v1/", typeflag: tar.TypeDir},
+		{name: "assets/v1/app.js", data: []byte("a")},
+		{name: "assets/current", typeflag: tar.TypeSymlink, linkname: "v1"},
+		{name: "after.txt", data: []byte("after")},
 	})
-	err := extractTarGz(tb, dest)
-	if !errors.Is(err, ErrTarballTraversal) {
-		t.Errorf("want ErrTarballTraversal, got %v", err)
+	if text != "symbolic link not allowed: assets/current" {
+		t.Errorf("in-tree link: %q", text)
+	}
+	if _, err := os.Lstat(filepath.Join(dest, "assets/current")); err == nil {
+		t.Error("the link was made")
+	}
+	if _, err := os.Stat(filepath.Join(dest, "after.txt")); err == nil {
+		t.Error("an entry after the refused link was written")
+	}
+
+	// A chain is refused at its first link, before anything climbs.
+	text, dest = unpack([]tarEntry{
+		{name: "y", typeflag: tar.TypeSymlink, linkname: "."},
+		{name: "x", typeflag: tar.TypeSymlink, linkname: "y/.."},
+		{name: "z", typeflag: tar.TypeSymlink, linkname: "x/.."},
+		{name: "z/evil.txt", data: []byte("e")},
+	})
+	if text != "symbolic link not allowed: y" {
+		t.Errorf("chain: %q", text)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dest), "evil.txt")); err == nil {
+		t.Error("a file was written above the destination")
+	}
+
+	// An absolute or climbing target is refused the same way.
+	for _, link := range []tarEntry{
+		{name: "l", typeflag: tar.TypeSymlink, linkname: "/etc/passwd"},
+		{name: "a/l", typeflag: tar.TypeSymlink, linkname: "../../x"},
+	} {
+		if text, _ := unpack([]tarEntry{link}); text != "symbolic link not allowed: "+link.name {
+			t.Errorf("link %s -> %s: %q", link.name, link.linkname, text)
+		}
+	}
+
+	// A hard link is an entry type the bundle may not hold.
+	text, _ = unpack([]tarEntry{{name: "h", typeflag: tar.TypeLink, linkname: "x"}})
+	if text != "unsupported tarball entry type: h (typeflag 1)" {
+		t.Errorf("hard link: %q", text)
 	}
 }
 

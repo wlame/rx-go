@@ -503,8 +503,17 @@ This catches:
 
 - `..` traversal (`../etc/passwd`)
 - Absolute-path entries (`/etc/passwd`)
-- Symlinks that point outside the target
 - Long-chain traversal (`foo/../../../bar/../etc/passwd`)
+
+A bundle holds regular files and directories only. Every symbolic link
+is refused at its entry, whatever its target
+(`symbolic link not allowed: assets/current`), and so is every other
+entry type, a hard link included
+(`unsupported tarball entry type: h (typeflag 1)`). A link is the one
+entry whose meaning depends on the entries before it: a target that
+stays inside by its text can still lead out through earlier links (`y`
+to `.`, `x` to `y/..`, `z` to `x/..`), so no link is made and each
+entry's place is decided by its name alone.
 
 A malformed tarball causes the extraction to abort entirely — no
 partial writes leak through. The in-flight temp file is deleted.

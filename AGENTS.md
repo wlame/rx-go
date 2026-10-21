@@ -662,8 +662,9 @@ Paste the output. Do not summarize it.
   early must kill rg first, or rg blocks on the full pipe and the
   `Wait` never returns. `ProcessChunk`, `ProcessCompressed` and
   `scanFrameBatch` kill rg on every early stop.
-- `filepath.Join("/a", "/etc/passwd")` returns `/a/etc/passwd`; check tar
-  symlink targets with `filepath.IsAbs` directly.
+- `filepath.Join("/a", "/etc/passwd")` returns `/a/etc/passwd`; check an
+  absolute name with `filepath.IsAbs` directly. A viewer bundle's symbolic
+  links are refused, never made (`frontend.ErrTarballSymlink`).
 - Python's `isoformat()` drops `.000000` when microseconds are zero and writes
   local time; `formatMtime` in `internal/index/store.go` matches that. The
   text is for reading only: an identity check that compared it would

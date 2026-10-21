@@ -21,19 +21,26 @@ import (
 // extraction is left behind) and this error is returned.
 var ErrTarballTraversal = errors.New("tarball entry escapes destination directory")
 
-// ErrTarballUnsupportedEntry is returned when the tarball contains
-// entry types we don't want to handle (block/char devices, symlinks
-// pointing outside destDir). Regular files and directories are
-// always OK.
+// ErrTarballUnsupportedEntry is returned when the tarball contains an
+// entry type a viewer bundle never holds (a hard link, a device, a
+// FIFO). Regular files and directories are always OK.
 var ErrTarballUnsupportedEntry = errors.New("unsupported tarball entry type")
+
+// ErrTarballSymlink is returned at a bundle's first symbolic link,
+// whatever its target.
+var ErrTarballSymlink = errors.New("symbolic link not allowed")
 
 // extractTarGz extracts a gzipped tarball at tarPath into destDir.
 // Every entry is validated before any write; absolute paths and
 // paths containing ".." segments are rejected with ErrTarballTraversal.
 //
-// Symlinks: allowed only if the RESOLVED target (after filepath.Clean)
-// still lives inside destDir. A symlink pointing to "/etc/passwd" is
-// rejected.
+// SECURITY: a bundle holds regular files and directories only. Every
+// symbolic link is refused at its entry with ErrTarballSymlink, whatever
+// its target. A link is the one entry whose meaning depends on the
+// entries before it: a target that stays inside by its text can still
+// lead out through earlier links (y -> ., x -> y/.., z -> x/.., then
+// z/evil.txt lands above destDir), so no link is made and each entry's
+// place is decided by its name alone. A viewer build needs no link.
 //
 // Maximum entry size is capped at 512 MB per file — more than enough
 // for any reasonable SPA bundle but a safety valve against a
@@ -120,40 +127,7 @@ func extractTarGz(tarPath, destDir string) error {
 				return err
 			}
 		case tar.TypeSymlink:
-			// Reject symlinks whose linkname is an absolute path. The
-			// filepath.Join trick used elsewhere is deceptive: given
-			// a Linux absolute second arg, Join strips the leading
-			// slash and appends, so "/foo/bar" + "/etc/passwd" becomes
-			// "/foo/bar/etc/passwd", which then passes the
-			// "under destDir" check but points at a sensitive file on
-			// the actual filesystem via the symlink. We want to block
-			// ANY absolute linkname outright.
-			if filepath.IsAbs(hdr.Linkname) {
-				return fmt.Errorf("%w: symlink %s → absolute %q",
-					ErrTarballTraversal, hdr.Name, hdr.Linkname)
-			}
-			// For relative linknames, make sure the resolved target
-			// (relative to target's parent dir) still lives under destDir.
-			// #nosec G305 — this IS the validation step; we prevent
-			// traversal by resolving and then enforcing the prefix check
-			// against absDest below. gosec flags the path construction
-			// itself but misses that we gate the actual os.Symlink on
-			// the resulting path being inside the destination root.
-			linkDest := filepath.Join(filepath.Dir(target), hdr.Linkname)
-			linkAbs, err := filepath.Abs(filepath.Clean(linkDest))
-			if err != nil {
-				return fmt.Errorf("resolve symlink target: %w", err)
-			}
-			if !strings.HasPrefix(linkAbs, absDest+string(filepath.Separator)) && linkAbs != absDest {
-				return fmt.Errorf("%w: symlink %s → %s", ErrTarballTraversal, hdr.Name, hdr.Linkname)
-			}
-			if err := os.Symlink(hdr.Linkname, target); err != nil {
-				// Don't treat "already exists" as fatal — Python
-				// doesn't either.
-				if !errors.Is(err, os.ErrExist) {
-					return fmt.Errorf("symlink %s: %w", target, err)
-				}
-			}
+			return fmt.Errorf("%w: %s", ErrTarballSymlink, hdr.Name)
 		default:
 			// Block/char/FIFO/hardlink — not something a frontend
 			// tarball should contain. Fail loud so operators know
