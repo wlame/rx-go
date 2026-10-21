@@ -484,7 +484,7 @@ func publishedVersion(r *releaseInfo) (semver, bool) {
 // newest first. One request, a bounded body.
 func (m *Manager) fetchReleases(ctx context.Context) ([]releaseInfo, error) {
 	url := fmt.Sprintf("%s/repos/%s/releases?per_page=%d", m.APIBase, m.Repo, releasesPerPage)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := m.newGet(ctx, url)
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}

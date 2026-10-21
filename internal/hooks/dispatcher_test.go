@@ -329,3 +329,31 @@ func TestDispatcher_ViewsKeepTheirOwnURLAndRequestID(t *testing.T) {
 		}
 	}
 }
+
+// Every delivery names rx and its version in User-Agent, and sends no
+// Accept header of its own; a dispatcher given no version says rx/dev.
+func TestDispatcher_SendsTheRxUserAgent(t *testing.T) {
+	for _, tc := range []struct{ configured, want string }{
+		{"rx/v1.4.0-3-gabc1234-dirty", "rx/v1.4.0-3-gabc1234-dirty"},
+		{"", "rx/dev"},
+	} {
+		got := make(chan http.Header, 1)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got <- r.Header.Clone()
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		d := NewDispatcher(DispatcherConfig{Workers: 1, QueueDepth: 4, Logger: newSilentLogger(), UserAgent: tc.configured})
+		d.ForRequest(HookConfig{OnFileURL: srv.URL}, "r").OnFile(context.Background(), "/x", trace.FileInfo{})
+		d.Close()
+		d.Wait()
+		srv.Close()
+
+		header := <-got
+		if ua := header.Get("User-Agent"); ua != tc.want {
+			t.Errorf("User-Agent = %q, want %q", ua, tc.want)
+		}
+		if accept := header.Values("Accept"); len(accept) != 0 {
+			t.Errorf("Accept = %q, want none", accept)
+		}
+	}
+}

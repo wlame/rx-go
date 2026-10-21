@@ -82,6 +82,14 @@ query parameters (after `&` when the URL already has a query). Every
 value is a string in the query; numbers are written in decimal. Every
 payload carries `event` and `request_id`.
 
+The request has no body. Its headers are `Host`,
+`User-Agent: rx/<version>`, where the version is the one `rx --version`
+prints: `rx/v1.4.0` from a release, the `git describe` text from a build
+between tags (`rx/v1.4.0-3-gabc1234-dirty`), `rx/dev` from a build
+that carries no version, and `Accept-Encoding: gzip`, which Go's HTTP
+client adds. No `Accept` is sent. A receiver or a proxy can tell rx's
+calls by the `rx/` prefix.
+
 ### `file_scanned` (`on_file`)
 
 | Parameter | Meaning |

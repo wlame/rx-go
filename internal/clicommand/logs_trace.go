@@ -89,7 +89,7 @@ func runLogsTrace(out io.Writer, p traceParams) error {
 
 	requestID := requestIDOrNew(p.requestID)
 	var resp *rxtypes.TraceResponse
-	webhooks := startTraceHooks(hookConfig, hookPolicy, requestID)
+	webhooks := startTraceHooks(hookConfig, hookPolicy, requestID, p.appVersion)
 	// Go note: the deferred closure reads resp when it runs, after the
 	// search below has set it.
 	defer func() { webhooks.finish(resp) }()

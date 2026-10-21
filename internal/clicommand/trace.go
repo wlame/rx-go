@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
+	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/hooks"
 	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/paths"
@@ -153,12 +154,15 @@ func (f *traceFlags) params(cmd *cobra.Command, args []string) traceParams {
 		// A flag that was given as 0 means "no context", which is not
 		// the same as leaving it out; only Changed() can tell them
 		// apart on an int flag.
-		ctxSet:         cmd.Flags().Changed("context"),
-		beforeSet:      cmd.Flags().Changed("before"),
-		afterSet:       cmd.Flags().Changed("after"),
-		jsonOutput:     f.jsonOutput,
-		colorFlag:      colorFlag,
-		requestID:      f.requestID,
+		ctxSet:     cmd.Flags().Changed("context"),
+		beforeSet:  cmd.Flags().Changed("before"),
+		afterSet:   cmd.Flags().Changed("after"),
+		jsonOutput: f.jsonOutput,
+		colorFlag:  colorFlag,
+		requestID:  f.requestID,
+		// The root command's Version is what `rx --version` prints; the
+		// hooks name it in their User-Agent.
+		appVersion:     cmd.Root().Version,
 		hookOnFile:     f.hookOnFile,
 		hookOnMatch:    f.hookOnMatch,
 		hookOnComplete: f.hookOnComplete,
@@ -203,6 +207,10 @@ func selectedMatchingFlags(cmd *cobra.Command) map[string]bool {
 // struct keeps runTrace's signature readable.
 type traceParams struct {
 	args []string
+
+	// appVersion is the version `rx --version` prints ("" in tests that
+	// build the command alone).
+	appVersion string
 
 	paths          []string
 	regexps        []string
@@ -371,7 +379,7 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	// Declared before the webhooks start so the deferred on_complete
 	// can read the response the engine is about to produce.
 	var resp *rxtypes.TraceResponse
-	webhooks := startTraceHooks(hookConfig, hookPolicy, requestID)
+	webhooks := startTraceHooks(hookConfig, hookPolicy, requestID, p.appVersion)
 	// Go note: the deferred closure reads resp when it runs, after the
 	// engine below has set it.
 	defer func() { webhooks.finish(resp) }()
@@ -502,12 +510,12 @@ type traceWebhooks struct {
 // startTraceHooks starts the webhooks of a run. The dispatcher owns a
 // worker pool and a queue, so it exists only when something is actually
 // configured; otherwise the engine keeps its no-hook fast path.
-func startTraceHooks(hookConfig hooks.HookConfig, policy hooks.Policy, requestID string) *traceWebhooks {
+func startTraceHooks(hookConfig hooks.HookConfig, policy hooks.Policy, requestID, appVersion string) *traceWebhooks {
 	if !hookConfig.HasAny() {
 		return &traceWebhooks{firer: trace.NoopHookFirer{}}
 	}
 	// The dialer applies the policy the URLs were validated under.
-	dispatcher := hooks.NewDispatcher(hooks.DispatcherConfig{Policy: &policy})
+	dispatcher := hooks.NewDispatcher(hooks.DispatcherConfig{Policy: &policy, UserAgent: config.UserAgent(appVersion)})
 	// The same per-request view the HTTP handler uses: the URLs
 	// resolved above, and this run's request_id in every payload.
 	request := dispatcher.ForRequest(hookConfig, requestID)

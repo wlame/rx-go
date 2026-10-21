@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/prometheus"
 	"github.com/wlame/rx-go/internal/trace"
 	"github.com/wlame/rx-go/pkg/rxtypes"
@@ -80,6 +81,10 @@ type DispatcherConfig struct {
 	// the snapshot the URLs were validated under (HookEnv.Policy). nil
 	// reads the environment once, when the dispatcher is built.
 	Policy *Policy
+	// UserAgent is the User-Agent of every delivery; "" uses
+	// config.UserAgent(""), rx/dev. Callers pass config.UserAgent of the
+	// version `rx --version` prints.
+	UserAgent string
 
 	// resolve and dial replace the dial guard's resolver and dialer in
 	// tests (nil: the system resolver and net.Dialer), so a test can give
@@ -118,6 +123,9 @@ func NewDispatcher(cfg DispatcherConfig) *Dispatcher {
 	if cfg.Policy == nil {
 		policy := PolicyFromEnv()
 		cfg.Policy = &policy
+	}
+	if cfg.UserAgent == "" {
+		cfg.UserAgent = config.UserAgent("")
 	}
 	d := &Dispatcher{
 		cfg: cfg,
@@ -336,6 +344,7 @@ func (d *Dispatcher) fire(ev hookEvent) {
 		d.recordFailure(ev.kind, err, start, ev.requestID)
 		return
 	}
+	req.Header.Set("User-Agent", d.cfg.UserAgent)
 	resp, err := d.httpClient.Do(req)
 	if err != nil {
 		d.recordFailure(ev.kind, err, start, ev.requestID)

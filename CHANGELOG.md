@@ -67,6 +67,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory, so a bundle could write a file above it. A viewer build
   needs no link. A hard link was and is refused
   (`unsupported tarball entry type: h (typeflag 1)`).
+- The webhook deliveries and the viewer download (release lookup,
+  tarball, each redirect hop, checksum) send `User-Agent: rx/<version>`,
+  the version `rx --version` prints (`rx/v1.4.0` from a release, the
+  `git describe` text such as `rx/v1.4.0-3-gabc1234-dirty` from a build
+  between tags, `rx/dev` from a build that carries no version), where
+  they sent Go's `Go-http-client/1.1`: a receiver or a proxy log can tell
+  rx's requests from any other program's.
 
 ## [0.9.1] - 2026-10-18
 

@@ -213,7 +213,7 @@ func runServe(out io.Writer, p serveParams) error {
 
 	// The manager only reads the environment here; it touches the disk
 	// and the network later, in prepareViewer.
-	fm := frontend.NewManager(frontend.Config{})
+	fm := frontend.NewManager(frontend.Config{UserAgent: config.UserAgent(p.appVersion)})
 	mode, err := viewerModeFor(p.skipFrontend, p.updateViewer, fm.ServesLocalPath())
 	if err != nil {
 		return exitWithError(os.Stderr, ExitUsageError, "%s", err.Error())
@@ -295,7 +295,7 @@ func runServe(out io.Writer, p serveParams) error {
 	// server. It holds no URLs: each /v1/trace request resolves its own
 	// from RX_HOOK_ON_*_URL and its hook_on_* parameters and passes them
 	// in through Dispatcher.ForRequest.
-	hookDisp := hooks.NewDispatcher(hooks.DispatcherConfig{Policy: &hookEnv.Policy})
+	hookDisp := hooks.NewDispatcher(hooks.DispatcherConfig{Policy: &hookEnv.Policy, UserAgent: config.UserAgent(p.appVersion)})
 
 	// Build server.
 	srv := webapi.NewServer(webapi.Config{

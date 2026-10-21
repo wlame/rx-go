@@ -162,6 +162,10 @@ type Manager struct {
 	HTTPClient *http.Client
 	Logger     *slog.Logger
 
+	// userAgent is the User-Agent of every request the download makes
+	// (newGet sets it; net/http copies it onto each redirect hop).
+	userAgent string
+
 	// releaseCheckTimeout bounds the release listing of a daily check,
 	// so an offline host or a slow API delays the server start by at
 	// most this much. Tests shorten it.
@@ -185,6 +189,10 @@ type Config struct {
 	APIBase    string
 	HTTPClient *http.Client
 	Logger     *slog.Logger
+	// UserAgent is the User-Agent of every request; "" uses
+	// config.UserAgent(""), rx/dev. `rx serve` passes config.UserAgent of
+	// the version `rx --version` prints.
+	UserAgent string
 }
 
 // NewManager builds a Manager with env-var and default fallbacks.
@@ -196,6 +204,10 @@ func NewManager(cfg Config) *Manager {
 		APIBase:    cfg.APIBase,
 		HTTPClient: cfg.HTTPClient,
 		Logger:     cfg.Logger,
+		userAgent:  cfg.UserAgent,
+	}
+	if m.userAgent == "" {
+		m.userAgent = config.UserAgent("")
 	}
 	if m.CacheDir == "" {
 		if v := os.Getenv("RX_FRONTEND_PATH"); v != "" {
@@ -223,6 +235,17 @@ func NewManager(cfg Config) *Manager {
 	m.envURL = os.Getenv("RX_FRONTEND_URL")
 	m.envVersion = os.Getenv("RX_FRONTEND_VERSION")
 	return m
+}
+
+// newGet builds a GET of url carrying the manager's User-Agent. net/http
+// copies the header onto every redirect hop it follows.
+func (m *Manager) newGet(ctx context.Context, url string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", m.userAgent)
+	return req, nil
 }
 
 // ServesLocalPath reports whether the viewer directory came from
@@ -387,7 +410,7 @@ func (m *Manager) Download(ctx context.Context, downloadURL, releaseTag string) 
 		return fmt.Errorf("mkdir cache: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
+	req, err := m.newGet(ctx, downloadURL)
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}
@@ -497,7 +520,7 @@ func (m *Manager) verifyBundle(ctx context.Context, downloadURL, bundlePath stri
 // bundle. Any answer but 200 and a request that fails are errors.
 func (m *Manager) fetchSHA256Sidecar(ctx context.Context, downloadURL string) (string, error) {
 	sidecarURL := downloadURL + sha256SidecarSuffix
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sidecarURL, nil)
+	req, err := m.newGet(ctx, sidecarURL)
 	if err != nil {
 		return "", fmt.Errorf("build request: %w", err)
 	}
