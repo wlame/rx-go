@@ -76,6 +76,8 @@ func TestExitCode_CompressBoundsAreTwo(t *testing.T) {
 		"--frame-size=-1":   "--frame-size must be at least 1 byte",
 		"--frame-size=0B":   "--frame-size must be at least 1 byte",
 		"--frame-size=0.1B": "--frame-size must be at least 1 byte",
+		"--frame-size=2G":   "Error: --frame-size must be at most 128 MiB, got 2G",
+		"--frame-size=1e3K": `Error: Frame-size "1e3K": strconv.ParseFloat: parsing "1E3": invalid syntax`,
 	} {
 		outputs++
 		output := filepath.Join(dir, fmt.Sprintf("out%d.zst", outputs))

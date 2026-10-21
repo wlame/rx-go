@@ -23,4 +23,8 @@ package webapi
 // GET /v1/tree), and the chain check entries_overlap (a reason code of
 // GET /v1/logs/chain). Added since, without a bump, as the additive rule
 // allows: cli_command_note in GET /v1/findings.
-const ContractVersion = "2.1"
+//
+// 2.2 capped the frame_size of POST /v1/compress at 128 MiB (a larger
+// size answers 422 where it started a task) and reads it by its
+// documented grammar only (another spelling answers 400).
+const ContractVersion = "2.2"

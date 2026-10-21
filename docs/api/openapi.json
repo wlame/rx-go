@@ -960,7 +960,7 @@
           },
           "frame_size": {
             "default": "4M",
-            "description": "Target frame size: bytes, or a number with B, K, KB, M, MB, G or GB.",
+            "description": "Target frame size, from 1 byte to 128 MiB: a whole number of bytes, or a decimal number such as 4 or 1.5 followed by B, K, KB, M, MB, G or GB (binary multiples, case-insensitive). A size outside that range is refused with 422, any other spelling with 400.",
             "type": "string"
           },
           "input_path": {

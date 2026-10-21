@@ -97,7 +97,7 @@ type TaskResult any
 type CompressRequest struct {
 	InputPath        string  `json:"input_path" doc:"Path to the input file. Must be inside a configured --search-root."`
 	OutputPath       *string `json:"output_path,omitempty" required:"false" doc:"Path for the output .zst file (default: beside the input, named like it with a compression suffix .gz, .gzip, .bz2, .bzip2, .xz, .zst or .zstd replaced by .zst, or with .zst appended: app.log.gz gives app.log.zst). Must be inside a configured --search-root."`
-	FrameSize        string  `json:"frame_size,omitempty" required:"false" default:"4M" doc:"Target frame size: bytes, or a number with B, K, KB, M, MB, G or GB."`
+	FrameSize        string  `json:"frame_size,omitempty" required:"false" default:"4M" doc:"Target frame size, from 1 byte to 128 MiB: a whole number of bytes, or a decimal number such as 4 or 1.5 followed by B, K, KB, M, MB, G or GB (binary multiples, case-insensitive). A size outside that range is refused with 422, any other spelling with 400."`
 	CompressionLevel int     `json:"compression_level,omitempty" required:"false" default:"3" minimum:"1" maximum:"22" doc:"zstd compression level."`
 	BuildIndex       *bool   `json:"build_index,omitempty" required:"false" default:"true" doc:"Build the line index of the compressed file after compressing it."`
 	Force            bool    `json:"force,omitempty" required:"false" default:"false" doc:"Overwrite the output file if it exists, and re-encode an input that is already seekable zstd (refused otherwise)."`

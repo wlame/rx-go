@@ -15,6 +15,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   description of the `example` member of `GET /v1/time-range` and its
   example of the `timestamps` parameter of `GET /v1/samples` use the
   same invented times. No behaviour changes.
+- `rx compress --frame-size` and the `frame_size` of `POST /v1/compress`
+  accept at most 128 MiB: a larger size exits 2 (`--frame-size must be at
+  most 128 MiB, got 2G`) or answers `422` (`frame_size must be at most
+  128 MiB, got 2G`), as a size below one byte does. A frame is held whole
+  in memory while it is compressed, so one request could make the server
+  hold a frame as large as the input; and a file with frames above
+  128 MiB was read as one plain zstd stream, without its seek table. The
+  value is read by the documented grammar only: a whole number of bytes,
+  or a decimal number (`4`, `1.5`) before `B`, `K`, `KB`, `M`, `MB`, `G`
+  or `GB`. The other spellings of a Go float that were accepted before
+  (`1_000K`, `0x1p4K`, `1e3K`, `.5M`, `infK`, `NaNB`) exit 2 or answer
+  `400` with `frame-size "1e3K": strconv.ParseFloat: parsing "1E3":
+  invalid syntax` (`frame_size …` over HTTP). The wire contract is 2.2:
+  `/health` reports `contract_version` `2.2`, and the status of a
+  `frame_size` above the cap changed from `200` to `422`.
 
 ### Fixed
 

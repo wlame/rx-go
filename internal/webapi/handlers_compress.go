@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -109,7 +107,7 @@ func createCompressTask(s *Server, req rxtypes.CompressRequest) (*postCompressOu
 	level := req.CompressionLevel
 	frameSize := req.FrameSize
 	frameSizeBytes, err := parseFrameSizeHTTP(frameSize)
-	if errors.Is(err, compressfile.ErrFrameSizeBelowMinimum) {
+	if errors.Is(err, compressfile.ErrFrameSizeBelowMinimum) || errors.Is(err, compressfile.ErrFrameSizeAboveMaximum) {
 		// Out of range, like a compression level outside 1..22: 422.
 		return nil, &apiError{Status: http.StatusUnprocessableEntity, Detail: err.Error()}
 	}
@@ -328,60 +326,11 @@ func indexCompressedOutput(path string) (*int64, error) {
 	return idx.LineCount, nil
 }
 
-// parseFrameSizeHTTP is the HTTP-facing wrapper around the CLI's
-// frame-size parser. Duplicated here (instead of importing from
-// internal/clicommand) to avoid a cyclic dep — the CLI imports webapi
-// to reuse the cli_command builder, so webapi must not import clicommand.
-// The lower bound is the one both share, compressfile.CheckFrameSize.
-//
-// Accepts: bare numbers (bytes), B, K/KB, M/MB, G/GB — case-insensitive.
+// parseFrameSizeHTTP reads the frame_size of POST /v1/compress by the
+// grammar and bounds `rx compress --frame-size` uses
+// (compressfile.ParseFrameSize), naming the field. The handler answers
+// a size out of bounds (compressfile.ErrFrameSizeBelowMinimum or
+// ErrFrameSizeAboveMaximum) with 422 and any other refusal with 400.
 func parseFrameSizeHTTP(s string) (int64, error) {
-	trimmed := strings.ToUpper(strings.TrimSpace(s))
-	if trimmed == "" {
-		return 0, errors.New("frame_size is empty")
-	}
-
-	type suffix struct {
-		tag  string
-		mult int64
-	}
-	// Longest suffixes first so "MB" wins over "M".
-	suffixes := []suffix{
-		{"GB", 1024 * 1024 * 1024},
-		{"MB", 1024 * 1024},
-		{"KB", 1024},
-		{"G", 1024 * 1024 * 1024},
-		{"M", 1024 * 1024},
-		{"K", 1024},
-		{"B", 1},
-	}
-	for _, sf := range suffixes {
-		if strings.HasSuffix(trimmed, sf.tag) {
-			num := strings.TrimSpace(strings.TrimSuffix(trimmed, sf.tag))
-			if num == "" {
-				return 0, fmt.Errorf("frame_size missing number before %s", sf.tag)
-			}
-			v, err := strconv.ParseFloat(num, 64)
-			if err != nil {
-				return 0, fmt.Errorf("frame_size %q: %w", s, err)
-			}
-			return checkedFrameSizeHTTP(s, int64(v*float64(sf.mult)))
-		}
-	}
-	// No suffix: interpret as raw bytes.
-	v, err := strconv.ParseInt(trimmed, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("frame_size %q: %w", s, err)
-	}
-	return checkedFrameSizeHTTP(s, v)
-}
-
-// checkedFrameSizeHTTP applies the shared lower bound to the bytes
-// parsed from s, naming the field; the handler answers the wrapped
-// compressfile.ErrFrameSizeBelowMinimum with 422.
-func checkedFrameSizeHTTP(s string, bytes int64) (int64, error) {
-	if err := compressfile.CheckFrameSize(bytes); err != nil {
-		return 0, fmt.Errorf("frame_size %w, got %s", err, strings.TrimSpace(s))
-	}
-	return bytes, nil
+	return compressfile.ParseFrameSize(s, compressfile.HTTPFrameSizeNames)
 }

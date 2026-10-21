@@ -99,7 +99,7 @@ its hidden temporary file and nothing under the output name.
 |------|------|---------|-------------|
 | `-o`, `--output` | `string` | the default output name, beside `PATH` | Output file path (single-file only). The default name is `PATH`'s base name with a compression suffix replaced by `.zst`, or with `.zst` appended (see [compressed input](#compressed-input)) |
 | `--output-dir` | `string` | — | Output directory; uses the default output name inside |
-| `--frame-size` | `string` | `4M` | Target frame size: `B`, `K`/`KB`, `M`/`MB`, `G`/`GB`; at least 1 byte |
+| `--frame-size` | `string` | `4M` | Target frame size: `B`, `K`/`KB`, `M`/`MB`, `G`/`GB`; from 1 byte to 128 MiB |
 | `-l`, `--level` | `int` | `3` | zstd level `1`-`22`; the encoder has four settings: `1`, `2`-`5`, `6`-`9`, `10`-`22` |
 | `-f`, `--force` | `bool` | `false` | Overwrite existing output; re-encode an input that is already seekable zstd |
 | `--build-index` | `bool` | `true` | Build the frame index for the `.zst` that was written |
@@ -136,12 +136,20 @@ equivalent to 4 MiB:
 4M      4MB     4m      4mb     4194304
 ```
 
-A bare integer is interpreted as bytes. Fractional values are accepted:
-`1.5M` = 1572864 bytes.
+A bare integer is interpreted as bytes. A number before a suffix may have
+a fractional part: `1.5M` = 1572864 bytes (the product is truncated
+toward zero). Spaces around the value and between the number and the
+suffix are allowed. Nothing else is read as a number: `1_000K`,
+`0x1p4K`, `1e3K`, `.5M`, `1.M`, `infK` and `NaNB` exit 2 with
+`Error: Frame-size "1e3K": strconv.ParseFloat: parsing "1E3": invalid syntax`.
 
-A frame holds at least one byte: `--frame-size=0`, `-1`, `0B` and `0.1B`
-(which rounds to 0 bytes) exit 2 with `--frame-size must be at least 1
-byte`. `--workers=0` or a negative count exits 2 with `--workers must be
+A frame holds at least one byte and at most 128 MiB:
+`--frame-size=0`, `-1`, `0B` and `0.1B` (which rounds to 0 bytes) exit 2
+with `--frame-size must be at least 1 byte`, and `--frame-size=2G` exits
+2 with `--frame-size must be at most 128 MiB, got 2G`. A frame is held
+whole in memory while it is compressed, and a file with frames above
+128 MiB could only be read as one plain zstd stream, without its seek
+table. `--workers=0` or a negative count exits 2 with `--workers must be
 1 or more`. Every flag is checked before `--output-dir` is created, so a
 usage error leaves no directory behind.
 
@@ -193,8 +201,7 @@ a 465 MB application log, 429 frames and 95.3 MB (5.11x) against 114 frames and
 47.8 MB at 4 MiB. Smaller frames mean finer-grained random access: a
 line-index lookup decompresses only the enclosing 1 MiB instead of
 4 MiB. See [frame size trade-offs](../concepts/compression.md#frame-size-trade-offs).
-Frames above 128 MiB are written, but rx reads such a file as one plain
-zstd stream, without its seek table.
+The largest frame is 128 MiB.
 
 Use smaller frames when:
 

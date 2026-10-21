@@ -241,8 +241,9 @@ which small frames cut into many pieces.
 For log files queried by line number, 1-4 MiB frames are usually
 right. For archive storage queried sequentially, larger frames save
 space. rx decodes a frame whole, so it holds at most 128 MiB of a
-frame: a file whose seek table gives a frame more than that is read as
-the plain zstd stream it also is (see below).
+frame: `rx compress` writes frames of at most 128 MiB, and a file whose
+seek table gives a frame more than that is read as the plain zstd stream
+it also is (see below).
 
 ### Compression level
 

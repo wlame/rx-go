@@ -8,8 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -410,60 +408,12 @@ func writeCompressHuman(out io.Writer, r compressResult) {
 	}
 }
 
-// ParseFrameSize turns a human-readable size into bytes. Accepts:
-// bare integer (bytes), B / K / KB / M / MB / G / GB (case-insensitive).
-//
-// Returns an error when the suffix is unknown or the number part doesn't
-// parse. Matches rx-python/src/rx/web.py::parse_frame_size.
+// ParseFrameSize turns the value of --frame-size into bytes, from one
+// byte to 128 MiB: a whole number of bytes, or a decimal number before
+// B / K / KB / M / MB / G / GB (case-insensitive). The grammar and the
+// words of each refusal are compressfile.ParseFrameSize's.
 func ParseFrameSize(s string) (int64, error) {
-	up := strings.ToUpper(strings.TrimSpace(s))
-	if up == "" {
-		return 0, errors.New("frame-size is empty")
-	}
-	type suffix struct {
-		tag  string
-		mult int64
-	}
-	suffixes := []suffix{
-		{"GB", 1 << 30},
-		{"MB", 1 << 20},
-		{"KB", 1 << 10},
-		{"G", 1 << 30},
-		{"M", 1 << 20},
-		{"K", 1 << 10},
-		{"B", 1},
-	}
-	for _, sf := range suffixes {
-		if strings.HasSuffix(up, sf.tag) {
-			n := strings.TrimSpace(strings.TrimSuffix(up, sf.tag))
-			if n == "" {
-				return 0, fmt.Errorf("frame-size missing number before %s", sf.tag)
-			}
-			v, err := strconv.ParseFloat(n, 64)
-			if err != nil {
-				return 0, fmt.Errorf("frame-size %q: %w", s, err)
-			}
-			return checkedFrameSize(s, int64(v*float64(sf.mult)))
-		}
-	}
-	// Bare integer = bytes.
-	v, err := strconv.ParseInt(up, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("frame-size %q: %w", s, err)
-	}
-	return checkedFrameSize(s, v)
-}
-
-// checkedFrameSize applies the lower bound every frame size shares
-// (compressfile.CheckFrameSize) to the bytes parsed from s, naming the
-// flag in the error: a size below one byte would otherwise reach the
-// encoder, which replaces a non-positive size with its default without
-// a word. 0.1B parses to 0 bytes and is refused the same way.
-func checkedFrameSize(s string, bytes int64) (int64, error) {
-	if err := compressfile.CheckFrameSize(bytes); err != nil {
-		return 0, fmt.Errorf("--frame-size %w, got %s", err, strings.TrimSpace(s))
-	}
-	return bytes, nil
+	return compressfile.ParseFrameSize(s, compressfile.CLIFrameSizeNames)
 }
 
 // derefInt is derefInt64 for the frame count, which the schema types as
