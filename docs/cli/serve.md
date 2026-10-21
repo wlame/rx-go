@@ -147,7 +147,8 @@ rx serve --skip-frontend
 ```
 
 Skips the SPA fetch. The `/` route redirects to `/docs` (Swagger UI)
-when no SPA is cached. Use when:
+when no SPA is cached, or when the cached one lies outside the range this
+`rx` supports (see [Viewer updates](#viewer-updates)). Use when:
 
 - The host is offline or firewalled from GitHub
 - You've pre-populated `~/.cache/rx/frontend/` via another mechanism
@@ -415,7 +416,13 @@ an `index.html` whose assets are already gone.
 `RX_FRONTEND_VERSION` serves its pinned release; neither reads the
 release list, and both leave `--update-viewer` without effect. The
 banner says `(set by RX_FRONTEND_URL or RX_FRONTEND_VERSION)`.
-`--skip-frontend` serves whatever is cached and asks nothing.
+`--skip-frontend` asks nothing and serves the cached viewer when it lies
+inside the range; a cached viewer outside it is not served, and the
+banner says `none (/ redirects to /docs)`. A download (from the release
+list, `RX_FRONTEND_URL` or `RX_FRONTEND_VERSION`) whose bundle holds no
+`index.html` and `assets/` is refused with
+`bundle holds no viewer (index.html and assets/)`, and the cached viewer
+stays.
 `RX_FRONTEND_PATH` serves its directory as it is and wins over all of
 them (see [Serve a viewer build you manage](#serve-a-viewer-build-you-manage)).
 

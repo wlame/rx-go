@@ -591,9 +591,10 @@ other than `200` and on a request that fails.
 ### A failed download never costs the working bundle
 
 The tarball streams to a temp file, is verified, and is unpacked into a
-`.staging` directory. Only when all of that succeeds is the previous
-bundle replaced. A truncated download, a bad digest or a malformed archive
-leaves the last good bundle exactly where it was.
+`.staging` directory. Only when all of that succeeds, and the unpacked
+bundle holds `index.html` and `assets/`, is the previous bundle replaced.
+A truncated download, a bad digest, a malformed archive or a bundle with
+no viewer in it leaves the last good bundle exactly where it was.
 
 The bytes a release host may send are bounded before they are
 verified: a bundle larger than 64 MiB is refused (`bundle larger than
@@ -618,7 +619,9 @@ range can be installed, the server runs without the SPA rather than
 serving a viewer that expects fields this backend does not send.
 
 The same rule runs once a day against a cached viewer (see
-[`rx serve`](../cli/serve.md#viewer-updates)), and every download it
+[`rx serve`](../cli/serve.md#viewer-updates)), and on every start with
+`--skip-frontend`, which serves no viewer rather than one outside the
+range; every download it
 starts goes through the checksum and redirect checks above.
 
 `RX_FRONTEND_VERSION=v0.8.0` pins an exact tag and bypasses the range

@@ -274,10 +274,20 @@ func (m *Manager) IsAvailable() bool {
 // bundleOnDisk reports whether index.html and assets/ are in the cache,
 // whatever version they are.
 func (m *Manager) bundleOnDisk() bool {
-	if fi, err := os.Stat(m.IndexHTMLPath()); err != nil || fi.IsDir() {
+	return holdsViewer(m.CacheDir)
+}
+
+// errNoViewerInBundle refuses a downloaded bundle without index.html and
+// assets/, before the cached viewer is touched.
+var errNoViewerInBundle = errors.New("bundle holds no viewer (index.html and assets/)")
+
+// holdsViewer reports whether dir holds a viewer: an index.html file and
+// an assets/ directory.
+func holdsViewer(dir string) bool {
+	if fi, err := os.Stat(filepath.Join(dir, "index.html")); err != nil || fi.IsDir() {
 		return false
 	}
-	if fi, err := os.Stat(filepath.Join(m.CacheDir, "assets")); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(filepath.Join(dir, "assets")); err != nil || !fi.IsDir() {
 		return false
 	}
 	return true
@@ -421,6 +431,13 @@ func (m *Manager) Download(ctx context.Context, downloadURL, releaseTag string) 
 		return err
 	}
 	_ = os.Remove(tmpPath)
+
+	// INVARIANT: the cached viewer is cleared only for a bundle that
+	// holds a viewer; a wrong URL or a broken release keeps it.
+	if !holdsViewer(staging) {
+		_ = os.RemoveAll(staging)
+		return errNoViewerInBundle
+	}
 
 	// The new bundle is good: replace the old content with it.
 	if err := m.clearExistingContent(); err != nil {

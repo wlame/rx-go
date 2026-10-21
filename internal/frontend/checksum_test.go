@@ -25,6 +25,7 @@ func bundleFixture(t *testing.T) ([]byte, string) {
 	tw := tar.NewWriter(gz)
 	for _, f := range []struct{ name, body string }{
 		{"index.html", "<!doctype html>"},
+		{"assets/app.js", "app"},
 		{"version.json", `{"version":"0.9.9"}`},
 	} {
 		if err := tw.WriteHeader(&tar.Header{

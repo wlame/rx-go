@@ -135,7 +135,9 @@ func (m *Manager) Update(ctx context.Context) (Served, error) {
 }
 
 // Cached describes the viewer on disk without asking the network, for
-// `rx serve --skip-frontend`.
+// `rx serve --skip-frontend` and for an override whose download failed.
+// A viewer whose recorded version lies outside the range is withheld, as
+// a failed release check withholds it: its files stay, none is served.
 func (m *Manager) Cached() Served {
 	if m.servesLocalPath {
 		return m.localServed()
@@ -143,7 +145,12 @@ func (m *Manager) Cached() Served {
 	if !m.IsAvailable() {
 		return Served{Reason: ServedNone}
 	}
-	return Served{Version: m.cachedVersion(), Reason: ServedFromCache}
+	version := m.cachedVersion()
+	if !viewerVersionCompatible(version) {
+		m.withheld.Store(true)
+		return Served{Reason: ServedNone}
+	}
+	return Served{Version: version, Reason: ServedFromCache}
 }
 
 // ensure is the common body of Ensure and Update. isDue decides whether a

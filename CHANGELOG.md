@@ -45,6 +45,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `hooks` is shown without its user, query and fragment
   (`https://h.example.test/n?key=abc` reads `https://h.example.test/n`).
   The keys are unchanged.
+- `rx serve --skip-frontend` serves no viewer when the cached one lies
+  outside the version range this `rx` supports (`0.8.0 <= v < 0.10.0`):
+  `/` redirects to `/docs` and the banner says
+  `Viewer: none (/ redirects to /docs)`, as after a failed release
+  check. Before, a cached viewer 0.7.0 was served as it was. The files
+  stay in the cache. A failed `RX_FRONTEND_URL` or `RX_FRONTEND_VERSION`
+  download falls back to the cache by the same rule.
+- A viewer download whose bundle holds no viewer (no `index.html` and
+  `assets/`) is refused before the cached viewer is touched:
+  `Warning: bundle holds no viewer (index.html and assets/). Viewer:
+  v0.9.1 (cached).` Before, such a bundle from a wrong `RX_FRONTEND_URL`
+  or a broken release replaced the cached viewer, and `/` redirected to
+  `/docs` until the next good download.
 
 ## [0.9.1] - 2026-10-18
 
