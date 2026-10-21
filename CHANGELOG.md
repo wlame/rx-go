@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   viewer stays in use. Before, a hop was checked by its name only. The
   first request of a download is not checked: it goes where the operator
   pointed it.
+- `GET /health` masks more: a variable whose name contains `KEY`,
+  `CREDENTIAL`, `AUTH` or `DSN` reads `<redacted>`, beside `TOKEN`,
+  `SECRET`, `PASSWORD`; and an `http` or `https` URL in `environment` and
+  in `hooks` is shown without its user, query and fragment
+  (`https://h.example.test/n?key=abc` reads `https://h.example.test/n`).
+  The keys are unchanged.
 
 ## [0.9.1] - 2026-10-18
 

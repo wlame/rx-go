@@ -3,6 +3,7 @@ package webapi
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"runtime/debug"
@@ -240,30 +241,52 @@ func getAppEnvVariables() map[string]string {
 const redactedEnvValue = "<redacted>"
 
 // secretEnvNameParts are the name fragments that mark a variable as a
-// secret. /health is open even when RX_API_TOKEN guards the API, so a
-// secret it reports would hand the guard's key to anyone who asks.
-var secretEnvNameParts = []string{"TOKEN", "SECRET", "PASSWORD", "API_KEY"}
+// credential. /health is open even when RX_API_TOKEN guards the API, so
+// a secret it reports would hand the guard's key to anyone who asks.
+var secretEnvNameParts = []string{"TOKEN", "SECRET", "PASSWORD", "KEY", "CREDENTIAL", "AUTH", "DSN"}
 
-// envValueForHealth returns what /health reports for one variable: the
-// value, or redactedEnvValue when the name marks it as a secret. The
-// operator still sees that the secret is set.
+// envValueForHealth returns what /health reports for one variable:
+// redactedEnvValue when the name marks it as a credential (the operator
+// still sees that it is set), else the value, an http or https URL
+// without its user, query and fragment (maskedURLValue).
 func envValueForHealth(name, value string) string {
 	for _, part := range secretEnvNameParts {
 		if strings.Contains(name, part) {
 			return redactedEnvValue
 		}
 	}
-	return value
+	return maskedURLValue(value)
+}
+
+// maskedURLValue returns an http or https URL without its user
+// information, query and fragment, where a secret is most often carried
+// (`https://hooks.example/notify?key=…`), and any other value as it is.
+//
+// SECURITY: /health is open even when RX_API_TOKEN guards the API. The
+// scheme, host, port and path still tell the operator which target is
+// configured.
+func maskedURLValue(value string) string {
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return value
+	}
+	u.User = nil
+	u.RawQuery = ""
+	u.ForceQuery = false
+	u.Fragment = ""
+	u.RawFragment = ""
+	return u.String()
 }
 
 // getHookConfigMap returns a JSON-friendly view of the hook environment
-// the server runs with (the snapshot its trace route validates against).
-// Same keys as Python's get_hook_env_config().
+// the server runs with (the snapshot its trace route validates against),
+// each URL without its user, query and fragment (maskedURLValue). Same
+// keys as Python's get_hook_env_config().
 func getHookConfigMap(env hooks.HookEnv) map[string]any {
 	return map[string]any{
-		"RX_HOOK_ON_FILE_URL":     env.OnFileURL,
-		"RX_HOOK_ON_MATCH_URL":    env.OnMatchURL,
-		"RX_HOOK_ON_COMPLETE_URL": env.OnCompleteURL,
+		"RX_HOOK_ON_FILE_URL":     maskedURLValue(env.OnFileURL),
+		"RX_HOOK_ON_MATCH_URL":    maskedURLValue(env.OnMatchURL),
+		"RX_HOOK_ON_COMPLETE_URL": maskedURLValue(env.OnCompleteURL),
 		"RX_DISABLE_CUSTOM_HOOKS": env.DisableCustom,
 		"custom_hooks_enabled":    !env.DisableCustom,
 		"hooks_configured":        env.OnFileURL != "" || env.OnMatchURL != "" || env.OnCompleteURL != "",

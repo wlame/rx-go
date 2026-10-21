@@ -59,8 +59,10 @@ constant-time.
 - **Only `/v1` is guarded.** `/health`, `/metrics`, `/docs`,
   `/openapi.json` and the viewer's files stay open, so probes and
   scrapers keep working. `/health` reports `RX_API_TOKEN` — like any
-  variable whose name contains `TOKEN`, `SECRET`, `PASSWORD` or
-  `API_KEY` — as `<redacted>`.
+  variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `KEY`,
+  `CREDENTIAL`, `AUTH` or `DSN` — as `<redacted>`, and shows a hook or
+  other `http`/`https` URL without its user, query and fragment, where a
+  secret is often carried.
 - **The viewer** takes the token from the link it is opened with,
   `http://loghost:7777/#token=…`, keeps it for the browser tab, and
   removes it from the address bar. Without one it asks.
