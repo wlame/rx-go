@@ -113,3 +113,54 @@ func TestExitCode_CompressUsageErrorCreatesNoOutputDir(t *testing.T) {
 		t.Errorf("the output is not in --output-dir: %v", err)
 	}
 }
+
+// A --threshold whose byte count does not fit in 64 bits is refused
+// before anything is read, in every mode; it used to wrap, so a huge
+// threshold indexed every file it meant to skip.
+func TestExitCode_IndexThresholdWhoseBytesOverflowIsTwo(t *testing.T) {
+	_, path := writeLog(t)
+	for flag, want := range map[string]string{
+		"--threshold=8796093022208":       "Error: --threshold must be at most 8796093022207, got 8796093022208",
+		"--threshold=17592186044416":      "Error: --threshold must be at most 8796093022207, got 17592186044416",
+		"--threshold=9223372036854775807": "Error: --threshold must be at most 8796093022207, got 9223372036854775807",
+		"--threshold=-8796093022209":      "Error: --threshold must be at least -8796093022208, got -8796093022209",
+	} {
+		for _, mode := range [][]string{{"--json"}, {"--info", "--json"}, {"--delete"}} {
+			args := append([]string{"index", path, flag}, mode...)
+			code, stdout, stderr := runRx(t, args...)
+			if code != 2 {
+				t.Errorf("%v: exit %d, want 2 (stderr: %s)", args, code, stderr)
+			}
+			if !strings.Contains(stderr, want) {
+				t.Errorf("%v: stderr %q, want %q", args, stderr, want)
+			}
+			if strings.TrimSpace(stdout) != "" {
+				t.Errorf("%v: stdout %q, want nothing", args, stdout)
+			}
+		}
+	}
+}
+
+// The largest threshold that fits skips the file; -1 indexes it.
+func TestIndex_TakesTheLargestThresholdAndANegativeOne(t *testing.T) {
+	_, path := writeLog(t)
+	indexed := func(flag string) int {
+		code, stdout, stderr := runRx(t, "index", path, flag, "--json")
+		if code != 0 {
+			t.Fatalf("%s: exit %d (stderr: %s)", flag, code, stderr)
+		}
+		var answer struct {
+			Indexed []any `json:"indexed"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &answer); err != nil {
+			t.Fatalf("%s: %v in %q", flag, err, stdout)
+		}
+		return len(answer.Indexed)
+	}
+	if got := indexed("--threshold=8796093022207"); got != 0 {
+		t.Errorf("--threshold=8796093022207: %d indexed, want 0", got)
+	}
+	if got := indexed("--threshold=-1"); got != 1 {
+		t.Errorf("--threshold=-1: %d indexed, want 1", got)
+	}
+}

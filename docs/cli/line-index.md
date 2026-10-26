@@ -37,7 +37,7 @@ configurable via [`RX_LARGE_FILE_MB`](../configuration.md) or the
 | `-d`, `--delete` | `bool` | `false` | Remove the cached index file |
 | `--json` | `bool` | `false` | Emit machine-readable JSON |
 | `-r`, `--recursive` | `bool` | `false` | Recurse into directory paths |
-| `--threshold` | `int` | `RX_LARGE_FILE_MB` (50) | Minimum file size in MB to index; `0` indexes every file. Leave unset to use `RX_LARGE_FILE_MB` |
+| `--threshold` | `int` | `RX_LARGE_FILE_MB` (50) | Minimum file size in MB to index; `0` indexes every file. Leave unset to use `RX_LARGE_FILE_MB`. From -8796093022208 to 8796093022207 (the sizes whose byte count fits in 64 bits); another value exits 2 |
 
 Mode flags have a priority order: `--delete` > `--info` > build.
 

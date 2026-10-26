@@ -218,6 +218,13 @@ func (r *indexBuildResult) skip(path, reason string) {
 // runIndex dispatches based on the mutually-exclusive mode flags.
 // Precedence (Python parity): --delete > --info > build.
 func runIndex(out io.Writer, p indexParams) error {
+	// A threshold whose byte count does not fit in an int64 is a usage
+	// error before anything is read, whatever the mode.
+	if p.threshold != nil {
+		if err := cachefill.CheckThresholdMB(int64(*p.threshold)); err != nil {
+			return exitWithError(os.Stderr, ExitUsageError, "--threshold %s", err.Error())
+		}
+	}
 	// Sandbox check each path up-front.
 	for _, path := range p.paths {
 		if _, err := paths.ValidatePathWithinRoots(path); err != nil &&
@@ -416,7 +423,7 @@ func buildIndexes(p indexParams) indexBuildResult {
 		threshold = int64(*p.threshold)
 	}
 	settings := cachefill.IndexSettings{
-		ThresholdBytes: threshold * 1024 * 1024,
+		ThresholdBytes: cachefill.ThresholdBytes(threshold),
 		Force:          p.force,
 		// Whether the index cache can store an index is checked once, at
 		// the first file that is about to be built, and the answer holds
