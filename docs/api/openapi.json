@@ -1641,7 +1641,7 @@
             "type": "string"
           },
           "threshold": {
-            "description": "The smallest file indexed, in MB; RX_LARGE_FILE_MB when absent. A single file below it is refused with 400; under a directory it is skipped with the reason.",
+            "description": "The smallest file indexed, in MB; RX_LARGE_FILE_MB when absent. A single file below it is refused with 400; under a directory it is skipped with the reason. From -8796093022208 to 8796093022207 (the sizes whose byte count fits in 64 bits); another value is refused with 422 (`threshold must be at most 8796093022207, got \u003cn\u003e`) before the path is looked at.",
             "format": "int64",
             "type": "integer"
           }

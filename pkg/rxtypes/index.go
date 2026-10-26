@@ -260,7 +260,7 @@ type TimePoint struct {
 type IndexRequest struct {
 	Path      string `json:"path" doc:"The file to index, or a directory: every file the file tree lists under it is indexed, recursively, one at a time. Must be inside a configured --search-root."`
 	Force     bool   `json:"force,omitempty" doc:"Build the index again even when a valid one is stored; over a directory, for every file."`
-	Threshold *int   `json:"threshold,omitempty" doc:"The smallest file indexed, in MB; RX_LARGE_FILE_MB when absent. A single file below it is refused with 400; under a directory it is skipped with the reason."` // MB; nil = use env default
+	Threshold *int   "json:\"threshold,omitempty\" doc:\"The smallest file indexed, in MB; RX_LARGE_FILE_MB when absent. A single file below it is refused with 400; under a directory it is skipped with the reason. From -8796093022208 to 8796093022207 (the sizes whose byte count fits in 64 bits); another value is refused with 422 (`threshold must be at most 8796093022207, got <n>`) before the path is looked at.\"" // MB; nil = use env default
 }
 
 // IndexResponse is the body of GET /v1/index: the cached index of one

@@ -175,9 +175,9 @@ func busyFolder(mgr *tasks.Manager, requestedPath string, held *tasks.Task) erro
 // request's threshold in MB, else RX_LARGE_FILE_MB.
 func thresholdBytesOf(thresholdMB *int) int64 {
 	if thresholdMB != nil {
-		return int64(*thresholdMB) * 1024 * 1024
+		return cachefill.ThresholdBytes(int64(*thresholdMB))
 	}
-	return int64(config.LargeFileMB()) * 1024 * 1024
+	return cachefill.ThresholdBytes(int64(config.LargeFileMB()))
 }
 
 // runIndexFolder is the worker of an index task over a directory: it

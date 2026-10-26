@@ -174,7 +174,7 @@ Content-Type: application/json
 |---|---|:-:|---|---|
 | `path` | string | yes | — | A file, or a directory: every file under it is indexed ([Tasks over a directory](tasks.md#tasks-over-a-directory)) |
 | `force` | bool | no | `false` | Rebuild even if a valid cache exists; under a directory, for every file |
-| `threshold` | int | no | `RX_LARGE_FILE_MB` (default 50) | Min file size in MB; under a directory, a smaller file is skipped with the reason |
+| `threshold` | int | no | `RX_LARGE_FILE_MB` (default 50) | Min file size in MB; under a directory, a smaller file is skipped with the reason. From -8796093022208 to 8796093022207 (the sizes whose byte count fits in 64 bits), as `rx index --threshold` |
 
 The body allows no other member. `analyze` and `analyze_window_lines`
 were removed in contract 2.0 with the index analysis, and a body that
@@ -229,7 +229,7 @@ while a cancelled one is `cancelling` (its worker has not stopped).
 | `403 Forbidden` | Path outside `--search-root`; a file the server may not read (`Permission denied: <path>`) |
 | `404 Not Found` | File doesn't exist |
 | `409 Conflict` | A task for the same path is already running — an index or a compress task, or the index task of the same directory, running or `cancelling` |
-| `422 Unprocessable Entity` | The body is not the schema's: a missing `path`, a member it does not declare (`analyze`, `analyze_window_lines`) |
+| `422 Unprocessable Entity` | The body is not the schema's: a missing `path`, a member it does not declare (`analyze`, `analyze_window_lines`); a `threshold` outside its bounds (`threshold must be at most 8796093022207, got 17592186044416`, or `at least -8796093022208`), checked before the path |
 
 ### Error examples
 

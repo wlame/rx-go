@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/wlame/rx-go/internal/cachefill"
 	"github.com/wlame/rx-go/internal/filekind"
 	"github.com/wlame/rx-go/internal/index"
 	"github.com/wlame/rx-go/internal/paths"
@@ -105,6 +106,14 @@ func registerIndexHandlers(s *Server, api huma.API) {
 // so integration tests can drive it without a full HTTP round-trip. The
 // task runs detached from the request.
 func createIndexTask(s *Server, req rxtypes.IndexRequest) (*postIndexOutput, error) {
+	// The threshold is a body value, checked before any path is looked
+	// at, as huma checks a schema bound: one whose byte count does not
+	// fit in an int64 (the bounds of `rx index --threshold`) is a 422.
+	if req.Threshold != nil {
+		if err := cachefill.CheckThresholdMB(int64(*req.Threshold)); err != nil {
+			return nil, &apiError{Status: http.StatusUnprocessableEntity, Detail: "threshold " + err.Error()}
+		}
+	}
 	validated, err := paths.ValidatePathWithinRoots(req.Path)
 	if err != nil {
 		var perr *paths.ErrPathOutsideRoots

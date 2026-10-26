@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--threshold must be at most 8796093022207, got <n>` (or `at least`)
   before anything is read. The byte count wrapped: `--threshold=17592186044416`
   indexed every file it meant to skip.
+- `POST /v1/index` with a `threshold` above 8796093022207 or below
+  -8796093022208 (a size whose byte count does not fit in 64 bits)
+  answers `422` `threshold must be at most 8796093022207, got <n>` (or
+  `at least`) before the path is looked at, the bounds of
+  `rx index --threshold`. The byte count wrapped: `"threshold":
+  17592186044416` indexed a file it meant to skip.
 - A webhook named by a host name delivers. The hook client resolves the
   name when a call goes out, through the resolver the URL check uses,
   checks every address against the internal address classes and connects
