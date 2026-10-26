@@ -11,6 +11,11 @@ package webapi
 //   - Bump the MAJOR for a breaking change: a renamed or removed field, a
 //     changed meaning, a changed status code. Clients that do not know the
 //     major must refuse to run.
+//   - A status may change with a MINOR bump when the old answer was a
+//     defect on a request that could not usefully succeed (a size that
+//     made the server hold too much, a task that could only fail later);
+//     such a change gets a changelog entry as well. Any other changed
+//     status is a MAJOR bump.
 //
 // rx-python declares its own value (`src/rx/contract.py`). While rx-python
 // is paused, a bump here is a row in ../tickets/PARITY-DEBT.md rather than
