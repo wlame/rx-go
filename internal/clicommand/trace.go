@@ -105,6 +105,9 @@ func bindTraceFlags(cmd *cobra.Command, f *traceFlags) {
 	cmd.Flags().StringArrayVar(&f.inputPaths, "file", nil, "Alias of --path")
 	cmd.Flags().StringArrayVarP(&f.regexps, "regexp", "e", nil, "Regex pattern (repeatable)")
 	cmd.Flags().StringArrayVar(&f.regexps, "regex", nil, "Alias of --regexp")
+	// Both spellings of each list keep every value, in the order given.
+	shareListFlag(cmd.Flags(), "path", "file")
+	shareListFlag(cmd.Flags(), "regexp", "regex")
 	cmd.Flags().IntVar(&f.maxResults, "max-results", 0, "Maximum number of results (0 = unlimited)")
 	cmd.Flags().BoolVar(&f.showSamples, "samples", false, "Show context lines around matches")
 	cmd.Flags().IntVar(&f.ctxLines, "context", 0, "Number of lines before and after (for --samples)")

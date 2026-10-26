@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rx trace -e A --regex B` searches both patterns (`patterns
+  {"p1":"A","p2":"B"}`), as `-e A -e B` does; the first use of the
+  second spelling dropped what the first spelling gave, so only `B` was
+  searched. The same holds for `--file A --path B` (both files), and for
+  `rx samples --lines` with `--line-offset` and `--offsets` with
+  `--byte-offset`.
 - `rx index --threshold` above 8796093022207 or below -8796093022208
   (a size whose byte count does not fit in 64 bits) exits 2 with
   `--threshold must be at most 8796093022207, got <n>` (or `at least`)

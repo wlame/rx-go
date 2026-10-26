@@ -64,6 +64,11 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
 
+The spellings of one list flag may be mixed, and every value is kept in
+the order given: `-e A --regex B` searches `A` and `B`
+(`patterns {"p1":"A","p2":"B"}`), and `--file a.log --path b.log` both
+files.
+
 A count below `0` in `--context`, `--before`, `--after` or
 `--max-results` has no meaning and exits 2 (`--context must be 0 or
 more, got -1`); `0` keeps its meaning, no context or no cap.

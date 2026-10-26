@@ -87,7 +87,9 @@ two, `RX_SAMPLES_MAX_LINES` and `RX_SAMPLES_MAX_BYTES` (see
 
 `-b` also answers to `--byte-offset` and `-l` to `--line-offset`, the
 spellings rx-python has always used, so a script written against either
-backend runs against both.
+backend runs against both. The two spellings of one list may be mixed and
+every value is kept in the order given: `--lines=1 --line-offset=3` reads
+lines 1 and 3.
 
 `auto` colours only when stdout is a terminal, and `NO_COLOR` or
 `RX_NO_COLOR` in the environment turns it off. `--color=always` wins over

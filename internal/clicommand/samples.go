@@ -117,6 +117,9 @@ func NewSamplesCommand(out io.Writer) *cobra.Command {
 		"Times or time ranges (T, T1..T2, ..T2, T1..); repeat the flag for several")
 	cmd.Flags().StringArrayVar(&offsets, "byte-offset", nil, "Alias for --offsets (rx-python spelling)")
 	cmd.Flags().StringArrayVar(&lines, "line-offset", nil, "Alias for --lines (rx-python spelling)")
+	// Both spellings of each list keep every value, in the order given.
+	shareListFlag(cmd.Flags(), "offsets", "byte-offset")
+	shareListFlag(cmd.Flags(), "lines", "line-offset")
 	_ = cmd.Flags().MarkHidden("byte-offset")
 	_ = cmd.Flags().MarkHidden("line-offset")
 	cmd.Flags().IntVarP(&ctxLines, "context", "c", 3, "Context lines before AND after (-1: the default)")
