@@ -37,7 +37,7 @@ func registerCompressHandlers(s *Server, api huma.API) {
 		Method:      http.MethodPost,
 		Path:        "/v1/compress",
 		Summary:     "Compress file to seekable zstd format (background task)",
-		Description: "Creates a background task that encodes the file to .zst. The output holds the input's text: a gzip, bzip2, xz or zstd input is decompressed first. A compound archive (.tar.gz and its kin), a seekable zstd input without force, and an output path that is the input file are refused with 400. Poll /v1/tasks/{id} for progress. The input path and the effective output path are both validated against --search-root.",
+		Description: "Creates a background task that encodes the file to .zst. The output holds the input's text: a gzip, bzip2, xz or zstd input is decompressed first. A directory, a compound archive (.tar.gz and its kin), a seekable zstd input without force, and an output path that is the input file are refused with 400. Poll /v1/tasks/{id} for progress. The input path and the effective output path are both validated against --search-root.",
 		Tags:        []string{"Operations"},
 		Responses: errorResponses(api, http.StatusBadRequest, http.StatusForbidden,
 			http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity),
@@ -54,11 +54,19 @@ func createCompressTask(s *Server, req rxtypes.CompressRequest) (*postCompressOu
 	if err != nil {
 		return nil, ClassifyPathError(err)
 	}
-	if _, statErr := os.Stat(validated); statErr != nil {
+	info, statErr := os.Stat(validated)
+	if statErr != nil {
 		if os.IsNotExist(statErr) {
 			return nil, ErrNotFound(fmt.Sprintf("File not found: %s", req.InputPath))
 		}
 		return nil, ErrForbidden(statErr.Error())
+	}
+	// A directory (os.Stat follows a link, so a link to one too) is
+	// refused before any task exists, as `rx compress <dir>` refuses it
+	// before any work: compressfile.Check would let it pass, and its
+	// task could only fail on the first read.
+	if info.IsDir() {
+		return nil, ErrBadRequest(req.InputPath + ": is a directory")
 	}
 
 	// Determine the output path, then put it through the same sandbox as
