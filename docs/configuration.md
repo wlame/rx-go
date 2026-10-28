@@ -255,9 +255,9 @@ curl -s http://127.0.0.1:7777/health | jq '.search_roots'
 
 ## Boolean parsing
 
-This is the grammar of the environment variables. Query parameters of
-the HTTP API follow another one (`true`/`false`, `1`/`0`, `t`/`f`;
-`yes` and `on` are a 422): see
+This is the grammar of the environment variables. Boolean query
+parameters of the HTTP API read the same words, plus `t` and `f`, and
+answer `422` for any other word where a variable keeps its default: see
 [query parameter conventions](api/conventions.md#query-parameter-conventions).
 
 Every boolean variable (`RX_HIDDEN`, `RX_NO_INDEX`, `RX_MASK_SECRETS`,

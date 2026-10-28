@@ -206,6 +206,9 @@ func NewServer(cfg Config) *Server {
 	// Schemas huma cannot reflect from the Go types; they must be in
 	// place before the first operation that uses them is registered.
 	registerWireSchemas(api)
+	// Boolean query parameters read the RX_* words; huma captures its
+	// middlewares at each Register, so this one goes first.
+	api.UseMiddleware(readQueryBooleans)
 
 	// Register all typed handlers through huma. Route order does not
 	// matter across the humachi calls because chi matches exact routes
@@ -222,6 +225,7 @@ func NewServer(cfg Config) *Server {
 	registerSignaturesHandlers(s, api)
 	registerFindingsHandlers(s, api)
 	declareOptionalBearerToken(api)
+	describeQueryBooleans(api.OpenAPI())
 
 	// Non-huma routes: /metrics (Prometheus expfmt is raw, not JSON;
 	// doesn't fit huma's typed handler model), favicon, SPA.

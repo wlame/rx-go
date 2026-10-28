@@ -112,11 +112,15 @@ recovered panic.
   values this way (any parameter typed as a list)
 - **Comma-separated**: for `offsets` and `lines` on `/v1/samples`, values
   are in a single string: `?lines=100,200-300,500`
-- **Booleans**: `true` / `false`, `True` / `False`, `TRUE` / `FALSE`,
-  `t` / `f`, `T` / `F`, `1` / `0`; anything else, such as `yes` or
-  `on`, is a `422`. The `RX_*` environment variables follow another
-  grammar (`yes` and `on` are true there): see
-  [boolean parsing](../configuration.md#boolean-parsing)
+- **Booleans**: the grammar of the `RX_*` environment variables
+  ([boolean parsing](../configuration.md#boolean-parsing)) plus `t` and
+  `f`. True is `true`, `yes`, `1`, `on` or `t`; false is `false`, `no`,
+  `0`, `off` or `f`; the letter case does not matter (`YES`, `Off`,
+  `True`). An empty value (`ignore_case=`) is the default, `false`, as
+  an absent parameter is. Anything else, such as `maybe` or `y`, is a
+  `422` (`invalid boolean (query.<name>)`). A boolean in a JSON body is
+  a JSON `true` or `false`; a string there, `"yes"` included, is a
+  `422`
 - **Integers**: decimal, non-negative unless documented otherwise
 - **Sentinel `-1`**: on `/v1/samples`, `context`, `before_context`, and
   `after_context` accept `-1` to mean "not provided, use default"; on

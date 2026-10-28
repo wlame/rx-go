@@ -3911,12 +3911,12 @@
             }
           },
           {
-            "description": "Fill lines (and before) of the page's findings, read from the file and, on a server that masks secrets, masked as every output of findings is: a value a redacting signature matches is masked and a body line of a redacting block or run shows as [masked, N bytes]. No line past the text the scan read is shown.",
+            "description": "Fill lines (and before) of the page's findings, read from the file and, on a server that masks secrets, masked as every output of findings is: a value a redacting signature matches is masked and a body line of a redacting block or run shows as [masked, N bytes]. No line past the text the scan read is shown. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "text",
             "schema": {
-              "description": "Fill lines (and before) of the page's findings, read from the file and, on a server that masks secrets, masked as every output of findings is: a value a redacting signature matches is masked and a body line of a redacting block or run shows as [masked, N bytes]. No line past the text the scan read is shown.",
+              "description": "Fill lines (and before) of the page's findings, read from the file and, on a server that masks secrets, masked as every output of findings is: a value a redacting signature matches is masked and a body line of a redacting block or run shows as [masked, N bytes]. No line past the text the scan read is shown. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
@@ -4707,12 +4707,12 @@
             }
           },
           {
-            "description": "Build the index of every part again, current ones too. A request that joins the chain's running task does not change what that task builds.",
+            "description": "Build the index of every part again, current ones too. A request that joins the chain's running task does not change what that task builds. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "force",
             "schema": {
-              "description": "Build the index of every part again, current ones too. A request that joins the chain's running task does not change what that task builds.",
+              "description": "Build the index of every part again, current ones too. A request that joins the chain's running task does not change what that task builds. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
@@ -5263,52 +5263,52 @@
             }
           },
           {
-            "description": "Match case-insensitively (ripgrep -i)",
+            "description": "Match case-insensitively (ripgrep -i). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "ignore_case",
             "schema": {
-              "description": "Match case-insensitively (ripgrep -i)",
+              "description": "Match case-insensitively (ripgrep -i). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Match only whole words (ripgrep -w)",
+            "description": "Match only whole words (ripgrep -w). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "word_regexp",
             "schema": {
-              "description": "Match only whole words (ripgrep -w)",
+              "description": "Match only whole words (ripgrep -w). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Match only whole lines (ripgrep -x)",
+            "description": "Match only whole lines (ripgrep -x). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "line_regexp",
             "schema": {
-              "description": "Match only whole lines (ripgrep -x)",
+              "description": "Match only whole lines (ripgrep -x). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Treat every pattern as literal text (ripgrep -F)",
+            "description": "Treat every pattern as literal text (ripgrep -F). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "fixed_strings",
             "schema": {
-              "description": "Treat every pattern as literal text (ripgrep -F)",
+              "description": "Treat every pattern as literal text (ripgrep -F). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P)",
+            "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "pcre2",
             "schema": {
-              "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P)",
+              "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
@@ -5358,32 +5358,32 @@
             }
           },
           {
-            "description": "Neither read nor write the trace cache (rx trace --no-cache)",
+            "description": "Neither read nor write the trace cache (rx trace --no-cache). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_cache",
             "schema": {
-              "description": "Neither read nor write the trace cache (rx trace --no-cache)",
+              "description": "Neither read nor write the trace cache (rx trace --no-cache). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index)",
+            "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_index",
             "schema": {
-              "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index)",
+              "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive)",
+            "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_recursive",
             "schema": {
-              "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive)",
+              "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           }
@@ -6205,52 +6205,52 @@
             }
           },
           {
-            "description": "Match case-insensitively (ripgrep -i)",
+            "description": "Match case-insensitively (ripgrep -i). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "ignore_case",
             "schema": {
-              "description": "Match case-insensitively (ripgrep -i)",
+              "description": "Match case-insensitively (ripgrep -i). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Match only whole words (ripgrep -w)",
+            "description": "Match only whole words (ripgrep -w). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "word_regexp",
             "schema": {
-              "description": "Match only whole words (ripgrep -w)",
+              "description": "Match only whole words (ripgrep -w). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Match only whole lines (ripgrep -x)",
+            "description": "Match only whole lines (ripgrep -x). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "line_regexp",
             "schema": {
-              "description": "Match only whole lines (ripgrep -x)",
+              "description": "Match only whole lines (ripgrep -x). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Treat every pattern as literal text (ripgrep -F)",
+            "description": "Treat every pattern as literal text (ripgrep -F). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "fixed_strings",
             "schema": {
-              "description": "Treat every pattern as literal text (ripgrep -F)",
+              "description": "Treat every pattern as literal text (ripgrep -F). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P)",
+            "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "pcre2",
             "schema": {
-              "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P)",
+              "description": "Use the PCRE2 engine, for look-around and backreferences (ripgrep -P). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
@@ -6300,32 +6300,32 @@
             }
           },
           {
-            "description": "Neither read nor write the trace cache (rx trace --no-cache)",
+            "description": "Neither read nor write the trace cache (rx trace --no-cache). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_cache",
             "schema": {
-              "description": "Neither read nor write the trace cache (rx trace --no-cache)",
+              "description": "Neither read nor write the trace cache (rx trace --no-cache). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index)",
+            "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_index",
             "schema": {
-              "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index)",
+              "description": "Read and write no line index; a match a capped scan left unnumbered is numbered by counting lines from the start of the file (rx trace --no-index). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },
           {
-            "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive)",
+            "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
             "explode": false,
             "in": "query",
             "name": "no_recursive",
             "schema": {
-              "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive)",
+              "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           },

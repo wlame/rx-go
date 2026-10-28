@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A boolean query parameter of the HTTP API (`ignore_case`, `no_index`,
+  `text`, `force`, …) reads the grammar of the `RX_*` switches: `true`,
+  `yes`, `1`, `on` and `false`, `no`, `0`, `off`, in any letter case,
+  plus `t` and `f`. `GET /v1/trace?path=/srv/app.log&regexp=error&ignore_case=yes`
+  answers its case-insensitive matches where it answered `422 invalid
+  boolean`. Every spelling accepted before means what it meant, any
+  other word is still a `422`, and an empty value (`ignore_case=`) is
+  the default, `false`.
 - The examples of the documentation are invented: their offsets, line
   numbers, times, file names and index fields were measured on
   generated files, never on a real log. The OpenAPI document's
