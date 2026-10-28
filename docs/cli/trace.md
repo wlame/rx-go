@@ -38,7 +38,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `-e`, `--regexp`, `--regex` | `string[]` | — | Regex pattern (repeatable) |
+| `-e`, `--regexp`, `--regex` | `string[]` | — | Regex pattern (repeatable). An empty pattern is refused (exit 2, `pattern must not be empty`); `^` matches every line |
 | `--path`, `--file` | `string[]` | — | Path to search (repeatable; alias of positional) |
 | `--max-results` | `int` | `0` | Maximum matches to return; `0` = unlimited. A negative value is refused (exit 2) |
 | `--samples` | `bool` | `false` | Show context lines using the default window (3) |

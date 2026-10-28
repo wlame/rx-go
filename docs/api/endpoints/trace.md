@@ -33,7 +33,7 @@ GET /v1/trace?path=...&regexp=...&max_results=...
 | Parameter | Type | Required | Default | Description |
 |---|---|:-:|---|---|
 | `path` | `string[]` (repeatable) | yes | — | File or directory path(s) |
-| `regexp` | `string[]` (repeatable) | yes, unless `signatures` | — | Regex pattern(s) |
+| `regexp` | `string[]` (repeatable) | yes, unless `signatures` | — | Regex pattern(s). An empty pattern after another is refused with `400` (`pattern must not be empty`); an empty first value counts as no pattern (`422`). `^` matches every line |
 | `max_results` | `int` | no | `0` (unlimited) | Cap on returned matches. When set, `rx` COOPERATIVELY CANCELS worker fanout once the cap is reached: in-flight ripgrep subprocesses receive SIGKILL and queued chunks are skipped. Use this for fast "first N hits" probes on large files. |
 | `request_id` | `string` | no | auto | Custom UUID v7 request ID |
 | `hook_on_file` | `string` | no | env | URL fired per file (overrides env) |

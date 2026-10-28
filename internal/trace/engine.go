@@ -196,10 +196,13 @@ func (e *Engine) RunResolved(
 	for i := range patterns {
 		patternOrder = append(patternOrder, "p"+strconv.Itoa(i+1))
 	}
-	// A pattern rg cannot compile fails the request here, before any
-	// path is walked or file read, the way rg itself compiles before it
-	// searches. Every later rg run classifies a pattern error the same
+	// An empty pattern, and a pattern rg cannot compile, fail the
+	// request here, before any path is walked or file read, the way rg
+	// itself compiles before it searches. Every later rg run classifies a pattern error the same
 	// way (ripgrepExitError), so none can pass for a file error.
+	if slices.Contains(patterns, "") {
+		return nil, ErrEmptyPattern
+	}
 	if err := validatePatterns(ctx, patternIDs, patternOrder, opts.RgExtraArgs); err != nil {
 		return nil, err
 	}

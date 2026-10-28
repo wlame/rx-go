@@ -60,7 +60,7 @@ type traceInput struct {
 	Path []string `query:"path,explode" required:"true" example:"/var/log/app.log" doc:"File or directory path(s) to search"`
 	// Regexp uses the Python-compatible name (singular); the engine
 	// accepts multiple via repeated ?regexp=... params.
-	Regexp []string `query:"regexp,explode" required:"true" example:"error" doc:"Regex pattern(s) to search for"`
+	Regexp []string "query:\"regexp,explode\" required:\"true\" example:\"error\" doc:\"Regex pattern(s) to search for. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.\""
 	TraceSwitches
 }
 
@@ -73,7 +73,7 @@ type traceInput struct {
 // shared ones in one order from one declaration.
 type signatureTraceInput struct {
 	Path   []string `query:"path,explode" required:"true" example:"/var/log/app.log" doc:"File or directory path(s) to search"`
-	Regexp []string `query:"regexp,explode" required:"false" example:"error" doc:"Regex pattern(s) to search for. Required unless signatures is given."`
+	Regexp []string "query:\"regexp,explode\" required:\"false\" example:\"error\" doc:\"Regex pattern(s) to search for. Required unless signatures is given. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.\""
 	TraceSwitches
 	Signatures string `query:"signatures" maxLength:"4096" example:"traceback,sql" doc:"Scan every file the search covers for these signatures too, as rx trace --signatures= does: comma-separated ids, groups and tags, all, default, -word to remove (default for the default set). The answer gains signatures, findings and finding_summary; each finding carries its lines and the context lines asked for, within RX_FINDINGS_TEXT_MAX_BYTES. With it regexp may be left out. Absent or empty: no scan. A selection that names an unknown or refused signature is refused with 400."`
 }

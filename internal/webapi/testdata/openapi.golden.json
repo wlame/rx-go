@@ -5183,13 +5183,13 @@
             }
           },
           {
-            "description": "Regex pattern(s) to search for",
+            "description": "Regex pattern(s) to search for. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.",
             "explode": true,
             "in": "query",
             "name": "regexp",
             "required": true,
             "schema": {
-              "description": "Regex pattern(s) to search for",
+              "description": "Regex pattern(s) to search for. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.",
               "examples": [
                 [
                   "error"
@@ -6126,12 +6126,12 @@
             }
           },
           {
-            "description": "Regex pattern(s) to search for. Required unless signatures is given.",
+            "description": "Regex pattern(s) to search for. Required unless signatures is given. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.",
             "explode": true,
             "in": "query",
             "name": "regexp",
             "schema": {
-              "description": "Regex pattern(s) to search for. Required unless signatures is given.",
+              "description": "Regex pattern(s) to search for. Required unless signatures is given. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.",
               "examples": [
                 [
                   "error"

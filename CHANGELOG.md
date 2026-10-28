@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An empty pattern is refused: `rx trace -e '' a.log` (and `rx trace ''
+  a.log`, `-e ERROR -e ''`) exits 2 with `pattern must not be empty`, and
+  `GET /v1/trace?…&regexp=ERROR&regexp=` and `/v1/logs/trace` answer
+  `400` with the same words. Each searched, with every line a match for
+  the empty pattern; `^` asks for every line. An empty first `regexp`
+  value is still the missing-parameter `422`.
 - `rx trace --=x …` and `---x` (pflag's `bad flag syntax`) exit 2, as
   every refused command line does; they exited 1.
 - `rx index --info a.log missing.log` prints every entry, then exits 3

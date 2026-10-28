@@ -842,6 +842,22 @@ func newRgArgs() []string {
 // 400) rather than record the file as skipped.
 var ErrInvalidPattern = errors.New("invalid regex pattern")
 
+// ErrEmptyPattern refuses an empty pattern, alone or beside others: it
+// would match every line, which is never what an empty search box
+// means; `^` asks for every line. It is an ErrInvalidPattern
+// (errors.Is), so every caller answers it as one (CLI exit 2, HTTP
+// 400), and its text is the whole message: `pattern must not be empty`.
+var ErrEmptyPattern error = emptyPatternError{}
+
+// emptyPatternError is the type of ErrEmptyPattern. Go note: Unwrap
+// makes errors.Is(err, ErrInvalidPattern) true without the wrapped
+// error's words appearing in Error().
+type emptyPatternError struct{}
+
+func (emptyPatternError) Error() string { return "pattern must not be empty" }
+
+func (emptyPatternError) Unwrap() error { return ErrInvalidPattern }
+
 // patternFailure is one kind of ripgrep failure that is the fault of
 // the request's patterns or matching flags, not of the input, known by
 // the words rg prints for it. rg exits 2 for every fatal error, so its
