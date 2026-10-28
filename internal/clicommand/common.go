@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -118,11 +119,40 @@ func exitWithError(w io.Writer, code int, format string, args ...any) *ExitError
 }
 
 // PrintError writes the one error line every rx failure prints:
-// "Error: " followed by the message with its first letter capitalized.
+// "Error: " followed by the message with its first letter capitalized,
+// unless its first word is a name (startsWithAName): on a
+// case-sensitive file system B.log is another file than b.log.
 func PrintError(w io.Writer, msg string) {
+	shown := msg
+	if !startsWithAName(msg) {
+		shown = capitalizeFirst(msg)
+	}
 	// SECURITY: a message can name a file whose name holds terminal
 	// control sequences; they are written out, not sent to the terminal.
-	_, _ = fmt.Fprintf(w, "Error: %s\n", output.PrintableMessage(capitalizeFirst(msg)))
+	_, _ = fmt.Fprintf(w, "Error: %s\n", output.PrintableMessage(shown))
+}
+
+// nameMarks are the bytes that mark a word as a name (a file name, a
+// path, a value) rather than a word of a sentence: no English word
+// holds them.
+const nameMarks = "./0123456789"
+
+// asciiWhiteSpace ends a message's first word: space, tab, line feed,
+// form feed and carriage return.
+const asciiWhiteSpace = " \t\n\f\r"
+
+// startsWithAName reports whether the first word of msg (its bytes up
+// to the first ASCII white space) holds a ".", a "/" or a digit: a file
+// name or a path such as b.log, logs/app or app2, whose first letter is
+// never changed. A name made of letters only (app) is not told apart
+// from a word; the messages that name a file therefore start with a
+// word of their own.
+func startsWithAName(msg string) bool {
+	firstWord := msg
+	if end := strings.IndexAny(msg, asciiWhiteSpace); end >= 0 {
+		firstWord = msg[:end]
+	}
+	return strings.ContainsAny(firstWord, nameMarks)
 }
 
 // IsReported reports whether err, or an error it wraps, is an ExitError

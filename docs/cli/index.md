@@ -84,6 +84,13 @@ prints ripgrep's own message, which names the offending position, and
 exits 2. It does not list the file under `skipped_files` and report
 success; `skipped_files` is for files that could not be read.
 
+A command that fails prints one line on stderr: `Error: ` and the
+message, its first letter upper-cased and its control bytes escaped
+(`\x1b`). A first word that holds a `.`, a `/` or a digit (a file name
+or a path) is printed as it is, and the messages that name a file start
+with a word of their own: `Error: Both app.log and app.log.gz would be compressed to
+app.log.zst; …`, `Error: Stat app.log/x: not a directory`.
+
 `rx-python` uses the same table for 0 to 5; it has no log chains, so
 no 6 or 7.
 

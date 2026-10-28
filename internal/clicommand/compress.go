@@ -361,7 +361,7 @@ func refuseSharedOutputs(p compressParams) error {
 		}
 		if first, taken := writers[key]; taken {
 			return exitWithError(os.Stderr, ExitUsageError,
-				"%s and %s would both be compressed to %s; compress them in separate commands and name another output with --output",
+				"both %s and %s would be compressed to %s; compress them in separate commands and name another output with --output",
 				first, inputPath, output)
 		}
 		writers[key] = inputPath

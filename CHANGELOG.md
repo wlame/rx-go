@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `Error:` line no longer changes the first letter of a file name.
+  `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
+  be compressed to b.log.zst; …`, where it said `Error: B.log and
+  b.log.gz would both be compressed …` and named a file that may not
+  exist. `rx trace` on a path it cannot stat prints the stat error alone,
+  as `rx samples` does (`Error: Stat a.log/x: not a directory`), where it
+  printed `Error: A.log/x: stat a.log/x: not a directory`. Any other
+  message whose first word holds a `.`, a `/` or a digit keeps that word
+  as it is.
 - `POST /v1/compress` with a directory as `input_path` answers `400`
   `<input>: is a directory` and creates no task, as `rx compress <dir>`
   refuses it before any work. It answered `200` with a task that then

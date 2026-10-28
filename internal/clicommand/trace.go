@@ -356,7 +356,9 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 			if os.IsPermission(statErr) {
 				return exitWithError(os.Stderr, ExitAccessDenied, "permission denied: %s", f)
 			}
-			return exitWithError(os.Stderr, ExitGenericError, "%s: %s", f, statErr.Error())
+			// The stat error names the path itself (`stat a.log/x: not
+			// a directory`), as rx samples prints it.
+			return exitWithError(os.Stderr, ExitGenericError, "%s", statErr.Error())
 		}
 		if info.IsDir() {
 			continue

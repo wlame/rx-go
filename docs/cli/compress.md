@@ -115,7 +115,11 @@ before anything is written, with or without `--force`, and the command
 exits 2: `rx compress app.log app.log.gz` (both default to
 `app.log.zst`), the same path given twice, or two inputs with one
 default name under `--output-dir`. Compress them in separate commands
-and name another output with `--output`.
+and name another output with `--output`:
+
+```text
+Error: Both app.log and app.log.gz would be compressed to app.log.zst; compress them in separate commands and name another output with --output
+```
 
 `Ctrl-C` (SIGINT) or SIGTERM stops the encoding: the temporary file is
 removed, nothing is written under the output name, files after the
