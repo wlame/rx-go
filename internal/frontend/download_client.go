@@ -40,7 +40,11 @@ func newDownloadClient(resolve hooks.ResolveFunc, addressReason func(net.IP) str
 	// Clone gives each transport its own connection pool, with the
 	// defaults of http.DefaultTransport (the environment's proxy, the
 	// timeouts). The hop transport differs only in its dialer.
+	// DisableCompression: Go's transport would add `Accept-Encoding:
+	// gzip` and undo a Content-Encoding it asked for; the bundle, its
+	// sidecar and the release list are read as the server sends them.
 	first := http.DefaultTransport.(*http.Transport).Clone()
+	first.DisableCompression = true
 	hop := first.Clone()
 	hop.DialContext = hooks.DialGuard{Resolve: resolve, AddressReason: addressReason}.DialContext
 	return &http.Client{

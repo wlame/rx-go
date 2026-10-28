@@ -147,9 +147,14 @@ func NewDispatcher(cfg DispatcherConfig) *Dispatcher {
 			// a call goes out. The dial guard resolves it again, checks
 			// every address and dials only the checked ones, which is
 			// the only point with no window left.
+			//
+			// DisableCompression: Go's transport would add
+			// `Accept-Encoding: gzip` to every call; a webhook's answer
+			// is never read, and the call carries only User-Agent.
 			Transport: &http.Transport{
 				DialContext:         guardedDialer(cfg.dial, cfg.resolve, cfg.Policy.AllowInternal),
 				TLSHandshakeTimeout: cfg.Timeout,
+				DisableCompression:  true,
 			},
 		},
 		queue:   make(chan hookEvent, cfg.QueueDepth),

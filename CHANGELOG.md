@@ -145,7 +145,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `git describe` text such as `rx/v1.4.0-3-gabc1234-dirty` from a build
   between tags, `rx/dev` from a build that carries no version), where
   they sent Go's `Go-http-client/1.1`: a receiver or a proxy log can tell
-  rx's requests from any other program's.
+  rx's requests from any other program's. They send no `Accept-Encoding`
+  either, where Go's client added `Accept-Encoding: gzip` (and took a
+  gzip `Content-Encoding` off the body it read).
 
 ## [0.9.1] - 2026-10-18
 

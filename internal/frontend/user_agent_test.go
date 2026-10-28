@@ -15,13 +15,14 @@ import (
 
 // Every request of a viewer download — the release lookup, the tarball,
 // each redirect hop and the .sha256 sidecar — names rx and its version in
-// User-Agent. Only the release lookup sends an Accept header.
+// User-Agent. Only the release lookup sends an Accept header, and none
+// sends Accept-Encoding: the bytes are read as the server sends them.
 func TestManager_EveryRequestOfADownloadSendsTheRxUserAgent(t *testing.T) {
 	const userAgent = "rx/v1.4.0-3-gabc1234-dirty"
 	bundle := buildFakeTarballV("0.9.5")
 	sum := sha256.Sum256(bundle)
 
-	type seen struct{ path, userAgent, accept string }
+	type seen struct{ path, userAgent, accept, acceptEncoding string }
 	var (
 		mu       sync.Mutex
 		requests []seen
@@ -30,7 +31,8 @@ func TestManager_EveryRequestOfADownloadSendsTheRxUserAgent(t *testing.T) {
 	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		requests = append(requests, seen{r.URL.Path, r.Header.Get("User-Agent"), r.Header.Get("Accept")})
+		requests = append(requests, seen{r.URL.Path, r.Header.Get("User-Agent"), r.Header.Get("Accept"),
+			strings.Join(r.Header.Values("Accept-Encoding"), ", ")})
 		mu.Unlock()
 		switch r.URL.Path {
 		case fakeReleasesPath:
@@ -68,10 +70,10 @@ func TestManager_EveryRequestOfADownloadSendsTheRxUserAgent(t *testing.T) {
 		t.Fatalf("Ensure = %+v, %v; want the release installed", served, err)
 	}
 	want := []seen{
-		{fakeReleasesPath, userAgent, "application/vnd.github+json"},
-		{"/a/dist.tar.gz", userAgent, ""},
-		{"/b/dist.tar.gz", userAgent, ""},
-		{"/a/dist.tar.gz.sha256", userAgent, ""},
+		{fakeReleasesPath, userAgent, "application/vnd.github+json", ""},
+		{"/a/dist.tar.gz", userAgent, "", ""},
+		{"/b/dist.tar.gz", userAgent, "", ""},
+		{"/a/dist.tar.gz.sha256", userAgent, "", ""},
 	}
 	mu.Lock()
 	defer mu.Unlock()

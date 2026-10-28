@@ -357,3 +357,31 @@ func TestDispatcher_SendsTheRxUserAgent(t *testing.T) {
 		}
 	}
 }
+
+// A webhook call carries User-Agent and nothing else a receiver can
+// see in its headers: no Accept and no Accept-Encoding (Go's transport
+// adds `Accept-Encoding: gzip` unless compression is turned off).
+func TestDispatcher_SendsOnlyTheUserAgentHeader(t *testing.T) {
+	got := make(chan http.Header, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got <- r.Header.Clone()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	d := NewDispatcher(DispatcherConfig{Workers: 1, QueueDepth: 4, Logger: newSilentLogger(), UserAgent: "rx/dev"})
+	d.ForRequest(HookConfig{OnFileURL: srv.URL}, "r").OnFile(context.Background(), "/x", trace.FileInfo{})
+	d.Close()
+	d.Wait()
+	srv.Close()
+
+	header := <-got
+	if encodings := header.Values("Accept-Encoding"); len(encodings) != 0 {
+		t.Errorf("Accept-Encoding = %q, want none", encodings)
+	}
+	names := make([]string, 0, len(header))
+	for name := range header {
+		names = append(names, name)
+	}
+	if len(names) != 1 || names[0] != "User-Agent" {
+		t.Errorf("headers %q, want User-Agent alone", names)
+	}
+}
