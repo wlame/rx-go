@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rx trace --=x …` and `---x` (pflag's `bad flag syntax`) exit 2, as
+  every refused command line does; they exited 1.
+- `rx index --info a.log missing.log` prints every entry, then exits 3
+  with `Error: One or more paths have no index` when a path has no
+  index (a missing file, an unindexed one, a directory none of whose
+  files has one), as the other multi-path commands exit 3 for a missing
+  file; it exited 0. One path without an index still exits 3 with `No
+  index found for <path>`.
 - A shorthand word starting `-test.` (`rx trace -test.v ERROR a.log`,
   `-itest.v`, `rx index -test. a.log`) is refused like any unknown
   shorthand: exit 2, `Error: Unknown shorthand flag: 't' in -test.v`. It

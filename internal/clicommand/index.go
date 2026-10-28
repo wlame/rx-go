@@ -292,13 +292,18 @@ func runIndexInfo(out io.Writer, p indexParams) error {
 		return nil
 	}
 
-	// Multi-path info mode: Python wraps in {files: [...]}.
+	// Multi-path info mode: Python wraps in {files: [...]}. Every entry
+	// is answered; each path without an index is a failure of the
+	// not-found kind, as a missing file is for the other multi-path
+	// commands, so the run exits 3 once every entry is printed.
 	files := make([]map[string]any, 0, len(p.paths))
+	var failureCodes []int
 	for _, path := range p.paths {
 		entry := map[string]any{"path": path, "action": "info"}
 		idx, err := index.LoadForSource(path)
 		if err != nil || idx == nil {
 			entry["index"] = nil
+			failureCodes = append(failureCodes, ExitFileNotFound)
 		} else {
 			entry["index"] = map[string]any{
 				"version":           idx.Version,
@@ -314,7 +319,10 @@ func runIndexInfo(out io.Writer, p indexParams) error {
 	if p.jsonOutput {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		return enc.Encode(map[string]any{"files": files})
+		if err := enc.Encode(map[string]any{"files": files}); err != nil {
+			return err
+		}
+		return multiPathFailureWith(failureCodes, nil, indexInfoFailureSummary)
 	}
 	for _, file := range files {
 		if file["index"] == nil {
@@ -325,8 +333,12 @@ func runIndexInfo(out io.Writer, p indexParams) error {
 			output.Printable(fmt.Sprint(file["path"])),
 			file["index"].(map[string]any)["index_entries"])
 	}
-	return nil
+	return multiPathFailureWith(failureCodes, nil, indexInfoFailureSummary)
 }
+
+// indexInfoFailureSummary is the closing line of `rx index --info` over
+// several paths when one of them has no index.
+const indexInfoFailureSummary = "one or more paths have no index"
 
 // runIndexBuild runs the real line-offset index builder and writes the
 // result to the cache for each path in p.paths.

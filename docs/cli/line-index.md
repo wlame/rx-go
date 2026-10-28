@@ -69,7 +69,11 @@ output. The command then exits 3 when every failure was a file that does
 not exist, 4 when every failure was a path outside the roots or a file
 the process may not read (`permission denied`, the words and the code
 `rx trace` and `rx samples` give it), and 1 when the failures were of
-different kinds.
+different kinds. `--info` over several paths prints an entry for each
+and exits 3 when one of them has no index (`Error: One or more paths
+have no index`); one path without an index exits 3 with `No index
+found for <path>`. `--delete` of a path without an index prints `no
+index found for <path>` and is no failure.
 
 A file or subdirectory that a walk of a directory meets and may not
 read is not a failure: it is listed under `skipped` with the reason

@@ -146,6 +146,7 @@ func isUsageError(err error) bool {
 	for _, prefix := range []string{
 		"unknown flag",
 		"unknown shorthand flag",
+		"bad flag syntax",
 		"unknown command",
 		"flag needs an argument",
 		"invalid argument",
