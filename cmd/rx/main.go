@@ -71,7 +71,12 @@ var knownSubcommands = []string{
 
 func main() {
 	root := newRootCmd()
-	args := preprocessArgs(os.Args[1:])
+	args, err := expandTestShorthands(root, preprocessArgs(os.Args[1:]))
+	if err != nil {
+		// pflag's own refusal of an unknown shorthand: a usage error.
+		clicommand.PrintError(os.Stderr, err.Error())
+		os.Exit(exitCodeFor(err, false))
+	}
 	root.SetArgs(args)
 
 	// SIGINT / SIGTERM cancel the command's context so the engine winds
@@ -88,7 +93,7 @@ func main() {
 		stop()
 	}()
 
-	err := root.ExecuteContext(ctx)
+	err = root.ExecuteContext(ctx)
 	// Read the context before stop(): stop() is NotifyContext's cancel
 	// func, so calling it first would make every run look interrupted.
 	// No `defer stop()` here — os.Exit below would skip it, and the

@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A shorthand word starting `-test.` (`rx trace -test.v ERROR a.log`,
+  `-itest.v`, `rx index -test. a.log`) is refused like any unknown
+  shorthand: exit 2, `Error: Unknown shorthand flag: 't' in -test.v`. It
+  was skipped silently (a leftover of Go's test flags in pflag); on
+  `rx samples`, `-t` is `--timestamps`, so `-test.x` now gives it `est.x`.
 - `rx trace -e A --regex B` searches both patterns (`patterns
   {"p1":"A","p2":"B"}`), as `-e A -e B` does; the first use of the
   second spelling dropped what the first spelling gave, so only `B` was
