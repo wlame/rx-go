@@ -40,8 +40,13 @@ The server accepts `SIGINT` and `SIGTERM` for graceful shutdown with a
 ### Default behavior
 
 - **`--host=127.0.0.1`** — binds to loopback only. Use `0.0.0.0` to accept
-  external connections (combine with a reverse proxy for TLS).
+  external connections (combine with a reverse proxy for TLS). An IPv6
+  address is given bare (`--host=::1`) and shown in brackets in the
+  banner (`http://[::1]:7777`); an empty `--host=` binds the loopback.
 - **`--port=7777`** — arbitrary default. Any non-privileged port works.
+  `--port=0` asks the system for a free port; the banner's first line
+  names the port the server got (`Starting RX API server on
+  http://127.0.0.1:53817`), so a script can read it from there.
 - **`--search-root`** — if omitted, the roots in `RX_SEARCH_ROOTS` apply;
   without that variable, the current working directory becomes
   the only allowed root. Every file-accepting endpoint rejects paths

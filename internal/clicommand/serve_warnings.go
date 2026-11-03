@@ -42,19 +42,17 @@ func isLoopbackHost(host string) bool {
 }
 
 // bindWarning explains a bind other machines can reach, or returns "".
-// An empty host is Go's spelling of "every interface".
+// An empty host binds the loopback (webapi.BindHost): nothing to warn
+// about.
 //
 // Without a token the API is open to anyone who reaches the port. With
 // one, the API is guarded but the token crosses plain HTTP in clear text,
 // which is what the warning then says.
 func bindWarning(host string, tokenSet bool) string {
-	if isLoopbackHost(host) {
+	if host == "" || isLoopbackHost(host) {
 		return ""
 	}
 	where := host
-	if host == "" {
-		where = "every interface"
-	}
 	if tokenSet {
 		return fmt.Sprintf("Warning: listening on %s, which other machines can reach. "+
 			"/v1 requires the API token, but it crosses plain HTTP in clear text: "+

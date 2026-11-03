@@ -3,9 +3,11 @@ package webapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -33,7 +35,9 @@ import (
 // This keeps tests ergonomic — httptest callers only override what they
 // care about — while production callers supply fully-configured deps.
 type Config struct {
-	// Host/Port bind address. Defaults: host "127.0.0.1", port 7777.
+	// Host/Port bind address (ListenAddress). An empty host is the
+	// loopback, 127.0.0.1; port 0 asks the system for a free port, which
+	// Listen reports. The CLI's --port defaults to 7777.
 	Host string
 	Port int
 
@@ -143,6 +147,10 @@ type Server struct {
 	api    huma.API
 	http   *http.Server
 
+	// listener is the socket Listen bound, served by Start; nil until
+	// Listen runs.
+	listener net.Listener
+
 	// samplesIndex runs the index builds GET /v1/samples waits for,
 	// one per file at a time.
 	samplesIndex *samplesIndexBuilds
@@ -237,7 +245,7 @@ func NewServer(cfg Config) *Server {
 	registerStaticHandlers(router, cfg.Frontend)
 
 	s.http = &http.Server{
-		Addr:              fmt.Sprintf("%s:%d", cfg.Host, cfg.Port),
+		Addr:              ListenAddress(cfg.Host, cfg.Port),
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -248,10 +256,7 @@ func NewServer(cfg Config) *Server {
 // applyConfigDefaults fills in nil/zero fields. Mutates the argument.
 func applyConfigDefaults(cfg *Config) {
 	if cfg.Host == "" {
-		cfg.Host = "127.0.0.1"
-	}
-	if cfg.Port == 0 {
-		cfg.Port = 7777
+		cfg.Host = DefaultHost
 	}
 	if cfg.AppVersion == "" {
 		cfg.AppVersion = "dev"
@@ -311,18 +316,71 @@ func applyConfigDefaults(cfg *Config) {
 	}
 }
 
-// Start binds the listening socket and begins serving. Blocks until
-// http.Server.ListenAndServe returns (normally only on Shutdown or
-// fatal error). Intended to run in its own goroutine; in the usual
-// case the caller selects on SIGINT/SIGTERM and then calls Shutdown.
+// DefaultHost is the host a server binds when Config.Host is empty: the
+// loopback.
+const DefaultHost = "127.0.0.1"
+
+// BindHost is the host a server binds for host: DefaultHost when it is
+// empty, host itself otherwise.
+func BindHost(host string) string {
+	if host == "" {
+		return DefaultHost
+	}
+	return host
+}
+
+// URLHost is the bind host of host as it is written before ":port" in an
+// address or a URL: an IPv6 literal, which holds colons, in brackets
+// (http://[::1]:7777), anything else as it is.
+func URLHost(host string) string {
+	host = BindHost(host)
+	if strings.Contains(host, ":") {
+		return "[" + host + "]"
+	}
+	return host
+}
+
+// ListenAddress is the address a server with host and port listens on:
+// the bind host and the port joined as net.JoinHostPort joins them, so
+// "::1" and 7777 give "[::1]:7777". Port 0 asks the system for a free
+// port. A port out of range is kept as it is, and the bind refuses it.
+func ListenAddress(host string, port int) string {
+	return net.JoinHostPort(BindHost(host), strconv.Itoa(port))
+}
+
+// Listen binds the server's socket and returns the address it bound:
+// the port the system chose when Config.Port is 0. An IPv4 address
+// written as IPv4-mapped IPv6 (::ffff:127.0.0.1) is bound as the IPv4
+// address, which is how net.Listen treats it. Start serves the socket.
+// The error is the bind's (net.Listen's words).
+func (s *Server) Listen() (net.Addr, error) {
+	ln, err := net.Listen("tcp", s.http.Addr)
+	if err != nil {
+		return nil, err
+	}
+	s.listener = ln
+	return ln.Addr(), nil
+}
+
+// Start serves the socket Listen bound, binding it first when Listen
+// has not run. Blocks until http.Server.Serve returns (normally only on
+// Shutdown or fatal error). Intended to run in its own goroutine; in
+// the usual case the caller selects on SIGINT/SIGTERM and then calls
+// Shutdown.
 //
-// It calls prometheus.Enable() before the socket binds, so metric
-// updates from in-flight HTTP work are recorded. CLI invocations
-// (rx trace / index / samples / compress) never take this path, so the
-// prometheus gate stays false for them and they pay nothing.
+// It calls prometheus.Enable() before the server accepts a connection,
+// so metric updates from in-flight HTTP work are recorded. CLI
+// invocations (rx trace / index / samples / compress) never take this
+// path, so the prometheus gate stays false for them and they pay
+// nothing.
 func (s *Server) Start() error {
 	enableMetrics()
-	err := s.http.ListenAndServe()
+	if s.listener == nil {
+		if _, err := s.Listen(); err != nil {
+			return err
+		}
+	}
+	err := s.http.Serve(s.listener)
 	if errors.Is(err, http.ErrServerClosed) {
 		// Graceful shutdown path — not an error.
 		return nil
@@ -356,6 +414,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 	// HTTP server drain first so no new work enters the backends.
 	httpErr := s.http.Shutdown(drainCtx)
+	// http.Server.Shutdown closes the sockets Serve is serving; a socket
+	// Listen bound and Start never served is closed here. A second close
+	// of a served one only returns an error, which is dropped.
+	if s.listener != nil {
+		_ = s.listener.Close()
+	}
 	if httpErr != nil {
 		s.cfg.Logger.Warn("webapi: http shutdown returned error",
 			slog.String("err", httpErr.Error()))

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -315,27 +316,26 @@ func runServe(out io.Writer, p serveParams) error {
 		TreeRefreshSeconds: &p.treeRefreshSeconds,
 	})
 
-	// Nice startup banner — mirrors Python output.
-	_, _ = fmt.Fprintf(out, "Starting RX API server on http://%s:%d\n", p.host, p.port)
-	if len(resolvedRoots) == 1 {
-		_, _ = fmt.Fprintf(out, "Search root: %s\n", resolvedRoots[0])
-	} else {
-		_, _ = fmt.Fprintf(out, "Search roots (%d):\n", len(resolvedRoots))
-		for _, r := range resolvedRoots {
-			_, _ = fmt.Fprintf(out, "  - %s\n", r)
-		}
+	// The banner names the address the server bound, so it is written
+	// once the socket is bound: with the port the system chose for
+	// --port=0. A bind that fails writes it with the port asked for,
+	// before the error.
+	banner := serveBanner{
+		urlHost: webapi.URLHost(p.host),
+		roots:   resolvedRoots,
+		viewer:  served.Describe(),
+		// The banner reads the mode from the options the server is
+		// given, so it names the mode the answers have.
+		maskSecrets:        findingsOptions.Scan.MaskSecrets,
+		treeRefreshSeconds: p.treeRefreshSeconds,
+		tokenSet:           apiToken != "",
 	}
-	_, _ = fmt.Fprintf(out, "Viewer: %s\n", served.Describe())
-	// The banner reads the mode from the options the server is given,
-	// so it names the mode the answers have.
-	_, _ = fmt.Fprintln(out, secretsBannerLine(findingsOptions.Scan.MaskSecrets))
-	_, _ = fmt.Fprintln(out, treeRefreshBannerLine(p.treeRefreshSeconds))
-	if apiToken != "" {
-		_, _ = fmt.Fprintln(out, "API token: required on /v1 (RX_API_TOKEN is set)")
+	bound, listenErr := srv.Listen()
+	if listenErr != nil {
+		banner.write(out, p.port)
+		return fmt.Errorf("server failed: %w", listenErr)
 	}
-	_, _ = fmt.Fprintf(out, "API docs available at http://%s:%d/docs\n", p.host, p.port)
-	_, _ = fmt.Fprintf(out, "Metrics available at http://%s:%d/metrics\n", p.host, p.port)
-	_, _ = fmt.Fprintln(out, "")
+	banner.write(out, boundPort(bound, p.port))
 
 	// Run in a goroutine; main thread handles signal.
 	errCh := make(chan error, 1)
@@ -359,6 +359,50 @@ func runServe(out io.Writer, p serveParams) error {
 		}
 		return nil
 	}
+}
+
+// serveBanner is what the start banner of `rx serve` says, but the port.
+type serveBanner struct {
+	// urlHost is the bind host as a URL writes it (webapi.URLHost).
+	urlHost            string
+	roots              []string
+	viewer             string
+	maskSecrets        bool
+	treeRefreshSeconds int
+	tokenSet           bool
+}
+
+// write writes the banner for port to out.
+func (b serveBanner) write(out io.Writer, port int) {
+	_, _ = fmt.Fprintf(out, "Starting RX API server on http://%s:%d\n", b.urlHost, port)
+	if len(b.roots) == 1 {
+		_, _ = fmt.Fprintf(out, "Search root: %s\n", b.roots[0])
+	} else {
+		_, _ = fmt.Fprintf(out, "Search roots (%d):\n", len(b.roots))
+		for _, r := range b.roots {
+			_, _ = fmt.Fprintf(out, "  - %s\n", r)
+		}
+	}
+	_, _ = fmt.Fprintf(out, "Viewer: %s\n", b.viewer)
+	_, _ = fmt.Fprintln(out, secretsBannerLine(b.maskSecrets))
+	_, _ = fmt.Fprintln(out, treeRefreshBannerLine(b.treeRefreshSeconds))
+	if b.tokenSet {
+		_, _ = fmt.Fprintln(out, "API token: required on /v1 (RX_API_TOKEN is set)")
+	}
+	_, _ = fmt.Fprintf(out, "API docs available at http://%s:%d/docs\n", b.urlHost, port)
+	_, _ = fmt.Fprintf(out, "Metrics available at http://%s:%d/metrics\n", b.urlHost, port)
+	_, _ = fmt.Fprintln(out, "")
+}
+
+// boundPort is the port of addr, the address the server bound, or
+// asked when addr is not a TCP address.
+func boundPort(addr net.Addr, asked int) int {
+	// Go note: a type assertion with ", ok" yields false instead of
+	// panicking when addr holds another type.
+	if tcp, ok := addr.(*net.TCPAddr); ok {
+		return tcp.Port
+	}
+	return asked
 }
 
 // serveFindingsOptions are the settings of every findings answer of a

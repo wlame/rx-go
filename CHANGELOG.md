@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx serve --port=0` listens on a port the system chose and the banner
+  names it (`http://127.0.0.1:53817`); it printed `:0` and listened on
+  7777. `rx serve --host=::1` listens on the IPv6 loopback and the
+  banner shows `http://[::1]:7777`; it failed with `too many colons in
+  address`. `rx serve --host=` binds the loopback without the wide-bind
+  warning it printed. The banner is written once the socket is bound; a
+  bind that fails still writes it, with the port asked for, before the
+  error.
 - `rx index --info` and `rx index --delete` on a directory read the files
   a build of it lists, every file below it with `-r`: after `rx index -r
   --threshold=0 tree`, `rx index -r --info tree` prints one line per

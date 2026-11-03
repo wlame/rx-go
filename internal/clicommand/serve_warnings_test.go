@@ -23,7 +23,7 @@ func TestServeWarnings(t *testing.T) {
 		{"other loopback address", "127.0.0.2", []string{"/var/log"}, nil},
 		{"all IPv4 interfaces", "0.0.0.0", []string{"/var/log"}, []string{"0.0.0.0"}},
 		{"all IPv6 interfaces", "::", []string{"/var/log"}, []string{"::"}},
-		{"empty host is every interface", "", []string{"/var/log"}, []string{"every interface"}},
+		{"empty host binds the loopback", "", []string{"/var/log"}, nil},
 		{"private address", "10.1.2.3", []string{"/var/log"}, []string{"10.1.2.3"}},
 		{"a host name", "logs.internal", []string{"/var/log"}, []string{"logs.internal"}},
 		{"home directory root", "127.0.0.1", []string{home}, []string{"home directory"}},

@@ -3,19 +3,19 @@ package webapi
 import "testing"
 
 // The `rx serve` defaults are part of the wire contract. A user who swaps
-// this backend for rx-python must not have to change the URL they were
-// using, so both are pinned here and in rx-python's
-// tests/test_serve_defaults.py. Changing either is a breaking change for
-// saved bookmarks, scripts and the viewer's settings.
-func TestApplyConfigDefaults_BindAddressMatchesThePythonBackend(t *testing.T) {
+// this backend for another must not have to change the URL they were
+// using. The host's default is applied here; the port's, 7777, is the
+// default of the --port flag (internal/clicommand), because a port of 0
+// asks the system for a free one.
+func TestApplyConfigDefaults_BindHostIsTheLoopbackAndPortZeroStays(t *testing.T) {
 	var cfg Config
 	applyConfigDefaults(&cfg)
 
 	if cfg.Host != "127.0.0.1" {
 		t.Errorf("default host = %q, want 127.0.0.1", cfg.Host)
 	}
-	if cfg.Port != 7777 {
-		t.Errorf("default port = %d, want 7777", cfg.Port)
+	if cfg.Port != 0 {
+		t.Errorf("port = %d, want 0 (the system's choice)", cfg.Port)
 	}
 }
 
