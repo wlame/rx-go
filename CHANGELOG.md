@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx compress` and `POST /v1/compress` give the output the input's read
+  and write permission bits, never an execute bit, less the umask. Before,
+  the output took `0666` less the umask whatever the input's mode, so a
+  `-rw-------` log gave a `-rw-r--r--` `.zst` under umask 022. The
+  temporary file is created with the final bits, also with `--force`.
 - A boolean query parameter of the HTTP API (`ignore_case`, `no_index`,
   `text`, `force`, …) reads the grammar of the `RX_*` switches: `true`,
   `yes`, `1`, `on` and `false`, `no`, `0`, `off`, in any letter case,

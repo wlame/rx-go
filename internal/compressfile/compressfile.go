@@ -204,6 +204,12 @@ func Compress(ctx context.Context, opts Options) (Result, error) {
 		_ = src.Close()
 		return Result{}, refusal
 	}
+	info, err := src.Stat()
+	if err != nil {
+		_ = src.Close()
+		return Result{}, fmt.Errorf("stat input: %w", err)
+	}
+	mode := outputMode(info.Mode())
 	text, format, err := openText(src, kind)
 	if err != nil {
 		return Result{}, err
@@ -222,7 +228,7 @@ func Compress(ctx context.Context, opts Options) (Result, error) {
 	}
 	defer func() { _ = dir.Close() }()
 
-	tbl, size, err := writeOutput(ctx, dir, filepath.Base(opts.OutputPath), text, opts)
+	tbl, size, err := writeOutput(ctx, dir, filepath.Base(opts.OutputPath), mode, text, opts)
 	if errors.Is(err, ErrOutputExists) {
 		return Result{}, fmt.Errorf("%w: %s", ErrOutputExists, opts.OutputPath)
 	}
@@ -249,12 +255,12 @@ const (
 	tempAttempts = 8
 )
 
-// writeOutput encodes text into a new temporary file in dir, syncs it,
-// and puts it under name. It returns the seek table and the size of the
+// writeOutput encodes text into a new temporary file in dir with the
+// permission bits mode, syncs it, and puts it under name. It returns the seek table and the size of the
 // file it wrote, taken from the open file (fstat), so the size describes
 // this file even when another writer replaces name right after.
-func writeOutput(ctx context.Context, dir *os.Root, name string, text io.Reader, opts Options) (*seekable.SeekTable, int64, error) {
-	tmp, tmpName, err := createTemp(dir)
+func writeOutput(ctx context.Context, dir *os.Root, name string, mode os.FileMode, text io.Reader, opts Options) (*seekable.SeekTable, int64, error) {
+	tmp, tmpName, err := createTemp(dir, mode)
 	if err != nil {
 		return nil, 0, fmt.Errorf("create output: %w", err)
 	}
@@ -286,15 +292,29 @@ func writeOutput(ctx context.Context, dir *os.Root, name string, text io.Reader,
 	return tbl, info.Size(), nil
 }
 
-// createTemp creates a new, empty temporary file in dir and returns it
-// open for writing, with its name. O_EXCL makes the create fail rather
-// than open anything that already holds the name, a symbolic link
-// included. The mode is what os.Create gives (0666 less the umask), the
-// mode the output had when it was created in place.
-func createTemp(dir *os.Root) (*os.File, string, error) {
+// outputMode is the permission bits of the output of an input whose
+// mode is inputMode: the input's read and write bits, never an execute
+// bit. The umask still applies when the file is created, so the output
+// is never more readable than its input, nor than a new file would be.
+//
+// SECURITY: a private log (0600) gets a private compressed copy; a copy
+// readable by the group or the world where the original was not would
+// leak whatever secrets the log holds.
+func outputMode(inputMode os.FileMode) os.FileMode {
+	return inputMode.Perm() & 0o666
+}
+
+// createTemp creates a new, empty temporary file in dir with the
+// permission bits mode (less the umask, as open(2) applies it) and
+// returns it open for writing, with its name. O_EXCL makes the create
+// fail rather than open anything that already holds the name, a
+// symbolic link included. The file has its final bits from its
+// creation, which it keeps when it is published under the output's
+// name, so it is never readable more widely than mode allows.
+func createTemp(dir *os.Root, mode os.FileMode) (*os.File, string, error) {
 	for range tempAttempts {
 		name := tempPrefix + rand.Text() + tempSuffix
-		f, err := dir.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		f, err := dir.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}

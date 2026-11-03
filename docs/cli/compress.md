@@ -79,6 +79,13 @@ runs that write one output each write their own file: without
 `--force` one of them fails, with it the last one to finish stays.
 `compressed_size` is the size of the file the run wrote.
 
+The output has the input's read and write permission bits, never an
+execute bit, less the umask: a `-rw-------` log gives a `-rw-------`
+`.zst`, a `-rw-r--r--` log a `-rw-r--r--` one. The temporary file is
+created with those bits, so the output is never readable more widely
+than its input, not even while it is written. The same rule holds with
+`--force` and for `POST /v1/compress`.
+
 Three inputs are refused, and nothing is written for them:
 
 | Input | Message |
