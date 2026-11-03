@@ -132,6 +132,14 @@ Error: Both app.log and app.log.gz would be compressed to app.log.zst; compress 
 removed, nothing is written under the output name, files after the
 current one are not started, and the command exits 5.
 
+With several inputs, each file's lines are printed as soon as that file
+is done, in input order: its `wrote …` line on stdout (and a `Warning:`
+line on stderr when its index could not be built), or its `Error:` line
+on stderr. `rx compress a.log b.log`, where each file takes ten minutes,
+prints the line of `a.log.zst` after ten minutes and the line of
+`b.log.zst` after twenty, so a long batch shows its progress. `--json`
+writes its one document after the last file.
+
 When search roots are configured, the destination is validated against
 them exactly like the input path: `--output`, `--output-dir` and the
 derived default output path must all resolve inside a root, or the file

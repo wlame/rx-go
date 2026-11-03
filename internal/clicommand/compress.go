@@ -111,8 +111,9 @@ type compressResult struct {
 
 // runCompress drives the seekable encoder for 1..N input paths. Fails
 // fast on flag errors, otherwise streams each input file through the
-// encoder. With --json, every per-file outcome is collected into the
-// `files` array (Python-parity wrapper for S4).
+// encoder. The human lines of each file are written as the file ends;
+// with --json, every per-file outcome is collected into the `files`
+// array (Python-parity wrapper) and written after the last file.
 func runCompress(ctx context.Context, out io.Writer, p compressParams) error {
 	// --output and --output-dir are mutually exclusive (Python parity —
 	// rx-python/src/rx/cli/compress.py raises a click UsageError).
@@ -185,6 +186,13 @@ func runCompress(ctx context.Context, out io.Writer, p compressParams) error {
 			break
 		}
 		entry, failureCode := compressOneFile(ctx, inputPath, p, frameBytes, p.workers)
+		// The human lines of a file are written as the file ends, before
+		// the next input is looked at, so a long batch shows each file's
+		// line when it is done; --json writes its one document after the
+		// last file.
+		if !p.jsonOutput {
+			writeCompressEntryHuman(out, entry)
+		}
 		result.Files = append(result.Files, entry)
 		if ok, _ := entry["success"].(bool); !ok {
 			failureCodes = append(failureCodes, failureCode)
@@ -197,8 +205,6 @@ func runCompress(ctx context.Context, out io.Writer, p compressParams) error {
 		if err := enc.Encode(result); err != nil {
 			return err
 		}
-	} else {
-		writeCompressHuman(out, result)
 	}
 
 	// A run whose every failure was the sandbox refusing a path reports
@@ -391,20 +397,22 @@ func compressErrorMessage(err error) string {
 	return err.Error()
 }
 
-// writeCompressHuman — plain-text (non-JSON) summary. One line per file.
-func writeCompressHuman(out io.Writer, r compressResult) {
-	for _, e := range r.Files {
-		if ok, _ := e["success"].(bool); !ok {
-			_, _ = fmt.Fprintf(os.Stderr, "Error: %s: %s\n",
-				output.Printable(fmt.Sprint(e["input"])), output.Printable(fmt.Sprint(e["error"])))
-			continue
-		}
-		_, _ = fmt.Fprintf(out, "wrote %s (%v bytes → %v bytes, %.2fx) in %v frames\n",
-			output.Printable(fmt.Sprint(e["output"])), e["decompressed_size"], e["compressed_size"],
-			e["compression_ratio"], e["frame_count"])
-		if msg, ok := e["index_error"].(string); ok {
-			_, _ = fmt.Fprintf(os.Stderr, "Warning: %s\n", output.Printable(msg))
-		}
+// writeCompressEntryHuman writes the plain-text (non-JSON) lines of one
+// file's outcome: its `wrote` line on out, and a `Warning:` line on
+// stderr when its index could not be built; or its `Error:` line on
+// stderr. os.Stdout and os.Stderr are not buffered in Go, so each line
+// reaches its stream as it is written.
+func writeCompressEntryHuman(out io.Writer, e map[string]any) {
+	if ok, _ := e["success"].(bool); !ok {
+		_, _ = fmt.Fprintf(os.Stderr, "Error: %s: %s\n",
+			output.Printable(fmt.Sprint(e["input"])), output.Printable(fmt.Sprint(e["error"])))
+		return
+	}
+	_, _ = fmt.Fprintf(out, "wrote %s (%v bytes → %v bytes, %.2fx) in %v frames\n",
+		output.Printable(fmt.Sprint(e["output"])), e["decompressed_size"], e["compressed_size"],
+		e["compression_ratio"], e["frame_count"])
+	if msg, ok := e["index_error"].(string); ok {
+		_, _ = fmt.Fprintf(os.Stderr, "Warning: %s\n", output.Printable(msg))
 	}
 }
 

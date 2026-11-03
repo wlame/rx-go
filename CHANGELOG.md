@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx compress` with several inputs prints each file's lines (`wrote …`,
+  `Warning: …`, `Error: …`) as that file ends, where it printed them all
+  after the last file: `rx compress a.log b.log`, each taking ten
+  minutes, shows the first `wrote` line at minute 10, not both at
+  minute 20. The lines, their order and the exit code are unchanged, and
+  `--json` still writes one document at the end.
 - `rx PATTERN` with no path, reading standard input because it is not a
   terminal, prints once on stderr `Hint: no PATH given, so rx is reading
   the text to search from standard input; pass a PATH to search files,
