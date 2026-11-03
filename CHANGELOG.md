@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx index --info` and `rx index --delete` on a directory read the files
+  a build of it lists, every file below it with `-r`: after `rx index -r
+  --threshold=0 tree`, `rx index -r --info tree` prints one line per
+  indexed file and exits 0, and `rx index -r --delete tree` removes each
+  index (`deleted index for tree/a.log`, …). Both looked up the
+  directory's own path and found nothing (`No index found for tree`,
+  exit 3; `no index found for tree`).
 - `rx compress` and `POST /v1/compress` give the output the input's read
   and write permission bits, never an execute bit, less the umask. Before,
   the output took `0666` less the umask whatever the input's mode, so a

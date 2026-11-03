@@ -243,78 +243,142 @@ func runIndex(out io.Writer, p indexParams) error {
 	}
 }
 
-// runIndexDelete removes the cached index file for each path (if any).
+// directoryFiles is what --info and --delete read for path when it is
+// a directory: the files a build of it lists (listDirectory), directly in
+// it or every file below it with recursive, in the walk's order. What the
+// walk passed over (a refused link, a subdirectory it cannot list) is
+// left out: a build stores no index for it either. isDir is false when
+// path is not a directory, or cannot be stated: it is then looked up as
+// a file, by its name. err is the failure to pin or list the directory.
+func directoryFiles(path string, recursive bool) (files []string, isDir bool, err error) {
+	info, statErr := os.Stat(path)
+	if statErr != nil || !info.IsDir() {
+		return nil, false, nil
+	}
+	entries, err := listDirectory(path, recursive)
+	if err != nil {
+		return nil, true, err
+	}
+	files = make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Skip == "" {
+			files = append(files, entry.Path)
+		}
+	}
+	return files, true, nil
+}
+
+// runIndexDelete removes the stored index of each path: a file's own,
+// and for a directory those of the files a build of it lists
+// (directoryFiles), printing `deleted index for <file>` for each. A file
+// with no index, or a directory none of whose files has one, prints `no
+// index found for <path>` and is no failure. On a failure the lines
+// before it are already written, and the error goes back bare: main
+// prints it and reads its exit code from it.
 func runIndexDelete(out io.Writer, p indexParams) error {
 	for _, path := range p.paths {
-		cachePath := index.GetCachePath(path)
-		if _, err := os.Stat(cachePath); err != nil {
-			if os.IsNotExist(err) {
-				_, _ = fmt.Fprintf(out, "no index found for %s\n", output.Printable(path))
-				continue
-			}
+		files, isDir, err := directoryFiles(path, p.recursive)
+		if err != nil {
 			return err
 		}
-		if err := os.Remove(cachePath); err != nil {
-			return fmt.Errorf("remove cache: %w", err)
+		if !isDir {
+			files = []string{path}
 		}
-		_, _ = fmt.Fprintf(out, "deleted index for %s\n", output.Printable(path))
+		removedAny := false
+		for _, file := range files {
+			removed, err := deleteIndex(file)
+			if err != nil {
+				return err
+			}
+			if removed {
+				removedAny = true
+				_, _ = fmt.Fprintf(out, "deleted index for %s\n", output.Printable(file))
+			}
+		}
+		if !removedAny {
+			_, _ = fmt.Fprintf(out, "no index found for %s\n", output.Printable(path))
+		}
 	}
 	return nil
 }
 
+// deleteIndex removes the stored index of the file path, as named, and
+// reports whether there was one.
+func deleteIndex(path string) (bool, error) {
+	cachePath := index.GetCachePath(path)
+	if _, err := os.Stat(cachePath); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := os.Remove(cachePath); err != nil {
+		return false, fmt.Errorf("remove cache: %w", err)
+	}
+	return true, nil
+}
+
+// infoTarget is one path of --info: its files when it is a directory
+// (isDir), or the path itself, looked up as a file.
+type infoTarget struct {
+	path  string
+	files []string
+	isDir bool
+}
+
 // runIndexInfo projects the cached UnifiedFileIndex to text or JSON.
 //
-// For a single path: emits the cached UnifiedFileIndex directly (preserves
-// backwards compat with existing tools that expect the unwrapped object).
-// For multiple paths: wraps in {files: [...]} matching Python's
-// _handle_info_or_delete output shape.
+// One file is answered with its whole stored index (the unwrapped
+// object existing tools expect). Anything else is answered with one
+// entry per file, wrapped in {files: [...]} as Python's
+// _handle_info_or_delete wraps it: a file named, or each file with an
+// index among those a build of a named directory lists (the directory
+// itself, with index null, when none has one). One file or one
+// directory without an index exits 3 (`no index found for <path>`); a
+// directory that cannot be listed fails with its error before anything
+// is printed.
 func runIndexInfo(out io.Writer, p indexParams) error {
-	if len(p.paths) == 1 {
-		idx, err := index.LoadForSource(p.paths[0])
-		if err != nil || idx == nil {
-			return exitWithError(os.Stderr, ExitFileNotFound, "no index found for %s", p.paths[0])
+	targets := make([]infoTarget, 0, len(p.paths))
+	for _, path := range p.paths {
+		files, isDir, err := directoryFiles(path, p.recursive)
+		if err != nil {
+			return exitWithError(os.Stderr, exitCodeForPathError(err), "%s", err.Error())
 		}
-		if p.jsonOutput {
-			enc := json.NewEncoder(out)
-			enc.SetIndent("", "  ")
-			return enc.Encode(idx)
-		}
-		_, _ = fmt.Fprintf(out, "Index for: %s\n", output.Printable(idx.SourcePath))
-		_, _ = fmt.Fprintf(out, "  file_type: %s\n", idx.FileType)
-		_, _ = fmt.Fprintf(out, "  size_bytes: %d\n", idx.SourceSizeBytes)
-		_, _ = fmt.Fprintf(out, "  created_at: %s\n", idx.CreatedAt)
-		if idx.LineCount != nil {
-			_, _ = fmt.Fprintf(out, "  line_count: %d\n", *idx.LineCount)
-		}
-		_, _ = fmt.Fprintf(out, "  index_entries: %d\n", len(idx.LineIndex))
-		writeTimeIndexHuman(out, idx.TimeIndex)
-		writeJournalHuman(out, idx.Journal)
-		return nil
+		targets = append(targets, infoTarget{path: path, files: files, isDir: isDir})
+	}
+	if len(targets) == 1 && !targets[0].isDir {
+		return writeIndexInfoOne(out, p, targets[0].path)
 	}
 
-	// Multi-path info mode: Python wraps in {files: [...]}. Every entry
-	// is answered; each path without an index is a failure of the
-	// not-found kind, as a missing file is for the other multi-path
-	// commands, so the run exits 3 once every entry is printed.
-	files := make([]map[string]any, 0, len(p.paths))
+	// Every entry is answered; each entry without an index is a failure
+	// of the not-found kind, as a missing file is for the other
+	// multi-path commands, so the run exits 3 once every entry is
+	// printed.
+	files := make([]map[string]any, 0, len(targets))
 	var failureCodes []int
-	for _, path := range p.paths {
-		entry := map[string]any{"path": path, "action": "info"}
-		idx, err := index.LoadForSource(path)
-		if err != nil || idx == nil {
-			entry["index"] = nil
-			failureCodes = append(failureCodes, ExitFileNotFound)
-		} else {
-			entry["index"] = map[string]any{
-				"version":           idx.Version,
-				"file_type":         string(idx.FileType),
-				"source_size_bytes": idx.SourceSizeBytes,
-				"created_at":        idx.CreatedAt,
-				"line_count":        idx.LineCount,
-				"index_entries":     len(idx.LineIndex),
+	for _, target := range targets {
+		if !target.isDir {
+			entry := indexInfoEntry(target.path)
+			if entry["index"] == nil {
+				failureCodes = append(failureCodes, ExitFileNotFound)
+			}
+			files = append(files, entry)
+			continue
+		}
+		indexed := make([]map[string]any, 0, len(target.files))
+		for _, file := range target.files {
+			if entry := indexInfoEntry(file); entry["index"] != nil {
+				indexed = append(indexed, entry)
 			}
 		}
-		files = append(files, entry)
+		if len(indexed) == 0 {
+			if len(p.paths) == 1 {
+				return exitWithError(os.Stderr, ExitFileNotFound, "no index found for %s", target.path)
+			}
+			files = append(files, map[string]any{"path": target.path, "action": "info", "index": nil})
+			failureCodes = append(failureCodes, ExitFileNotFound)
+		}
+		files = append(files, indexed...)
 	}
 	if p.jsonOutput {
 		enc := json.NewEncoder(out)
@@ -334,6 +398,50 @@ func runIndexInfo(out io.Writer, p indexParams) error {
 			file["index"].(map[string]any)["index_entries"])
 	}
 	return multiPathFailureWith(failureCodes, nil, indexInfoFailureSummary)
+}
+
+// writeIndexInfoOne answers --info for one file with its whole stored
+// index, or exits 3 when it has none.
+func writeIndexInfoOne(out io.Writer, p indexParams, path string) error {
+	idx, err := index.LoadForSource(path)
+	if err != nil || idx == nil {
+		return exitWithError(os.Stderr, ExitFileNotFound, "no index found for %s", path)
+	}
+	if p.jsonOutput {
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(idx)
+	}
+	_, _ = fmt.Fprintf(out, "Index for: %s\n", output.Printable(idx.SourcePath))
+	_, _ = fmt.Fprintf(out, "  file_type: %s\n", idx.FileType)
+	_, _ = fmt.Fprintf(out, "  size_bytes: %d\n", idx.SourceSizeBytes)
+	_, _ = fmt.Fprintf(out, "  created_at: %s\n", idx.CreatedAt)
+	if idx.LineCount != nil {
+		_, _ = fmt.Fprintf(out, "  line_count: %d\n", *idx.LineCount)
+	}
+	_, _ = fmt.Fprintf(out, "  index_entries: %d\n", len(idx.LineIndex))
+	writeTimeIndexHuman(out, idx.TimeIndex)
+	writeJournalHuman(out, idx.Journal)
+	return nil
+}
+
+// indexInfoEntry is the entry of one file in a several-entry --info: its
+// stored index summarized, or index null when it has none.
+func indexInfoEntry(path string) map[string]any {
+	entry := map[string]any{"path": path, "action": "info", "index": nil}
+	idx, err := index.LoadForSource(path)
+	if err != nil || idx == nil {
+		return entry
+	}
+	entry["index"] = map[string]any{
+		"version":           idx.Version,
+		"file_type":         string(idx.FileType),
+		"source_size_bytes": idx.SourceSizeBytes,
+		"created_at":        idx.CreatedAt,
+		"line_count":        idx.LineCount,
+		"index_entries":     len(idx.LineIndex),
+	}
+	return entry
 }
 
 // indexInfoFailureSummary is the closing line of `rx index --info` over

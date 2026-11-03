@@ -36,10 +36,17 @@ configurable via [`RX_LARGE_FILE_MB`](../configuration.md) or the
 | `-i`, `--info` | `bool` | `false` | Print cached index metadata; do not build |
 | `-d`, `--delete` | `bool` | `false` | Remove the cached index file |
 | `--json` | `bool` | `false` | Emit machine-readable JSON |
-| `-r`, `--recursive` | `bool` | `false` | Recurse into directory paths |
+| `-r`, `--recursive` | `bool` | `false` | Recurse into directory paths, in every mode |
 | `--threshold` | `int` | `RX_LARGE_FILE_MB` (50) | Minimum file size in MB to index; `0` indexes every file. Leave unset to use `RX_LARGE_FILE_MB`. From -8796093022208 to 8796093022207 (the sizes whose byte count fits in 64 bits); another value exits 2 |
 
 Mode flags have a priority order: `--delete` > `--info` > build.
+
+A directory reads the same files in every mode: those directly in it,
+or every file below it with `-r`. `--info` on a directory lists the
+files among them that have an index, one line each; a directory where
+none has one exits 3 (`No index found for <dir>`). `--delete` removes
+the index of each such file (`deleted index for <file>`), or prints
+`no index found for <dir>` when there was none.
 
 `-a`, `--analyze` and `--analyze-window-lines` are gone: signatures
 replaced the index analysis. Each of them, with any value, prints
@@ -276,6 +283,11 @@ rx index /var/log/audit-2026-03.log --delete
 
 Removes the cache file. A subsequent build command rebuilds from
 scratch.
+
+```bash
+rx index /var/log/ -r --info      # one line per indexed file below /var/log/
+rx index /var/log/ -r --delete    # removes each of those indexes
+```
 
 ### JSON output for automation
 
