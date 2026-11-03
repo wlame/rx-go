@@ -598,6 +598,9 @@ func resolveTracePositionals(p traceParams) ([]string, []string, error) {
 // the current directory, which is what rx-python does. ctx ends the
 // read: an interrupt while stdin is copied returns ctx's error with the
 // spool file removed.
+//
+// A read that no "-" asked for writes stdinHint on stderr once when no
+// byte has arrived after stdinHintAfter, and goes on reading.
 func spoolStdinFor(ctx context.Context, filePaths []string) ([]string, string, func(), error) {
 	named := false
 	for _, p := range filePaths {
@@ -611,7 +614,15 @@ func spoolStdinFor(ctx context.Context, filePaths []string) ([]string, string, f
 		return filePaths, "", nil, nil
 	}
 
-	spooled, cleanup, err := spoolStdin(ctx)
+	var stdin io.Reader = os.Stdin
+	if !named {
+		hint := startSilenceHint(os.Stdin, stdinHintAfter, os.Stderr)
+		// Go note: the deferred Stop runs when spoolStdinFor returns, so
+		// no hint is written once the read has ended, however it ended.
+		defer hint.Stop()
+		stdin = hint
+	}
+	spooled, cleanup, err := spoolStdin(ctx, stdin)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -634,8 +645,8 @@ func spoolStdinFor(ctx context.Context, filePaths []string) ([]string, string, f
 	return out, spooled, cleanup, nil
 }
 
-// spoolStdin writes piped input to a temporary file and returns its
-// path plus the cleanup that removes it.
+// spoolStdin writes piped input, read from stdin, to a temporary file
+// and returns its path plus the cleanup that removes it.
 //
 // The engine addresses matches by byte offset in a file it can re-read,
 // which a pipe cannot offer: chunking, the samples resolver and the
@@ -653,7 +664,7 @@ func spoolStdinFor(ctx context.Context, filePaths []string) ([]string, string, f
 // exit is what the interrupt asks for. The goroutine owns the file
 // handle: it closes it after the copy, so the removal never races a
 // write.
-func spoolStdin(ctx context.Context) (path string, cleanup func(), err error) {
+func spoolStdin(ctx context.Context, stdin io.Reader) (path string, cleanup func(), err error) {
 	tmp, err := os.CreateTemp("", "rx_stdin_*.txt")
 	if err != nil {
 		return "", nil, fmt.Errorf("reading stdin: %w", err)
@@ -668,7 +679,7 @@ func spoolStdin(ctx context.Context) (path string, cleanup func(), err error) {
 	// abandoned.
 	done := make(chan copied, 1)
 	go func() {
-		written, copyErr := io.Copy(tmp, os.Stdin)
+		written, copyErr := io.Copy(tmp, stdin)
 		closeErr := tmp.Close()
 		if copyErr == nil {
 			copyErr = closeErr

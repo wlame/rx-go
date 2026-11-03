@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx PATTERN` with no path, reading standard input because it is not a
+  terminal, prints once on stderr `Hint: no PATH given, so rx is reading
+  the text to search from standard input; pass a PATH to search files,
+  or '-' to read standard input on purpose` when nothing has arrived
+  after one second, and keeps reading; a pipe that stayed open and silent
+  made it wait with no word. `-` gets no hint.
 - `rx serve` exits 0 after a stop that SIGTERM or SIGINT asked for and
   that drained in time, and writes `Received terminated, shutting
   down...` to stderr; it exited 5 and wrote the line to stdout, so a

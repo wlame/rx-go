@@ -117,6 +117,12 @@ rather than help it.
   removed, nothing is printed, and the exit code is 5.
   A `-` whose input is empty searches nothing and reports no matches,
   rather than falling back to the current directory.
+  With no paths, when nothing has arrived on stdin after one second,
+  `rx` prints once on stderr `Hint: no PATH given, so rx is reading the
+  text to search from standard input; pass a PATH to search files, or
+  '-' to read standard input on purpose` and keeps reading: a forgotten
+  path under a job runner whose stdin stays open would otherwise look
+  like a hang. `-` never gets the hint.
 - A file reached twice is searched once, under one id, so each of its
   matches comes once: the same path given twice, a directory and a
   file in it, a directory and its subdirectory, a path and a symbolic
