@@ -100,6 +100,11 @@ func main() {
 	// explicit call covers every path out of this function.
 	interrupted := ctx.Err() != nil
 	stop()
+	// rx serve stopped as a signal asked and drained in time: the run is
+	// a success, not an interrupted one.
+	if errors.Is(err, clicommand.ErrStoppedCleanly) {
+		err, interrupted = nil, false
+	}
 	// Commands print their own failures; what reaches here unprinted is
 	// cobra's own (an unknown flag, a missing argument) or an error built
 	// outside a command, such as a search root that does not exist. An

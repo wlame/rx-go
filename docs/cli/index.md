@@ -70,7 +70,7 @@ All subcommands share the same exit-code scheme:
 | 2 | Usage error (bad flag combination, missing required argument, regex that does not compile, a path that is a named pipe, a socket or a device) |
 | 3 | File not found |
 | 4 | Access denied: a path outside `--search-root`, or a file the user named that the process may not read (`permission denied: <path>`, the same in `trace`, `samples`, `index` and `scan`) |
-| 5 | Interrupted by signal (SIGINT or SIGTERM) |
+| 5 | Interrupted by signal (SIGINT or SIGTERM); `rx serve` exits 0 instead after a requested stop that drained in time |
 | 6 | The log chain an [`rx logs`](logs.md) command reads is invalid: its parts cannot be read as one text |
 | 7 | The log chain's files changed since the fingerprint an `rx logs` command was given (`--fingerprint=`) |
 

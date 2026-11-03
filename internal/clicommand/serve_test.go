@@ -2,6 +2,7 @@ package clicommand
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -87,8 +88,9 @@ func TestRunServe_StartsAndStops(t *testing.T) {
 
 	select {
 	case err := <-done:
-		if err != nil {
-			t.Errorf("runServe returned error: %v", err)
+		// A stop that drained in time is a clean one: cmd/rx exits 0.
+		if !errors.Is(err, ErrStoppedCleanly) {
+			t.Errorf("runServe returned %v, want ErrStoppedCleanly", err)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("runServe did not stop within 10s")
@@ -100,8 +102,9 @@ func TestRunServe_StartsAndStops(t *testing.T) {
 			t.Errorf("banner missing %q:\n%s", want, got)
 		}
 	}
-	if !strings.Contains(got, "shutting down") {
-		t.Errorf("shutdown message missing:\n%s", got)
+	// The stop line is written to stderr: stdout holds the banner alone.
+	if strings.Contains(got, "shutting down") {
+		t.Errorf("the stop line is on stdout:\n%s", got)
 	}
 }
 

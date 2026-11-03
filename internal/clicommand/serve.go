@@ -2,6 +2,7 @@ package clicommand
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -351,14 +352,53 @@ func runServe(out io.Writer, p serveParams) error {
 		}
 		return nil
 	case sig := <-sigCh:
-		_, _ = fmt.Fprintf(out, "\nReceived %s, shutting down...\n", sig)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(ctx); err != nil {
-			_, _ = fmt.Fprintf(os.Stderr, "Shutdown error: %v\n", err)
-		}
-		return nil
+		return drainAfterSignal(srv, sig, sigCh)
 	}
+}
+
+// ErrStoppedCleanly is what runServe returns after a stop that a signal
+// asked for and whose drain ended in time. cmd/rx exits 0 for it, where
+// every other run a signal ends exits 5: a supervisor such as systemd
+// sees a clean stop.
+var ErrStoppedCleanly = errors.New("the server stopped as asked")
+
+// serveDrainTimeout bounds the drain of in-flight requests after a stop
+// signal.
+const serveDrainTimeout = 10 * time.Second
+
+// drainAfterSignal stops srv after the stop signal sig and drains its
+// requests for up to serveDrainTimeout. It returns ErrStoppedCleanly
+// when the drain ended in time; when the deadline passed it writes
+// `Shutdown error: <why>` and returns an interrupted run's error (exit
+// 5). A second signal on sigCh during the drain gives the drain up and
+// ends the process at once with exit 5.
+func drainAfterSignal(srv *webapi.Server, sig os.Signal, sigCh <-chan os.Signal) error {
+	// The stop line is a log message, not part of the output: stderr.
+	_, _ = fmt.Fprintf(os.Stderr, "\nReceived %s, shutting down...\n", sig)
+
+	// Go note: this goroutine waits for whichever comes first, a second
+	// signal or the end of the drain (the deferred close of drained). On
+	// a second signal it ends the process with os.Exit, which runs no
+	// deferred call: the drain is given up on purpose. sigCh stays
+	// registered (runServe stops it only when it returns), so the signal
+	// reaches it and does not kill the process the default way.
+	drained := make(chan struct{})
+	defer close(drained)
+	go func() {
+		select {
+		case <-sigCh:
+			os.Exit(ExitInterrupted)
+		case <-drained:
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), serveDrainTimeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "Shutdown error: %v\n", err)
+		return &ExitError{Code: ExitInterrupted, Err: fmt.Errorf("shutdown: %w", err), Reported: true}
+	}
+	return ErrStoppedCleanly
 }
 
 // serveBanner is what the start banner of `rx serve` says, but the port.

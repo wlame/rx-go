@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx serve` exits 0 after a stop that SIGTERM or SIGINT asked for and
+  that drained in time, and writes `Received terminated, shutting
+  down...` to stderr; it exited 5 and wrote the line to stdout, so a
+  systemd unit showed `status=5` and failed on every stop. A drain that
+  passes its 10 s still exits 5, and a second signal during the drain
+  now ends the process at once with exit 5. Every other command still
+  exits 5 on a signal.
 - `rx serve --port=0` listens on a port the system chose and the banner
   names it (`http://127.0.0.1:53817`); it printed `:0` and listened on
   7777. `rx serve --host=::1` listens on the IPv6 loopback and the

@@ -321,13 +321,20 @@ Running and queued tasks are never dropped.
 
 On `SIGINT` or `SIGTERM`, `rx serve` prints
 `Received interrupt, shutting down...` (for `SIGTERM`,
-`Received terminated, shutting down...`), then:
+`Received terminated, shutting down...`) on stderr, then:
 
 1. The server stops accepting new connections
 2. In-flight requests get up to 10 seconds to finish
 3. The task manager stops its sweeper
 4. The webhook dispatcher drains its queue
-5. The process exits 5 (interrupted; see [exit codes](index.md#exit-codes))
+5. The process exits 0: a stop that was asked for and finished in time
+   is a success, so a supervisor such as systemd sees a clean stop
+
+The stop is not clean, and the process exits 5 (interrupted; see
+[exit codes](index.md#exit-codes)), when the 10 seconds pass with a
+request still unfinished (`Shutdown error: context deadline exceeded`
+on stderr), or when a second signal arrives during the drain: the
+second signal ends the process at once.
 
 Requests not completed within 10 seconds are terminated. Set a longer
 timeout by modifying the shutdown constant in source (not currently

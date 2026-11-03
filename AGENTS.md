@@ -436,6 +436,8 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    2 usage error, 3 file not found (for `rx logs`, also a handle that
    names no chain), 4 access denied, 5 interrupted, 6 the log chain is
    invalid, 7 the log chain's files changed since `--fingerprint=`.
+   `rx serve` alone exits 0 after a stop a signal asked for and that
+   drained in time; a drain past its deadline or a second signal is 5.
    Scripts branch on them, so a change is breaking.
 11. **A journal's text is fixed by `journalctl`'s output, and a rule
    change invalidates every cache.** The text of a systemd journal is,

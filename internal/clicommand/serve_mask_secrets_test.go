@@ -2,6 +2,7 @@ package clicommand
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -58,8 +59,9 @@ func (r *serveCommandRun) stop(t *testing.T) {
 	}
 	select {
 	case err := <-r.done:
-		if err != nil {
-			t.Errorf("rx serve returned %v", err)
+		// A stop that drained in time is a clean one: cmd/rx exits 0.
+		if !errors.Is(err, ErrStoppedCleanly) {
+			t.Errorf("rx serve returned %v, want ErrStoppedCleanly", err)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("rx serve did not stop within 10s")
