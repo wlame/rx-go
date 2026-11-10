@@ -141,6 +141,8 @@ func registerSamplesHandlers(s *Server, api huma.API) {
 		Tags:        []string{"Context"},
 		// No 503: samples reads the file itself and never runs ripgrep.
 		Responses: samplesResponses(api),
+		// A query huma refuses before the handler runs is counted too.
+		Middlewares: huma.Middlewares{countRefusedQuery(prometheus.RecordSamplesRequest)},
 	}, func(ctx context.Context, in *samplesInput) (out *samplesOutput, err error) {
 		start := time.Now()
 		// One counter increment per request, whichever of the handler's

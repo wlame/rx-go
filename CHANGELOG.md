@@ -114,6 +114,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new file, exits 7 with `the files of the chain kept changing while
   they were read: <handle>`; it exited 3 with `directory not found:
   <handle>` for a directory that exists. HTTP already answered so.
+- A refused query of `GET /v1/trace` or `GET /v1/samples` (a word that is
+  no boolean, a number past its range) and a trace without a pattern or
+  signatures count as `invalid_params` in `rx_errors_total`, and once as
+  `error` in the route's request counter. Before, the trace without a
+  pattern counted as `internal_error`, and a refused query was not
+  counted at all. The answers are unchanged (`422`).
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

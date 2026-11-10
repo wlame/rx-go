@@ -356,6 +356,8 @@ func registerTraceHandlers(s *Server, api huma.API) {
 		Responses: errorResponses(api, http.StatusBadRequest, http.StatusForbidden,
 			http.StatusNotFound, http.StatusUnprocessableEntity,
 			http.StatusInternalServerError, http.StatusServiceUnavailable),
+		// A query huma refuses before the handler runs is counted too.
+		Middlewares: huma.Middlewares{countRefusedQuery(prometheus.RecordTraceRequest)},
 		// The results are named only so the deferred counter below can
 		// read whatever this handler ends up returning; nothing assigns
 		// them directly.

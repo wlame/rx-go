@@ -23,6 +23,7 @@ var errorTypeByStatus = map[int]string{
 	http.StatusForbidden:           "access_denied",
 	http.StatusNotFound:            "file_not_found",
 	http.StatusConflict:            "invalid_params",
+	http.StatusUnprocessableEntity: "invalid_params",
 	http.StatusServiceUnavailable:  "service_unavailable",
 	http.StatusInternalServerError: "internal_error",
 }
@@ -69,6 +70,11 @@ func errorTypeOf(err error) string {
 // went away (ctx canceled). A canceled request is not a server error,
 // so it never reaches rx_errors_total.
 func recordEndpoint(ctx context.Context, count func(status string), err error) {
+	// Tell countRefusedQuery, when it wraps this request, that the
+	// handler counted it.
+	if counted, ok := ctx.Value(endpointCountedKey{}).(*bool); ok {
+		*counted = true
+	}
 	if err != nil && reportedStatus(ctx, errorStatus(err)) == statusClientClosedRequest {
 		count("canceled")
 		return
@@ -79,6 +85,34 @@ func recordEndpoint(ctx context.Context, count func(status string), err error) {
 		return
 	}
 	count("success")
+}
+
+// endpointCountedKey is the context key under which countRefusedQuery
+// leaves a *bool that recordEndpoint sets once the handler counted the
+// request.
+type endpointCountedKey struct{}
+
+// countRefusedQuery returns a huma operation middleware that counts a
+// request huma refused before its handler ran (a query parameter that
+// fails its check: a word that is no boolean, a number past its range)
+// as recordEndpoint counts a handler's failure: one error on the
+// route's counter (count) and one rx_errors_total by the status huma
+// wrote, invalid_params for its 422.
+//
+// Go note: huma runs an operation's middlewares around the whole
+// operation, parameter parsing included, so next returns after huma
+// wrote either its refusal or the handler's answer. The handler's own
+// deferred recordEndpoint sets the flag; a request whose flag is still
+// false after next never reached the handler.
+func countRefusedQuery(count func(status string)) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		counted := false
+		next(huma.WithValue(ctx, endpointCountedKey{}, &counted))
+		if counted || ctx.Status() < http.StatusBadRequest {
+			return
+		}
+		recordEndpoint(ctx.Context(), count, &apiError{Status: ctx.Status()})
+	}
 }
 
 // errorStatus is the HTTP status huma writes for a handler's error: the

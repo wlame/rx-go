@@ -58,7 +58,7 @@ runtime and process families listed after them.
 | `rx_signature_scan_duration_seconds` | histogram | — | Per completed findings task that read the file, from the task's start (its wait in the scan queue included) to its answer; a task the findings cache answered whole is not observed |
 | `rx_findings_cache_hits_total` | counter | — | The signatures answered from the findings cache: each signature of the selection a `GET /v1/findings` found current, and each a findings task of one file did not have to scan (a task over a directory adds none). No label carries a value from a file |
 | `rx_http_responses_total` | counter | `method`, `endpoint`, `status_code` | Once per HTTP response, with the status the client received; `499` for a request whose client went away before a server error was written, since nobody received it |
-| `rx_errors_total` | counter | `error_type` | Per failed trace or samples request; a canceled one is not counted |
+| `rx_errors_total` | counter | `error_type` | Per failed trace or samples request, a refused query parameter (`422`) included; a canceled one is not counted |
 
 ### Trace work
 
@@ -146,6 +146,10 @@ client, read at scrape time:
   `failure` or `dropped`.
 - `error_type` is `invalid_regex`, `invalid_params`, `access_denied`,
   `file_not_found`, `service_unavailable` or `internal_error`.
+  `invalid_regex` counts a pattern that does not compile (`400`);
+  `invalid_params` counts any other `400`, a `409` and a `422` (a refused
+  query parameter, or a trace without a pattern); `internal_error` counts
+  a `500` and any status the others do not name.
 
 ## Status codes
 
