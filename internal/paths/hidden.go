@@ -83,6 +83,31 @@ func hiddenComponentBelow(root, canonical string) string {
 	return ""
 }
 
+// hiddenComponentBeyond returns the first hidden component of canonical
+// past the deepest directory it shares with from, or "" if there is none;
+// both are canonical. A walk without search roots holds a link's target
+// to this: the part of the target the walk's own directory does not
+// already name. `/x/.logs/app` and `/x/.logs/b.log` share `/x/.logs`, so
+// `b.log` alone is checked; `/x/logs` and `/x/.private/p.log` share `/x`,
+// so `.private` is found.
+func hiddenComponentBeyond(from, canonical string) string {
+	sep := string(filepath.Separator)
+	shared := strings.Split(from, sep)
+	parts := strings.Split(canonical, sep)
+	// Skip the leading components the two paths have in common; the
+	// first one that differs, and every one after it, is checked.
+	i := 0
+	for i < len(parts) && i < len(shared) && parts[i] == shared[i] {
+		i++
+	}
+	for _, part := range parts[i:] {
+		if isHiddenName(part) {
+			return part
+		}
+	}
+	return ""
+}
+
 // SkipEntry reports whether a directory entry with the given name should
 // be left out of a listing or a scan.
 //

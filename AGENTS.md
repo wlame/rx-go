@@ -572,7 +572,9 @@ Paste the output. Do not summarize it.
   entry from a listing does nothing about a caller who knows the path.
   Without a search root nothing is refused, so the CLI reads a dot-file
   named on its command line; directory walks still skip dot-entries
-  (`paths.SkipEntry`) unless `--hidden`, the way ripgrep does.
+  (`paths.SkipEntry`) unless `--hidden`, the way ripgrep does, and a
+  link whose target passes through a hidden entry the walked directory
+  does not already name (`checkUnconfinedLink`).
   Components of a `--search-root` itself are exempt. The error message
   is part of the contract.
 - **A directory walk reads only what naming the path would allow.**

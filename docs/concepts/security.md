@@ -316,6 +316,16 @@ that root is allowed. The listing of the parent still leaves the
 hidden entry itself out (entries are skipped by name): the root is
 reached as its own tree, or through such a link.
 
+Without a search root a named path is not checked, but a walk still
+holds every link it meets to the hidden rule: a link whose target
+passes through a hidden entry that the walked directory does not
+already name is skipped with the hidden reason unless `--hidden` is
+given. `logs/hid.log -> .hidden.log` and `logs/priv.log ->
+../.private/p.log` are both skipped by `rx trace -e ERROR logs`; a
+walk of `~/.logs/app` follows `other.log -> ../other.log`, since the
+walk itself names `.logs`. `rx trace -e ERROR logs/hid.log`, the link
+named, reads the file.
+
 A skipped link appears in `skipped_files` of a trace answer, and in
 `skipped` and `skip_reasons` of `rx index --json`, so you can see that
 part of the tree was not searched. `/v1/tree` leaves it out of the

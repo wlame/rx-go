@@ -380,8 +380,9 @@ top-level-only scans.
 
 Entries whose name starts with a dot are skipped unless `--hidden`.
 Symbolic links are followed when naming their target would be allowed:
-with `--search-root`, a link that leads outside every root or into a
-hidden entry is not searched and is listed in `skipped_files` instead.
+a link that leads into a hidden entry (with or without `--search-root`),
+or outside every root (with `--search-root`), is not searched and is
+listed in `skipped_files` instead.
 A link back to a directory the scan is already inside is skipped too,
 and so is a second link into a directory the scan has already searched:
 each directory is searched once, under its own path when it is reached

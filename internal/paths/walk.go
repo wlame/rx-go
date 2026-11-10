@@ -37,9 +37,10 @@ import (
 // path.
 //
 // Without a sandbox (the CLI without --search-root) there is no root to
-// stay inside: a link is followed wherever it leads, as naming it would
-// be allowed. Loops, second ways in and unresolvable links are still
-// refused.
+// stay inside: a link is followed wherever it leads, except into a
+// hidden entry the walked directory does not already name, unless
+// --hidden (checkUnconfinedLink). Loops, second ways in and unresolvable
+// links are still refused.
 //
 // Entries whose own name is hidden are left out silently, as before and
 // as ripgrep does (SkipEntry). An entry that is not a link is not put
@@ -203,7 +204,7 @@ func listEntry(r *os.Root, dir Pinned, name string) ListedEntry {
 		entry.Refused = reasonLinkUnresolvedPrefix + FailureReason(err)
 		return entry
 	}
-	target, err := pinCanonical(entry.Path, canonical)
+	target, err := pinCheckedLink(dir, entry.Path, canonical)
 	if err != nil {
 		entry.Refused = linkRefusal(err)
 		// Only the type is taken from the refused target; nothing of
@@ -220,6 +221,36 @@ func listEntry(r *os.Root, dir Pinned, name string) ListedEntry {
 	}
 	entry.Target = target
 	return entry
+}
+
+// pinCheckedLink pins the target of a link met in the listed directory
+// dir, after the hidden rule for a walk without search roots.
+func pinCheckedLink(dir Pinned, path, canonical string) (Pinned, error) {
+	if err := checkUnconfinedLink(dir, path, canonical); err != nil {
+		return Pinned{}, err
+	}
+	return pinCanonical(path, canonical)
+}
+
+// checkUnconfinedLink holds a link met by a walk without search roots to
+// the hidden rule: the link's target must not pass through a hidden
+// entry the walk's own directory does not already name. With roots,
+// pinCanonical's named-path check (checkCanonical) holds the target to
+// the hidden rule below its root instead; with hidden entries on there
+// is nothing to check.
+//
+// SECURITY: without this, `logs/hid.log -> .hidden.log` would let a walk
+// read a dot entry the operator did not ask for with --hidden. A path a
+// caller names is not checked without roots: naming it is the caller's
+// choice.
+func checkUnconfinedLink(dir Pinned, path, canonical string) error {
+	if len(GetSearchRoots()) > 0 || IncludeHidden() {
+		return nil
+	}
+	if component := hiddenComponentBeyond(dir.canonical, canonical); component != "" {
+		return &ErrHiddenPath{Path: path, Component: component}
+	}
+	return nil
 }
 
 // linkRefusal words the outcome of a link target's check as a reason.
