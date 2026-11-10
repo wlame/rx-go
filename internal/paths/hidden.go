@@ -71,11 +71,12 @@ func isHiddenName(name string) bool {
 // named — `--search-root=~/.local/share/logs` — is a deliberate choice,
 // and refusing to serve the thing you were pointed at would be absurd.
 func hiddenComponentBelow(root, canonical string) string {
-	rel, err := filepath.Rel(root, canonical)
-	if err != nil || rel == "." {
+	below, holds := belowRoot(root, canonical)
+	// The root itself has no component below it.
+	if !holds || below == "" {
 		return ""
 	}
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+	for _, part := range strings.Split(below, string(filepath.Separator)) {
 		if isHiddenName(part) {
 			return part
 		}

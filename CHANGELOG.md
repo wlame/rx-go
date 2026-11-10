@@ -105,6 +105,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hidden entry; …`, as a walk under a search root does; it followed the
   link and searched the hidden file. `--hidden` follows it; a link named
   on the command line is read as before.
+- `--search-root=/` (and `RX_SEARCH_ROOTS=/`) holds every path: `rx trace
+  -e ERROR --search-root=/ a.log` searches, where it was refused with
+  `path 'a.log' is outside all search roots: '/'` (exit 4, `403` over
+  HTTP). The hidden rule still applies below `/`.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

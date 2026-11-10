@@ -209,15 +209,41 @@ func checkCanonical(path, canonical string, roots []string) error {
 // stored order of roots is left as it is: the error messages list the
 // roots as the operator gave them.
 func nearestRoot(canonical string, roots []string) (string, bool) {
-	sep := string(filepath.Separator)
 	nearest, found := "", false
 	for _, root := range roots {
-		holds := canonical == root || strings.HasPrefix(canonical, root+sep)
+		_, holds := belowRoot(root, canonical)
 		if holds && (!found || len(root) > len(nearest)) {
 			nearest, found = root, true
 		}
 	}
 	return nearest, found
+}
+
+// belowRoot returns the part of canonical below root, without a leading
+// separator: "" for the root itself, and false when root does not hold
+// canonical. A path is below a root when a separator follows the root's
+// last byte, so /var/logdata is not inside /var/log; a root that ends in
+// the separator (only /, since roots are canonical) holds every path
+// that starts with it.
+func belowRoot(root, canonical string) (string, bool) {
+	if canonical == root {
+		return "", true
+	}
+	// Go note: strings.CutPrefix returns the rest and whether the prefix
+	// was there, in one call.
+	rest, found := strings.CutPrefix(canonical, root)
+	if !found {
+		return "", false
+	}
+	sep := string(filepath.Separator)
+	if strings.HasSuffix(root, sep) {
+		return rest, true
+	}
+	below, found := strings.CutPrefix(rest, sep)
+	if !found {
+		return "", false
+	}
+	return below, true
 }
 
 // IsPathWithinRoots is a bool-returning wrapper — useful for UI checks

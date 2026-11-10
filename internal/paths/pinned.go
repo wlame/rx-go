@@ -240,14 +240,11 @@ func statCanonical(canonical string, roots []string) (os.FileInfo, error) {
 // relativeToRoot returns canonical relative to root, "." for root
 // itself, and false when canonical is not inside root.
 func relativeToRoot(root, canonical string) (string, bool) {
-	if canonical == root {
+	below, holds := belowRoot(root, canonical)
+	if holds && below == "" {
 		return ".", true
 	}
-	prefix := root + string(filepath.Separator)
-	if strings.HasPrefix(canonical, prefix) {
-		return canonical[len(prefix):], true
-	}
-	return "", false
+	return below, holds
 }
 
 // statInsideRoot stats rel below root, one component at a time, and
