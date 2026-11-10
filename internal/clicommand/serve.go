@@ -52,6 +52,10 @@ func NewServeCommand(out io.Writer, appVersion string) *cobra.Command {
 			"rx-viewer SPA and Prometheus metrics. SIGINT or SIGTERM triggers a " +
 			"graceful shutdown with a 10s drain.",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// Every integer and zone setting is checked once, before
+			// anything reads one, so each bad value's record comes now
+			// and in the settings table's order.
+			config.CheckEverySetting()
 			treeRefresh, err := treeRefreshSeconds(cmd)
 			if err != nil {
 				return exitWithError(os.Stderr, ExitUsageError, "%s", err.Error())

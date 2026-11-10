@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx serve` checks every integer and zone `RX_*` setting once as it
+  starts and writes the `invalid_setting` record of each bad value then,
+  in the order of the settings table; a request that reads the value
+  later writes nothing more. It wrote the findings settings' records at
+  start in their own order and the others only when a request first read
+  them. Other commands are unchanged: each checks only the settings it
+  reads, when it reads them.
 - `rx compress` with several inputs prints each file's lines (`wrote …`,
   `Warning: …`, `Error: …`) as that file ends, where it printed them all
   after the last file: `rx compress a.log b.log`, each taking ten

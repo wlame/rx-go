@@ -328,6 +328,21 @@ the value used instead:
 WARN invalid_setting name=RX_LARGE_FILE_MB value=0 problem="below the minimum" accepted="1 to 1048576" using=50
 ```
 
+When the warning comes depends on the command:
+
+- `rx serve` checks every integer and zone setting once as it starts,
+  before it binds, and logs the warning of each bad value then, in the
+  order of the tables on this page. A request that reads the value later
+  logs nothing more.
+- Every other command reads, and checks, only the settings its answer
+  needs, when it needs them, and does no other work at start: rx is run
+  by scripts once per file, and a fast start matters there. So
+  `RX_SAMPLES_HEAD_MB=abc rx trace -e ERROR a.log` logs nothing (trace
+  never reads it), and `RX_LARGE_FILE_MB=abc rx samples a.log.gz
+  --lines=1` logs nothing while a compressed file's lookup has no use
+  for the size; the warning comes with the first read that uses the
+  value.
+
 The minimum of `RX_LARGE_FILE_MB` matters most: the index checkpoint
 step is a fiftieth of it, and at `0` every line became a checkpoint and
 every plain file counted as large. The maxima bound the work and
