@@ -170,7 +170,7 @@ fully indexed chain gives (with `IDX` `-`).
 | 3 | A handle names no chain (fewer than two parts), or its directory does not exist |
 | 4 | A handle's directory is outside `--search-root`, hidden or unreadable |
 | 6 | A chain is invalid (printed first) |
-| 7 | The chain's fingerprint differs from `--fingerprint=` (printed first), or its files kept changing while they were read |
+| 7 | The chain's fingerprint differs from `--fingerprint=` (printed first), or its files kept changing while they were read (a part renamed, replaced, or gone at every attempt, as an active file is between a rotation's rename and the new file) |
 
 With several chains each one that cannot be described is reported on
 stderr and the others are still described; the exit code is the

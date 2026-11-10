@@ -176,10 +176,14 @@ func logChainFailure(handle string, err error) *ExitError {
 		return exitWithError(os.Stderr, ExitAccessDenied, "%s", err.Error())
 	case errors.Is(err, logchain.ErrNotAChain):
 		return exitWithError(os.Stderr, ExitFileNotFound, "not a log chain (fewer than two parts): %s", handle)
-	case errors.Is(err, fs.ErrNotExist):
-		return exitWithError(os.Stderr, ExitFileNotFound, "directory not found: %s", handle)
+	// INVARIANT: a changed part is tested before a missing path: a part
+	// that vanished at every attempt carries the not-exist error of its
+	// file, and the chain is one that kept changing (exit 7), not a
+	// missing directory.
 	case errors.Is(err, logchain.ErrPartChanged):
 		return exitWithError(os.Stderr, ExitChainChanged, "the files of the chain kept changing while they were read: %s", handle)
+	case errors.Is(err, fs.ErrNotExist):
+		return exitWithError(os.Stderr, ExitFileNotFound, "directory not found: %s", handle)
 	}
 	return openFailure(handle, err)
 }
