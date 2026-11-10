@@ -306,12 +306,20 @@ func logChainStatus(changed bool, sent, current string) int {
 }
 
 // logChainError is the answer to a handle GET /v1/logs/chain cannot
-// describe: 400 for a handle that ends in no name, 403 outside the
-// roots or into a hidden entry (as GET /v1/tree), 404 when it names no
-// chain or its directory does not exist, and 500 when the chain's files
-// kept changing for every attempt to read them.
+// describe: 500 when its client went away (the cancel), 400 for a handle
+// that ends in no name, 403 outside the roots or into a hidden entry (as
+// GET /v1/tree), 404 when it names no chain or its directory does not
+// exist, and 500 when the chain's files kept changing for every attempt
+// to read them.
+//
+// The cancel is a server error on purpose: nobody reads the answer, and
+// the request log reports a server error written after the client left
+// as 499 (reportedStatus), as for every other route; a client error
+// would be logged and counted as a refusal.
 func logChainError(path string, err error) huma.StatusError {
 	switch {
+	case errors.Is(err, context.Canceled):
+		return ErrInternal(err.Error())
 	case errors.Is(err, logchain.ErrInvalidHandle):
 		return ErrBadRequest(fmt.Sprintf("%s: %s", err.Error(), path))
 	case errors.Is(err, logchain.ErrNotAChain):

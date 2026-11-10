@@ -120,6 +120,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `error` in the route's request counter. Before, the trace without a
   pattern counted as `internal_error`, and a refused query was not
   counted at all. The answers are unchanged (`422`).
+- A `GET /v1/logs/chain` or `POST /v1/logs/index` whose client goes away
+  while the chain is described is logged and counted `499`
+  (`rx_http_responses_total{status_code="499"}`), as on every other
+  route. Before, it was answered `403` with `context canceled`, so the
+  log and the counter showed a refusal that never happened.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

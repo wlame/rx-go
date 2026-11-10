@@ -275,7 +275,7 @@ lists the chain again and answers `409` with the current description.
 | `404 Not Found` | The handle names fewer than two parts, or its directory does not exist |
 | `409 Conflict` | The body is the current description: `fingerprint` differs from it, or a part was replaced while the request read it |
 | `422 Unprocessable Entity` | `path` is missing, or `fingerprint` is not 16 hex digits |
-| `500 Internal Server Error` | The chain's files kept changing on every attempt to read them (three) |
+| `500 Internal Server Error` | The chain's files kept changing on every attempt to read them (three); or the client went away while the chain was described, an answer nobody reads, which the server's log and `rx_http_responses_total` record as `499` |
 
 ## Examples
 

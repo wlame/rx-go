@@ -139,7 +139,7 @@ that task's `cli_command`; the task's `result` gives the same
 | `404 Not Found` | The handle names fewer than two parts, or its directory does not exist |
 | `409 Conflict` | The body is the current description (as `GET /v1/logs/chain` gives it): `fingerprint` differs from it, or a part was replaced while the request read it. No task starts |
 | `422 Unprocessable Entity` | `path` is missing, or `fingerprint` is not 16 hex digits |
-| `500 Internal Server Error` | The chain's files kept changing on every attempt to read them (three) |
+| `500 Internal Server Error` | The chain's files kept changing on every attempt to read them (three); or the client went away while the chain was described, an answer nobody reads, which the server's log and `rx_http_responses_total` record as `499` |
 | `503 Service Unavailable` | No task runs for the chain, and none can start: 128 chains' index tasks run or wait already. No task started; ask again once one of them has ended. The header `Retry-After: 5` gives the seconds to wait before asking again |
 
 ## Examples
