@@ -150,7 +150,6 @@ func createCompressTask(s *Server, req rxtypes.CompressRequest) (*postCompressOu
 	// etc.) marks the task Failed without bringing down the HTTP
 	// server..
 	mgr := s.cfg.TaskManager
-	logger := s.cfg.Logger
 	job := compressJob{
 		InputPath:        validated,
 		OutputPath:       output,
@@ -164,7 +163,9 @@ func createCompressTask(s *Server, req rxtypes.CompressRequest) (*postCompressOu
 	// The task knows its command from the start, so GET /v1/tasks/{id}
 	// carries it while the task runs, as it does for an index task.
 	mgr.SetCLICommand(taskID, job.CLICommand)
-	go runDetached(mgr, taskID, "compress", logger, func() {
+	// The client task queue runs the work now when a slot is free, else
+	// keeps it queued until a running task ends (clientTaskSlots).
+	s.clientTasks.submit(taskID, "compress", func() {
 		runCompressTask(mgr, taskID, job)
 	})
 

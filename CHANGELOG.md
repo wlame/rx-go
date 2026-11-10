@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx serve` runs at most `RX_MAX_INDEX_BUILDS` (2 by default) of the
+  index and compress tasks that `POST /v1/index` and `POST /v1/compress`
+  start at once. Before, every such request started its task at once, so
+  a client that posted 50 paths set 50 builds or compressions going
+  together. A request is still answered `200` with its task `queued`; a
+  task past the limit stays `queued`, holding no goroutine, and starts
+  when a running one ends, in the order the tasks were created. A queued
+  task over a directory that `DELETE /v1/tasks/{id}` cancels ends
+  `cancelled` at once and never runs, and a queued task never starts once
+  the server has stopped. These tasks have slots of their own, as many as
+  the samples builds have, so queued client tasks never make a
+  `GET /v1/samples` lookup wait behind them.
 - `rx serve` checks every integer and zone `RX_*` setting once as it
   starts and writes the `invalid_setting` record of each bad value then,
   in the order of the settings table; a request that reads the value

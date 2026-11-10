@@ -299,6 +299,13 @@ body:
 `GET /v1/tasks/{id}` until `status == "completed"` or `status ==
 "failed"`. See [api/endpoints/tasks](../api/endpoints/tasks.md).
 
+At most `RX_MAX_INDEX_BUILDS` (2 by default) of these tasks run at
+once. A task past the limit stays `queued`, holding no goroutine, and
+starts when a running one ends, in the order the tasks were created; a
+queued task never starts once the server has stopped. Post four large
+files with the default and two tasks read `running` while the other two
+read `queued`; all four complete.
+
 One task per path at a time, whatever the operation: while an index
 task runs for a file, a second index request for it *and* a compress
 request for it get `409 Conflict`, and the other way round. A compress

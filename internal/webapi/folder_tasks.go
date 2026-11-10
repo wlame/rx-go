@@ -142,9 +142,11 @@ func (s *Server) startIndexFolder(req rxtypes.IndexRequest, dir paths.Pinned) (*
 		// file with the same cause without probing again.
 		CheckStorable: sync.OnceValue(index.CheckStorable),
 	}}
-	// Go note: the goroutine outlives this request; runDetached turns a
-	// panic in it into a failed task instead of a crashed server.
-	go runDetached(mgr, taskID, indexOperation, s.cfg.Logger, func() {
+	// The client task queue runs the work now when a slot is free, else
+	// keeps it queued (a DELETE then ends it cancelled at once). Its
+	// goroutine outlives this request; runDetached turns a panic in it
+	// into a failed task instead of a crashed server.
+	s.clientTasks.submit(taskID, indexOperation, func() {
 		// Go note: a deferred call runs when the function returns, on
 		// every path, a panic included; Stopped ends a cancelling task
 		// only once its worker has really stopped.

@@ -383,7 +383,11 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    answers `202` with the task after that, any other waits for the build.
    At most `RX_MAX_INDEX_BUILDS` of these builds run at once; later ones
    wait as `queued` tasks in a queue of at most 256, with no goroutine
-   until a slot frees. `POST /v1/index` builds are outside the limit.
+   until a slot frees. The index and compress tasks of `POST /v1/index`
+   and `POST /v1/compress` have a queue of their own with as many slots
+   (`internal/webapi/client_task_slots.go`): at most
+   `RX_MAX_INDEX_BUILDS` run, the others wait `queued` with no
+   goroutine, in creation order.
 
    The log chain routes keep the same rules. `GET /v1/logs/chain` reads
    each frozen part's stored index and the head and tail of the active

@@ -84,6 +84,9 @@ func registerTaskHandlers(s *Server, api huma.API) {
 		case err != nil:
 			return nil, ErrTaskConflict(fmt.Sprintf("Task %s cannot be cancelled: %v", in.TaskID, err), in.TaskID)
 		}
+		// A task over a directory still queued for a slot has no worker
+		// to stop: it leaves the queue and ends cancelled now.
+		s.clientTasks.withdraw(in.TaskID)
 		task, ok := mgr.Get(in.TaskID)
 		if !ok {
 			return nil, ErrNotFound(fmt.Sprintf("Task not found: %s", in.TaskID))

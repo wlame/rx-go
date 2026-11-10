@@ -194,7 +194,9 @@ queued | running → cancelled                  (a findings task over one file, 
 queued | running → cancelling → cancelled     (a task over a directory, by DELETE, then its worker's stop)
 ```
 
-- `queued` is the initial state right after the POST returns; a
+- `queued` is the initial state right after the POST returns; an index
+  or compress task stays `queued` while `RX_MAX_INDEX_BUILDS` others run,
+  and starts when one ends, in the order the tasks were created; a
   findings task stays `queued` while it waits for the scan queue
   (`RX_MAX_SIGNATURE_SCANS`) or for a scan of the same file
 - `running` once the background goroutine calls `MarkRunning`; a
@@ -303,7 +305,9 @@ joined the same scan sees it `cancelled` and may start it again; a new
 directory, an index or a findings one, as
 [Tasks over a directory](#tasks-over-a-directory) says: that answer
 shows `cancelling`, and the task ends `cancelled` once its worker has
-stopped.
+stopped; a task over a directory still `queued` for a slot
+(`RX_MAX_INDEX_BUILDS`) has no worker, ends `cancelled` at once, which
+the answer shows, and never runs.
 
 ```bash
 curl -s -X DELETE 'http://127.0.0.1:7777/v1/tasks/440cb10b-c583-42ca-9283-840f514c8bd4'

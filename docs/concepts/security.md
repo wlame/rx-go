@@ -873,7 +873,11 @@ happens at all.
   half the queue to lookups. At most 128 chains' index tasks run or
   wait at once (a request for another pending chain answers `503`, or
   names no task), and a build's end wakes one waiting chain, not all
-  of them.
+  of them. The index and compress tasks that `POST /v1/index` and
+  `POST /v1/compress` start are bounded the same way, in a queue of
+  their own: at most `RX_MAX_INDEX_BUILDS` run at once and the others
+  wait `queued`, holding no goroutine, so a client that posts many paths
+  cannot set a build or a compression going on each at once.
 - **Exposure to an untrusted network** — there is no TLS, and the
   optional token travels in clear text. This is the scope decision at
   the top of the page, not a bug. Put `rx` behind a perimeter.

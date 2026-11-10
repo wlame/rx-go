@@ -83,7 +83,9 @@ type Config struct {
 
 	// MaxIndexBuilds is how many line-index builds that GET /v1/samples
 	// and the index tasks of log chains start run at once; later ones
-	// wait in a queue. Zero takes RX_MAX_INDEX_BUILDS, or 2
+	// wait in a queue. The index and compress tasks of POST /v1/index and
+	// POST /v1/compress have a queue of their own with as many slots
+	// (clientTaskSlots). Zero takes RX_MAX_INDEX_BUILDS, or 2
 	// (config.MaxIndexBuilds).
 	MaxIndexBuilds int
 
@@ -108,6 +110,11 @@ type Config struct {
 	// Go note: a pointer, because 0 is a value the setting accepts ("off")
 	// and so cannot also mean "not set" the way a zero MaxIndexBuilds does.
 	TreeRefreshSeconds *int
+
+	// clientTaskGate, when set (tests only), is called on the worker of
+	// each index or compress task of a client after the task is marked
+	// running and before its work (clientTaskSlots.gate).
+	clientTaskGate func(taskID string)
 
 	// buildSamplesIndex builds and stores the index a samples lookup
 	// waits for; samples.BuildIndex unless a test replaces it. Set here,
@@ -159,6 +166,10 @@ type Server struct {
 	// builds go through samplesIndex.
 	chainIndex *chainIndexTasks
 
+	// clientTasks runs the index and compress tasks of POST /v1/index
+	// and POST /v1/compress, at most Config.MaxIndexBuilds at once.
+	clientTasks *clientTaskSlots
+
 	// scanPlaces holds one value per queued or running findings task:
 	// at most Config.maxUnfinishedScans (maxUnfinishedScans) of them.
 	scanPlaces chan struct{}
@@ -209,6 +220,8 @@ func NewServer(cfg Config) *Server {
 		samplesIndex: newSamplesIndexBuilds(cfg.TaskManager, cfg.Logger, cfg.buildSamplesIndex, cfg.MaxIndexBuilds),
 	}
 	s.chainIndex = newChainIndexTasks(cfg.TaskManager, cfg.Logger, s.samplesIndex)
+	s.clientTasks = newClientTaskSlots(cfg.TaskManager, cfg.Logger, cfg.MaxIndexBuilds)
+	s.clientTasks.gate = cfg.clientTaskGate
 	s.scanPlaces = make(chan struct{}, cfg.maxUnfinishedScans)
 
 	// Schemas huma cannot reflect from the Go types; they must be in
@@ -425,7 +438,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			slog.String("err", httpErr.Error()))
 	}
 
-	// Backends.
+	// Backends. No queued client task starts once the server has
+	// stopped.
+	s.clientTasks.close()
 	if s.cfg.TaskManager != nil {
 		s.cfg.TaskManager.Stop()
 	}

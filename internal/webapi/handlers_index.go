@@ -184,17 +184,15 @@ func createIndexTask(s *Server, req rxtypes.IndexRequest) (*postIndexOutput, err
 	taskStatus := string(task.Status)
 	taskStarted := task.StartedAt
 
-	// Launch background goroutine. Detached from the request lifetime —
-	// a client disconnect cannot cancel the job (matches Python's
-	// asyncio.create_task semantics).
-	//
-	// runDetached wraps the work in a panic-recovery boundary so a
-	// malformed input that triggers a runtime panic inside index.Build
-	// (or any downstream helper) marks the task Failed instead of
-	// crashing the whole server..
+	// Hand the work to the client task queue: it runs now when a slot is
+	// free, else stays queued until a running task ends. Detached from
+	// the request lifetime — a client disconnect cannot cancel the job
+	// (matches Python's asyncio.create_task semantics). The queue runs
+	// it through runDetached, so a runtime panic inside index.Build (or
+	// any downstream helper) marks the task Failed instead of crashing
+	// the whole server.
 	mgr := s.cfg.TaskManager
-	logger := s.cfg.Logger
-	go runDetached(mgr, taskID, "index", logger, func() {
+	s.clientTasks.submit(taskID, indexOperation, func() {
 		runIndexTask(mgr, taskID, validated, req)
 	})
 
