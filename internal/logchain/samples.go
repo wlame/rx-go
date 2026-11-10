@@ -661,7 +661,8 @@ func (s *sampler) readPieces(ctx context.Context, space lineSpace, k int, wanted
 	}
 	// Each read may hold what the answer has room for still; the
 	// answer then counts its pieces (take), a line that two keys share
-	// once per key, as the answer holds it.
+	// once per key, as the answer holds it. A read that passes the
+	// remainder is refused in the answer's terms (answerTotals).
 	req.MaxLines, req.MaxBytes = remaining(s.req.MaxLines, s.lines), remaining64(s.req.MaxBytes, s.bytes)
 	if space.global {
 		req.Earlier = s.earlierOf(k)
@@ -669,7 +670,7 @@ func (s *sampler) readPieces(ctx context.Context, space lineSpace, k int, wanted
 	part := s.d.Candidate.Parts[s.d.Order[k]]
 	resp, err := s.read(ctx, part, req)
 	if err != nil {
-		return nil, err
+		return nil, s.answerTotals(err)
 	}
 	out := make([]*rxtypes.ChainPiece, len(wanted))
 	for i, p := range wanted {
@@ -733,12 +734,40 @@ func (s *sampler) take(p rxtypes.ChainPiece) error {
 		s.bytes += int64(len(line))
 	}
 	if s.req.MaxLines > 0 && s.lines > s.req.MaxLines {
-		return fmt.Errorf("%w: the answer reached %d lines, more than the %d allowed", samples.ErrTooManyLines, s.lines, s.req.MaxLines)
+		return &samples.LimitError{Kind: samples.ErrTooManyLines, Reached: int64(s.lines), Limit: int64(s.req.MaxLines)}
 	}
 	if s.req.MaxBytes > 0 && s.bytes > s.req.MaxBytes {
-		return fmt.Errorf("%w: the answer reached %d bytes of line text, more than the %d allowed", samples.ErrTooManyBytes, s.bytes, s.req.MaxBytes)
+		return &samples.LimitError{Kind: samples.ErrTooManyBytes, Reached: s.bytes, Limit: s.req.MaxBytes}
 	}
 	return nil
+}
+
+// answerTotals words a part's refusal of its read past the remainder of
+// a limit for the whole answer: what the answer held before the read
+// plus the part's own count, against the configured limit. The part was
+// read with the remainder as its limit, so its own words would name a
+// count of a few lines against a limit of one or two. Every other error
+// is returned as it is.
+//
+// Lines are counted one at a time, so the answer passes its line limit
+// at line limit+1, as one file's refusal words it. The sum is one more
+// when the answer was already full: the remainder is at least 1
+// (remaining), so the part's read let one line past it. Bytes are
+// counted a line at a time, so their sum is the answer's count at the
+// line refused.
+func (s *sampler) answerTotals(err error) error {
+	var refused *samples.LimitError
+	if !errors.As(err, &refused) {
+		return err
+	}
+	switch refused.Kind {
+	case samples.ErrTooManyLines:
+		limit := int64(s.req.MaxLines)
+		return &samples.LimitError{Kind: refused.Kind, Reached: min(int64(s.lines)+refused.Reached, limit+1), Limit: limit}
+	case samples.ErrTooManyBytes:
+		return &samples.LimitError{Kind: refused.Kind, Reached: s.bytes + refused.Reached, Limit: s.req.MaxBytes}
+	}
+	return err
 }
 
 // remaining is what is left of limit after used (0: no limit), at least

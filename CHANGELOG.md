@@ -125,6 +125,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`rx_http_responses_total{status_code="499"}`), as on every other
   route. Before, it was answered `403` with `context canceled`, so the
   log and the counter showed a refusal that never happened.
+- `GET /v1/logs/samples` refused past `RX_SAMPLES_MAX_LINES` or
+  `RX_SAMPLES_MAX_BYTES` names the whole answer's count and the
+  configured limit, wherever the answer passed it. With
+  `RX_SAMPLES_MAX_LINES=1000`, a chain whose oldest part has 998 lines
+  and `lines=1-1002` is refused with `the answer reached 1001 lines, more
+  than the 1000 allowed`, where it said `the answer reached 3 lines, more
+  than the 2 allowed`: the later part's own count against what was left
+  of the limit.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

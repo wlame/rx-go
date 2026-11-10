@@ -165,7 +165,14 @@ which still builds and stores the parts' indexes.
 
 `RX_SAMPLES_MAX_LINES` and `RX_SAMPLES_MAX_BYTES` bound the whole
 answer, summed over its keys and pieces; each part's read is limited to
-what the answer has room for still. Over them, `400`.
+what the answer has room for still. Over them, `400`, whose `detail`
+names the whole answer's count and the configured limit, whichever part
+the answer passed it in. With `RX_SAMPLES_MAX_LINES=1000`, a chain whose
+oldest part has 998 lines and `lines=1-1002`:
+
+```json
+{ "detail": "too many lines for one samples answer: the answer reached 1001 lines, more than the 1000 allowed; RX_SAMPLES_MAX_LINES sets the limit: ask for fewer positions, shorter ranges or less context" }
+```
 
 ## Response
 

@@ -53,6 +53,32 @@ var ErrTooManyLines = errors.New("too many lines for one samples answer")
 // more bytes of line text than Request.MaxBytes.
 var ErrTooManyBytes = errors.New("too many bytes for one samples answer")
 
+// limitWords is how a refusal past each limit names its count, keyed by
+// the limit's error.
+var limitWords = map[error]string{
+	ErrTooManyLines: "%w: the answer reached %d lines, more than the %d allowed",
+	ErrTooManyBytes: "%w: the answer reached %d bytes of line text, more than the %d allowed",
+}
+
+// LimitError is the refusal of an answer that passed one of its limits:
+// Kind is ErrTooManyLines or ErrTooManyBytes, Reached the answer's count
+// at the line refused, Limit the limit it passed. errors.Is finds Kind
+// through it.
+type LimitError struct {
+	Kind    error
+	Reached int64
+	Limit   int64
+}
+
+// Error words the refusal by its kind (limitWords).
+func (e *LimitError) Error() string {
+	return fmt.Errorf(limitWords[e.Kind], e.Kind, e.Reached, e.Limit).Error()
+}
+
+// Unwrap returns the limit's error, so errors.Is(err, ErrTooManyLines)
+// holds for a refusal past the line limit.
+func (e *LimitError) Unwrap() error { return e.Kind }
+
 // lineBudget counts the lines an answer holds, and the bytes of their
 // text, against two limits; a limit of 0 is none.
 type lineBudget struct {
@@ -67,10 +93,10 @@ func (b *lineBudget) take(textBytes int64) error {
 	b.lines++
 	b.bytes += textBytes
 	if b.lineLimit > 0 && b.lines > b.lineLimit {
-		return fmt.Errorf("%w: the answer reached %d lines, more than the %d allowed", ErrTooManyLines, b.lines, b.lineLimit)
+		return &LimitError{Kind: ErrTooManyLines, Reached: int64(b.lines), Limit: int64(b.lineLimit)}
 	}
 	if b.byteLimit > 0 && b.bytes > b.byteLimit {
-		return fmt.Errorf("%w: the answer reached %d bytes of line text, more than the %d allowed", ErrTooManyBytes, b.bytes, b.byteLimit)
+		return &LimitError{Kind: ErrTooManyBytes, Reached: b.bytes, Limit: b.byteLimit}
 	}
 	return nil
 }
