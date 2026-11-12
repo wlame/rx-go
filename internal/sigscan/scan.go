@@ -157,7 +157,7 @@ func scanFile(ctx context.Context, file trace.SearchFile, sigs []*signatures.Sig
 	case kind.IsSeekable():
 		m, err = s.runSeekable(ctx, r, kind.Table)
 	case kind.IsCompressed():
-		m, err = s.runStream(ctx, r, size, kind.Format)
+		m, err = s.runStream(ctx, r, size, kind.Format, path)
 	default:
 		m, err = s.runPlain(ctx, r, size)
 	}
@@ -577,11 +577,11 @@ func mergeInOrder(ctx context.Context, results <-chan outcome, ended <-chan deco
 //   - the workers walk batches and send results;
 //   - this goroutine merges in batch order and gives each batch's
 //     buffer back to the decoder.
-func (s *scanRun) runStream(ctx context.Context, r io.ReaderAt, size int64, format compression.Format) (*merger, error) {
+func (s *scanRun) runStream(ctx context.Context, r io.ReaderAt, size int64, format compression.Format, path string) (*merger, error) {
 	counter, _ := r.(*countingReaderAt)
 	// filetext.Open reads r by position and never closes it; scanFile
 	// closes the file once the scan is over.
-	rc, err := filetext.Open(r, size, format)
+	rc, err := filetext.OpenNamed(r, size, format, path)
 	if err != nil {
 		return nil, err
 	}

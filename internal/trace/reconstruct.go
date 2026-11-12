@@ -345,7 +345,7 @@ func openReconstructSource(req ReconstructRequest, firstOffset int64) (*reconstr
 		}
 		// filetext.Open reads f by position and never closes it: the
 		// source's close releases the decoder, then closes f.
-		dec, dErr := filetext.Open(f, info.Size(), format)
+		dec, dErr := filetext.OpenNamed(f, info.Size(), format, req.Source.Path())
 		if dErr != nil {
 			_ = f.Close()
 			return nil, fmt.Errorf("reconstruct: decompress %s: %w", req.Source.Path(), dErr)

@@ -240,7 +240,7 @@ func buildText(
 	// position through readFile: every read checks the build's context
 	// first and moves its progress. filetext.Open never closes the file;
 	// Build closes it.
-	text, err := filetext.Open(opts.readFile(src.file), info.Size(), src.kind.Format)
+	text, err := filetext.OpenNamed(opts.readFile(src.file), info.Size(), src.kind.Format, sourcePath)
 	if err != nil {
 		return nil, fmt.Errorf("decompress %s: %w", sourcePath, err)
 	}

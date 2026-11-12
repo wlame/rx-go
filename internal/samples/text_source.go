@@ -167,7 +167,7 @@ func (s streamedText) openAt(offset int64) (*textCursor, error) {
 		return nil, err
 	}
 	// The decompressor owns f from here: closing it closes f too.
-	dec, err := decompressorFor(f, s.format)
+	dec, err := decompressorFor(f, s.format, s.src.Path())
 	if err != nil {
 		_ = f.Close()
 		return nil, err
@@ -188,7 +188,7 @@ func (s streamedText) openAt(offset int64) (*textCursor, error) {
 // seekable.ErrDamagedFrame naming the frame, as trace and index report
 // it, rather than as a zstd stream error. Every other format is read
 // through filetext.Open, which reads f by position and never closes it.
-func decompressorFor(f readSeekCloser, format compression.Format) (io.ReadCloser, error) {
+func decompressorFor(f readSeekCloser, format compression.Format, path string) (io.ReadCloser, error) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -204,7 +204,7 @@ func decompressorFor(f readSeekCloser, format compression.Format) (io.ReadCloser
 			return f.Close()
 		}}, nil
 	}
-	text, err := filetext.Open(f, info.Size(), format)
+	text, err := filetext.OpenNamed(f, info.Size(), format, path)
 	if err != nil {
 		return nil, err
 	}

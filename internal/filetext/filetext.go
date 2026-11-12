@@ -19,6 +19,8 @@ package filetext
 import (
 	"errors"
 	"io"
+	"log/slog"
+	"sync"
 
 	"github.com/wlame/rx-go/internal/compression"
 	"github.com/wlame/rx-go/internal/journal"
@@ -81,6 +83,88 @@ func Open(r io.ReaderAt, size int64, format compression.Format) (*Text, error) {
 		return nil, err
 	}
 	return &Text{reader: dec, decoder: dec}, nil
+}
+
+// OpenNamed is Open for a file opened as path, which the warning about
+// bytes after a gzip or bzip2 file's last member or stream names: the
+// text of such a file ends with its last complete member, and once a
+// read reaches the ignored bytes one record is logged, once per path and
+// size in a process (a command that reads a file's text twice, such as
+// an index build and then the lookup, warns once):
+//
+//	WARN compressed_trailing_data_ignored path=… format=gzip offset=N bytes=M
+//
+// offset is where the ignored bytes start in the file and bytes how many
+// there are. Every command opens a file's text here, so every command
+// reads the same text and the warning is the one sign of the bytes.
+// Open, which names no path, logs nothing: a probe of the file's kind
+// uses it.
+func OpenNamed(r io.ReaderAt, size int64, format compression.Format, path string) (*Text, error) {
+	text, err := Open(r, size, format)
+	if err != nil {
+		return nil, err
+	}
+	if format == compression.FormatGzip || format == compression.FormatBz2 {
+		text.reader = &noting{inner: text.reader, path: path, size: max(size, 0), format: format}
+	}
+	return text, nil
+}
+
+// noting is a decoder's text that logs the trailing-bytes warning once
+// the decoder has noted them.
+type noting struct {
+	inner  io.Reader
+	path   string
+	size   int64
+	format compression.Format
+	// noted is set once this text has passed its note on.
+	noted bool
+}
+
+// Read reads the decoder's text and warns once its decoder stopped at
+// trailing bytes.
+func (n *noting) Read(p []byte) (int, error) {
+	got, err := n.inner.Read(p)
+	if !n.noted {
+		if at, ok := compression.TrailingAt(n.inner); ok {
+			n.noted = true
+			warnTrailingOnce(n.path, n.format, at, n.size)
+		}
+	}
+	return got, err
+}
+
+// trailingWarned holds the files warned about in this process, by the
+// path they were opened with and their size.
+var trailingWarned = struct {
+	sync.Mutex
+	seen map[trailingKey]struct{}
+}{seen: map[trailingKey]struct{}{}}
+
+// trailingKey names one file for the warning: its path and size.
+type trailingKey struct {
+	path string
+	size int64
+}
+
+// warnTrailingOnce logs the warning for the file path of size bytes,
+// whose ignored bytes start at at, unless this process has logged it for
+// that path and size already.
+func warnTrailingOnce(path string, format compression.Format, at, size int64) {
+	key := trailingKey{path: path, size: size}
+	trailingWarned.Lock()
+	_, seen := trailingWarned.seen[key]
+	trailingWarned.seen[key] = struct{}{}
+	trailingWarned.Unlock()
+	if seen {
+		return
+	}
+	slog.Default().Warn("compressed_trailing_data_ignored",
+		"path", path,
+		"format", string(format),
+		"offset", at,
+		"bytes", max(size-at, 0),
+	)
 }
 
 // ReadExtent returns how far into the file r (size bytes, stored in

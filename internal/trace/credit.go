@@ -507,7 +507,7 @@ func feedLinesFromSource(w io.Writer, req creditRequest, refs []lineRef) error {
 	}
 
 	// filetext.Open reads f by position and never closes it.
-	text, err := filetext.Open(f, info.Size(), kind.Format)
+	text, err := filetext.OpenNamed(f, info.Size(), kind.Format, source.Path())
 	if err != nil {
 		return fmt.Errorf("read the matched lines of %s again: %w", source.Path(), err)
 	}

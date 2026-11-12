@@ -1,13 +1,13 @@
 package compression
 
 import (
-	"compress/bzip2"
-	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
 
 	"github.com/klauspost/compress/zstd"
+
+	"github.com/wlame/rx-go/internal/compression/bzip2"
 )
 
 // NewReader returns an io.ReadCloser that decompresses `src` according
@@ -57,7 +57,9 @@ import (
 func NewReader(src io.ReadCloser, format Format) (io.ReadCloser, error) {
 	switch format {
 	case FormatGzip:
-		r, err := gzip.NewReader(src)
+		// The members are read one after another; bytes after the last
+		// one that are not a member are ignored and noted (TrailingAt).
+		r, err := newGzipMembers(src)
 		if err != nil {
 			// Caller retains src on init failure so THEY can close it.
 			// Do NOT close src here — the caller's defer handles it.
@@ -65,10 +67,10 @@ func NewReader(src io.ReadCloser, format Format) (io.ReadCloser, error) {
 		}
 		return &chainCloser{wrapped: r, src: src}, nil
 	case FormatBz2:
-		// compress/bzip2.NewReader returns an io.Reader (no Close) and
-		// doesn't report init errors — malformed data surfaces during
-		// Read. Use closeFn to chain src-close into the wrapper.
-		return &chainCloser{wrapped: io.NopCloser(bzip2.NewReader(src)), src: src}, nil
+		// The bzip2 reader (Go's, with bytes after the last stream that
+		// are not a stream ignored and noted) doesn't report init
+		// errors — malformed data surfaces during Read.
+		return &chainCloser{wrapped: bzip2ReadCloser{bzip2.NewReader(src)}, src: src}, nil
 	case FormatZstd, FormatSeekableZstd:
 		// klauspost/compress's zstd.NewReader decodes both standard
 		// zstd streams and seekable-zstd files — the "skippable frames"

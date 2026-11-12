@@ -99,6 +99,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A gzip file with bytes after its last member, or a bzip2 file with
+  bytes after its last stream (a line appended to the file, zero
+  padding), is read as GNU gzip and bzip2 read it: the text of the
+  members, then one warning, `WARN compressed_trailing_data_ignored
+  path=… format=gzip offset=N bytes=M`, logged once per file in a
+  process. Every command answers from that text: `rx samples
+  --lines=-1` prints the last line and exits 0, `rx trace` no longer
+  names the file in `skipped_files`, `GET /v1/samples` answers `200`,
+  and `rx index` builds the file's index. The bytes were read as the
+  header of another member: `samples` exited 1 (`unexpected EOF`,
+  `gzip: invalid header`), `trace` kept the matches but named the file
+  as not searched in full, and the index build failed, so every lookup
+  read the file from its start. A member or stream that starts with
+  its magic bytes and is cut short or damaged is still an error.
 - A directory walk without `--search-root` skips a symbolic link whose
   target passes through a hidden entry (`logs/hid.log -> .hidden.log`),
   listing it in `skipped_files` with the reason `symlink leads into a

@@ -156,7 +156,7 @@ func ProcessCompressed(
 		return nil, nil, time.Since(start), fmt.Errorf("stat %s: %w", source.Path(), err)
 	}
 	// filetext.Open reads src by position and never closes it.
-	dec, err := filetext.Open(src, info.Size(), format)
+	dec, err := filetext.OpenNamed(src, info.Size(), format, source.Path())
 	if err != nil {
 		return nil, nil, time.Since(start), fmt.Errorf("%w: %s (%v)",
 			ErrUnsupportedCompression, format, err)

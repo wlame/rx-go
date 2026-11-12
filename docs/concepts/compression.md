@@ -276,6 +276,33 @@ time rx compress /var/log/audit-2026-03.log --workers=4 --frame-size=4M
 
 The output is the same whatever the worker count.
 
+## Bytes after the end of a gzip or bzip2 file
+
+A gzip file holds one or more members, and a bzip2 file one or more
+streams; rx reads them one after another as one text. When the bytes
+after a member (or stream) do not start another one, rx reads them as
+GNU gzip and bzip2 do: the text ends with the last complete member,
+the bytes are ignored, and one warning goes to the log, for example
+
+```
+WARN compressed_trailing_data_ignored path=app.log.gz format=gzip offset=4096 bytes=512
+```
+
+`offset` is where the ignored bytes start in the file and `bytes` is
+how many there are. Such bytes are common: zero padding left by a crash
+on a preallocated file, or a line appended to a compressed log. Every
+command (`trace`, `samples`, `index`, `time-range`, `scan`, `compress`,
+`logs`) and every HTTP route answers from the same text, the file is
+not listed in `skipped_files`, and its line index is built as for any
+other file. The warning is logged once per file (by its path and size)
+in a process, when a read reaches the ignored bytes; a lookup that an
+index answers without reading to the end of the text logs none.
+
+Bytes after a member start another member when they start with the
+gzip magic (`1f 8b`); for bzip2, when they start with `BZh` and a level
+digit from `1` to `9`. A member or stream that starts this way and is
+cut short or damaged is a read error, as any other damaged member is.
+
 ## Trace on compressed files
 
 `rx trace` can scan compressed files:

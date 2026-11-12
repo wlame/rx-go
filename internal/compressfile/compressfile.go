@@ -210,7 +210,7 @@ func Compress(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("stat input: %w", err)
 	}
 	mode := outputMode(info.Mode())
-	text, format, err := openText(src, kind)
+	text, format, err := openText(src, kind, opts.InputPath)
 	if err != nil {
 		return Result{}, err
 	}
@@ -428,7 +428,7 @@ func openPinned(path string) (*os.File, error) {
 //
 // openText owns src: closing the reader it returns closes src, and on
 // an error src is already closed.
-func openText(src *os.File, kind filekind.Kind) (io.ReadCloser, compression.Format, error) {
+func openText(src *os.File, kind filekind.Kind, path string) (io.ReadCloser, compression.Format, error) {
 	info, err := src.Stat()
 	if err != nil {
 		_ = src.Close()
@@ -441,7 +441,7 @@ func openText(src *os.File, kind filekind.Kind) (io.ReadCloser, compression.Form
 	// filetext.Open reads src by position and never closes it, so the
 	// reader returned here closes both: the text's decoder first, then
 	// src. On its error, src is still ours to close.
-	text, err := filetext.Open(src, info.Size(), format)
+	text, err := filetext.OpenNamed(src, info.Size(), format, path)
 	if err != nil {
 		_ = src.Close()
 		return nil, compression.FormatNone, fmt.Errorf("open %s input: %w", format, err)

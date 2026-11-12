@@ -48,6 +48,12 @@ linters:
   exclusions:
     generated: strict
     rules:
+      # Go's own compress/bzip2, copied with one change (see its package
+      # comment); its integer conversions are Go's, kept as they are.
+      - path: internal/compression/bzip2/
+        linters:
+          - gosec
+        text: G115
       - path: _test\.go
         linters:
           - gosec
