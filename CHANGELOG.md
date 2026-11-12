@@ -153,6 +153,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   device and inode, and stays a file of its own when two hard links in
   the directory do. Another encoding of a part named under another case
   of its name is left out, as under its own name.
+- A `GET /v1/trace` whose client goes away while a compressed file is
+  read, or after the search ended and before the answer, is logged and
+  counted `499` and counted `canceled` in `rx_trace_requests_total`.
+  Before, a search whose last file was compressed stopped at the cancel
+  and answered `200` with the matches read so far, logged and counted
+  as a success. A search the cancel cuts short gives no answer wherever
+  it lands: on Ctrl-C or SIGTERM during `rx trace` nothing is printed
+  (exit 5), also when the signal lands while the last file is read;
+  before, the matches read so far of that file could be printed.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

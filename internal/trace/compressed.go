@@ -77,6 +77,12 @@ func journalDamage(path string, text *filetext.Text) error {
 	return &damagedJournalError{path: path, leftOut: report.LeftOut, notReached: report.NotReached}
 }
 
+// compressedSearchStarted, when set, is called once ripgrep has started
+// on a compressed stream and before any of the stream is copied to it.
+// Tests set it to cancel a search at that point, an event rather than a
+// moment; it is nil otherwise.
+var compressedSearchStarted func()
+
 // ProcessCompressed runs the full scan pipeline for a non-seekable
 // compressed file: read file → pure-Go decompressor pipe → rg --json.
 //
@@ -198,6 +204,10 @@ func ProcessCompressed(
 		return nil, nil, time.Since(start), fmt.Errorf("rg start: %w", err)
 	}
 
+	if compressedSearchStarted != nil {
+		compressedSearchStarted()
+	}
+
 	// Goroutine: pump decompressed bytes into rg's stdin. Close stdin
 	// when done so rg knows EOF.
 	copyDone := make(chan error, 1)
@@ -278,6 +288,14 @@ func ProcessCompressed(
 	copyErr := <-copyDone
 
 	elapsed = time.Since(start)
+
+	// A cancel of the caller's context (its client went away, a signal)
+	// ends the search here like every other read: what the stream gave
+	// before it is no answer. The cap's stop cancels only childCtx, so it
+	// never lands here.
+	if err := ctx.Err(); err != nil {
+		return nil, nil, elapsed, err
+	}
 
 	// Classify rg exit codes as in ProcessChunk.
 	if rgWaitErr != nil && !isSubprocessCancelled(rgWaitErr) {

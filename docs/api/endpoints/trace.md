@@ -328,6 +328,11 @@ the match's offset.
 | `500 Internal Server Error` | Engine failure; logged with stack |
 | `503 Service Unavailable` | `ripgrep` not available |
 
+A client that goes away before its answer gets none: the search stops,
+over a compressed file as over a plain one, and the request is logged
+and counted in `rx_http_responses_total` as `499`, and as `canceled` in
+`rx_trace_requests_total` ([Metrics](metrics.md)).
+
 ## Examples
 
 ### Basic scan

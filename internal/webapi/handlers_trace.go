@@ -416,6 +416,13 @@ func registerTraceHandlers(s *Server, api huma.API) {
 			}
 			return nil, ErrInternal(fmt.Sprintf("Internal error: %s", err.Error()))
 		}
+		// A client that left after the engine's last look at the context
+		// gets no answer either: the request ends as cancelled, as when
+		// the engine saw the cancel (a 500 nobody reads, which the request
+		// log and the counters report as 499, recordEndpoint as canceled).
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ErrInternal(fmt.Sprintf("Internal error: %s", ctxErr.Error()))
+		}
 		resp.RequestID = prepared.options.RequestID
 
 		observeTraceDuration(prepared.paths, start)

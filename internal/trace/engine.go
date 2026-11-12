@@ -456,6 +456,12 @@ func (e *Engine) RunResolved(
 				opts.RgExtraArgs, opts.ContextBefore, opts.ContextAfter,
 				remaining,
 			)
+			// INVARIANT: a read the cancel cut short (a client gone, a
+			// signal) ends the search: what it read never becomes part
+			// of an answer, whatever the file and however it is read.
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if perr != nil && !errors.Is(perr, context.Canceled) {
 				// A pattern that does not compile dooms every file, so it
 				// travels up instead of turning into a skipped file.
@@ -527,6 +533,12 @@ func (e *Engine) RunResolved(
 				opts.ContextBefore, opts.ContextAfter,
 				remaining,
 			)
+			// INVARIANT: a read the cancel cut short (a client gone, a
+			// signal) ends the search: what it read never becomes part
+			// of an answer, whatever the file and however it is read.
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if cerr != nil {
 				if errors.Is(cerr, ErrInvalidPattern) {
 					return nil, cerr
@@ -592,6 +604,12 @@ func (e *Engine) RunResolved(
 				opts.ContextBefore, opts.ContextAfter,
 				remaining,
 			)
+			// INVARIANT: a read the cancel cut short (a client gone, a
+			// signal) ends the search: what it read never becomes part
+			// of an answer, whatever the file and however it is read.
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if serr != nil {
 				if errors.Is(serr, ErrInvalidPattern) {
 					return nil, serr
