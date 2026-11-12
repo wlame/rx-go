@@ -107,7 +107,8 @@ func (e *SearchPathError) Unwrap() error { return e.Err }
 // each chain is described once and has one entry, and each file is
 // searched once, under one file id, so each match comes once. A part
 // named on its own as well as through its chain is a part of the
-// chain, whichever comes first. A chain is known again by its
+// chain, whichever comes first, also under another case of its name or
+// of its directory (the same directory entry, entryID). A chain is known again by its
 // directory's device and inode, from the stat the listing or the walk
 // checked the directory with, and by its name (chainKey). A directory
 // without an inode (inode 0, as some filesystems give every one) is
@@ -221,23 +222,29 @@ type searchResolver struct {
 	// placeByID maps the file id of each part searched to its place in
 	// its chain. finish fills it, once the file ids are given.
 	placeByID map[string]partPlace
+	// partHolder maps the directory entry (entryID) of each part a chain
+	// claimed to that chain (an index of chains), the first to list it,
+	// so a file of its own met later as the same entry under another
+	// spelling of its path is planned as that part (planAsAPart).
+	partHolder map[entryID]int
 }
 
 // newSearchResolver is the resolver of one search, with its maps made.
 func newSearchResolver(req SearchRequest) *searchResolver {
 	return &searchResolver{
-		req:       req,
-		partOf:    map[int]partPlace{},
-		files:     map[string]classified{},
-		dirs:      map[string]*listedDir{},
-		resolved:  map[string]bool{},
-		chainKeys: map[string]*searchChain{},
-		planned:   map[string]plannedFile{},
-		ownAt:     map[entryID][]string{},
-		ownPaths:  map[string][]ownPath{},
-		withdrawn: map[int]bool{},
-		unnamed:   map[int]bool{},
-		placeByID: map[string]partPlace{},
+		req:        req,
+		partOf:     map[int]partPlace{},
+		files:      map[string]classified{},
+		dirs:       map[string]*listedDir{},
+		resolved:   map[string]bool{},
+		chainKeys:  map[string]*searchChain{},
+		planned:    map[string]plannedFile{},
+		ownAt:      map[entryID][]string{},
+		ownPaths:   map[string][]ownPath{},
+		withdrawn:  map[int]bool{},
+		unnamed:    map[int]bool{},
+		placeByID:  map[string]partPlace{},
+		partHolder: map[entryID]int{},
 	}
 }
 
@@ -1004,17 +1011,22 @@ func (r *searchResolver) addChain(ctx context.Context, c Candidate, byName map[s
 		// A part the listing could not read was classified with its
 		// error (r.classify, which Group asked), so addFile skips it with
 		// that error's reason, once.
-		slot, ok := r.addFile(part.File)
+		entry := partEntryID(c, part)
+		slot, ok := r.addPartFile(part.File, entry)
 		// INVARIANT: a file is a part of one chain at most, the first to
 		// claim it, so each of its matches is placed once. A file
-		// planned on its own before (a part's own path named first, or a
-		// link to it named on its own) is claimed by its chain, in the
-		// slot it already has.
+		// planned on its own before (a part's own path named first, a
+		// link to it named on its own, or the same entry under another
+		// spelling of its path) is claimed by its chain, in the slot it
+		// already has.
 		if _, claimed := r.partOf[slot]; ok && !claimed {
 			ch.slots = append(ch.slots, slot)
 			r.partOf[slot] = partPlace{chain: chainIndex, order: order}
 		}
-		if entry := partEntryID(c, part); entry.known() {
+		if entry.known() {
+			if _, held := r.partHolder[entry]; !held {
+				r.partHolder[entry] = chainIndex
+			}
 			ch.partKeys[entry] = fileKey(part.File)
 		}
 		r.skipOtherEncodings(c, part, byName)
@@ -1096,6 +1108,22 @@ func (r *searchResolver) planAsPartOf(holder *searchChain, src paths.Pinned, ent
 		}
 	}
 	return true
+}
+
+// planAsAPart reports whether src, a file of its own whose directory
+// entry is entry, is the same entry holding the same file as a part of
+// a chain added before (its directory or its name spelled in another
+// case on a case-insensitive disk); its path is then planned as that
+// part (planAsPartOf).
+func (r *searchResolver) planAsAPart(src paths.Pinned, entry entryID) bool {
+	if !entry.known() {
+		return false
+	}
+	holder, held := r.partHolder[entry]
+	if !held {
+		return false
+	}
+	return r.planAsPartOf(r.chains[holder], src, entry)
 }
 
 // chainReachedAgain reports whether c, a chain in a directory without
@@ -1186,7 +1214,11 @@ func (r *searchResolver) addNamedFile(p string, pinned paths.Pinned) error {
 // stat p's pin recorded. It is the zero entryID, so p is known by its
 // path alone, when the directory was not listed, or when the listing's
 // entry of that name is not the file p's pin leads to (the directory or
-// the entry changed between the two looks).
+// the entry changed between the two looks). A name the listing does not
+// hold is another spelling of one of its names (another case on a
+// case-insensitive disk): the entry is the one the listing holds for
+// p's file (onlyEntryHolding), under its listed name, and the zero
+// entryID when none or two (two hard links) hold it.
 func (r *searchResolver) namedEntry(p string, pinned paths.Pinned) entryID {
 	dir, name, err := splitHandle(p)
 	if err != nil {
@@ -1196,10 +1228,37 @@ func (r *searchResolver) namedEntry(p string, pinned paths.Pinned) entryID {
 	if !ok || listed.err != nil {
 		return entryID{}
 	}
-	if e, ok := listed.byName[name]; !ok || !os.SameFile(e.Info, pinned.Info()) {
+	e, listedName := listed.byName[name]
+	switch {
+	case listedName && !os.SameFile(e.Info, pinned.Info()):
 		return entryID{}
+	case !listedName:
+		// A name the listing does not hold, which still led to a file,
+		// was found by the file system under another spelling (another
+		// case of it on a case-insensitive disk): its entry is the one
+		// entry of the listing holding the file p's pin leads to.
+		var found bool
+		if e, found = onlyEntryHolding(listed.entries, pinned.Info()); !found {
+			return entryID{}
+		}
 	}
-	return entryIdentity(listed.info, name, pinned.Info())
+	return entryIdentity(listed.info, e.Name, pinned.Info())
+}
+
+// onlyEntryHolding is the one entry of entries whose file is info's (the
+// same device and inode), and false when none is or when two are (two
+// hard links in one directory), since nothing then tells which one a
+// name reached.
+func onlyEntryHolding(entries []Entry, info os.FileInfo) (Entry, bool) {
+	var only Entry
+	holding := 0
+	for _, e := range entries {
+		if e.Info != nil && os.SameFile(e.Info, info) {
+			only = e
+			holding++
+		}
+	}
+	return only, holding == 1
 }
 
 // addFile adds a file to the search, in the order called, and returns
@@ -1220,6 +1279,37 @@ func (r *searchResolver) addFile(src paths.Pinned) (slot int, ok bool) {
 	return slot, ok
 }
 
+// addPartFile adds a part of a chain to the search, as addFile does; a
+// file planned on its own before as the same entry (entry) holding the
+// same file, under another spelling of its path, keeps what it got then
+// and the part's path is planned as that file.
+//
+// SECURITY: the comparison is by the stats the pins recorded, never by a
+// new look-up of either path.
+func (r *searchResolver) addPartFile(src paths.Pinned, entry entryID) (slot int, ok bool) {
+	key := fileKey(src)
+	if _, seen := r.planned[key]; !seen {
+		if planned, found := r.plannedOnItsOwn(entry); found {
+			r.planned[key] = planned
+		}
+	}
+	return r.addFile(src)
+}
+
+// plannedOnItsOwn is what the search made of the first file of its own
+// planned as entry, and false when there is none.
+func (r *searchResolver) plannedOnItsOwn(entry entryID) (plannedFile, bool) {
+	if !entry.known() {
+		return plannedFile{}, false
+	}
+	for _, key := range r.ownAt[entry] {
+		if planned, seen := r.planned[key]; seen {
+			return planned, true
+		}
+	}
+	return plannedFile{}, false
+}
+
 // addOwnFile adds a file of its own to the search: one named on its
 // own, one a walk lists outside any chain, a file of a chain of more
 // than MaxParts parts, or a part of a chain whose key another holds.
@@ -1234,15 +1324,21 @@ func (r *searchResolver) addFile(src paths.Pinned) (slot int, ok bool) {
 // never decided here: the chain that names it as an encoding may come
 // later, and the answer must not depend on that order.
 //
-// A part of a chain goes to addFile instead: a chain is searched with
-// every part it describes, whatever other file one of them is.
+// A file that is the same entry holding the same file as a part of a
+// chain added before is planned as that part (planAsAPart) rather than
+// added again. A part of a chain goes to addPartFile instead: a chain is
+// searched with every part it describes, whatever other file one of
+// them is.
 func (r *searchResolver) addOwnFile(src paths.Pinned, entry entryID) {
 	key := fileKey(src)
 	if _, seen := r.planned[key]; !seen && entry.known() {
 		r.ownAt[entry] = append(r.ownAt[entry], key)
 	}
+	isAPart := r.planAsAPart(src, entry)
 	r.ownPaths[key] = append(r.ownPaths[key], ownPath{path: src.Path(), entry: entry})
-	r.addFile(src)
+	if !isAPart {
+		r.addFile(src)
+	}
 }
 
 // fileKey names the file a pin leads to by its path with every link

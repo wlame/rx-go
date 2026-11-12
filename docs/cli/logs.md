@@ -379,7 +379,8 @@ pattern in square brackets before the text. Context (`--samples`,
 crosses a part's edge. Another encoding of a part (`syslog.3` beside
 `syslog.3.gz`) is listed under `Files skipped:` as `duplicate_part`,
 also when it is named on its own beside its chain (under its own path,
-through a link to it, or under another spelling of its directory), and
+through a link to it, under another spelling of its directory, or under
+another case of its name on a case-insensitive disk), and
 is never searched, so each of its lines is printed once, in the chain.
 A hard link of it named on its own elsewhere is another file, searched
 on its own: where rx cannot tell whether two paths are one file, it
@@ -388,7 +389,9 @@ matches. An invalid chain is still searched and is
 named on stderr. What the paths reach more than once (a path given
 twice, a directory and a chain or a part in it, a link to a directory,
 a directory under another case on a case-insensitive disk or through a
-bind mount) is searched once, each match printed once and in its chain.
+bind mount, a part named under another case of its directory or of its
+name, as `rx logs trace ERROR syslog SYSLOG.1` names `syslog.1`) is
+searched once, each match printed once and in its chain.
 
 `rx logs trace` never waits for background work, and never reads a
 part to describe its chain: each chain is described from its parts'

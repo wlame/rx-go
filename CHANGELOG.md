@@ -141,6 +141,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   logs samples` is unchanged: it reads every part's text to describe the
   chain, so such a part makes the chain invalid there (exit 6,
   `unreadable`) before any line is read.
+- On a case-insensitive disk, `rx logs trace` and `GET /v1/logs/trace`
+  search a part of a chain once when it is also named on its own under
+  another case of its name or of its directory (`rx logs trace ERROR
+  syslog SYSLOG.1`, where `syslog.1` is a part of `syslog`): each of its
+  matches comes once, in the chain. The file was searched twice, once
+  as the part and once as a file of its own, so its matches and the
+  count doubled. The part is known by its directory entry (the
+  directory's device and inode, the entry's name, the file's stat); a
+  name the directory does not list is the one entry holding the same
+  device and inode, and stays a file of its own when two hard links in
+  the directory do. Another encoding of a part named under another case
+  of its name is left out, as under its own name.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

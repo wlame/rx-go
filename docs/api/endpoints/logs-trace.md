@@ -64,11 +64,15 @@ file, by its whole stat), each other file is searched once under one
 file id (a file is the same when its path with every link resolved
 is), and so each match comes once. A part's own path named beside its
 chain's handle or directory is a part of that chain, whichever comes
-first. Another encoding of a part named beside its chain (`syslog.3.gz`
+first, also under another spelling of its directory or, on a
+case-insensitive disk, another case of its name (`SYSLOG.1` beside
+`syslog`, whose chain reads `syslog.1`): a name its directory does not
+list is the one entry of the directory holding the same device and
+inode. Another encoding of a part named beside its chain (`syslog.3.gz`
 beside the handle `syslog`, whose chain reads `syslog.3`) is skipped
 with `duplicate_part` and never searched, whichever comes first, under
 its own path, through a link to it, or under another spelling of its
-directory, so each of its lines comes once, from the part the chain
+directory or another case of its name, so each of its lines comes once, from the part the chain
 reads; it is named once in `skipped_files`, under the path its chain
 lists it by. A path the request or a walk reaches that is that file
 under another name (a link to the encoding elsewhere, or the file the
@@ -87,9 +91,12 @@ cannot tell whether two paths are one file, it searches both, so a line
 may come twice but is never left out. Two hard links are two files: a
 hard link of another encoding named on its own in another directory, or
 under another name, is searched as a file of its own, with `chain`
-null. A file of its own, and a part's own path named on its own, are
-known by their paths alone: one file named under two case spellings of
-its directory is searched under each.
+null. A name its directory does not list that two hard links in the
+directory share a device and inode with is searched as a file of its
+own, since nothing tells which of them it reached. A file of its own
+that is no part of a chain is known by its path alone: one such file
+named under two case spellings of its directory is searched under
+each.
 
 ## The order of the search
 
