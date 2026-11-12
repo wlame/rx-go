@@ -81,6 +81,13 @@ func (g *gzipMembers) Read(p []byte) (int, error) {
 	if err != io.EOF {
 		return n, err
 	}
+	if n > 0 {
+		// The member's last bytes: hand them out now and look past the
+		// member on the next Read (compress/gzip gives io.EOF again),
+		// so a reader that stops at the end of the text never reads the
+		// bytes after it.
+		return n, nil
+	}
 	follows, err := g.memberFollows()
 	if err != nil {
 		return n, err

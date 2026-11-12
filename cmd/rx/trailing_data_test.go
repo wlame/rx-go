@@ -119,6 +119,32 @@ func TestTrailingData_EveryCommandReadsTheMembersAndWarnsOnce(t *testing.T) {
 	}
 }
 
+// After rx index, a samples lookup answers as it did cold; the index
+// says where the text ends, so the lookup reads no further and logs
+// nothing.
+func TestTrailingData_AnIndexedLookupAnswersTheSameAndLogsNothing(t *testing.T) {
+	dir, _, _ := trailingCase(t)
+	for _, name := range []string{"t.log.gz", "t.log.bz2"} {
+		cache := []string{"RX_CACHE_DIR=" + t.TempDir()}
+		args := []string{"samples", name, "--lines=2,-1", "--context=0", "--json"}
+		_, cold, _ := runRxIn(t, dir, cache, args...)
+		if code, _, stderr := runRxIn(t, dir, cache, "index", "--threshold=0", name); code != 0 {
+			t.Fatalf("%s index: exit %d: %s", name, code, stderr)
+		}
+		code, warm, stderr := runRxIn(t, dir, cache, args...)
+		if code != 0 || stderr != "" {
+			t.Errorf("%s indexed samples: exit %d, stderr %q; want 0 and nothing", name, code, stderr)
+		}
+		var before, after struct {
+			Samples json.RawMessage `json:"samples"`
+		}
+		if json.Unmarshal([]byte(cold), &before) != nil || json.Unmarshal([]byte(warm), &after) != nil ||
+			!bytes.Equal(before.Samples, after.Samples) || len(before.Samples) == 0 {
+			t.Errorf("%s: samples cold %s, indexed %s", name, before.Samples, after.Samples)
+		}
+	}
+}
+
 // equalLines reports whether two lists of lines are equal.
 func equalLines(a, b []string) bool {
 	return strings.Join(a, "\n") == strings.Join(b, "\n") && len(a) == len(b)
