@@ -169,7 +169,7 @@ func (e *earlierParts) endsWithLineBreak(ctx context.Context, j int) (bool, erro
 	case errors.Is(err, samples.ErrReadLimit):
 		return false, nil
 	case err != nil:
-		return false, err
+		return false, noteTooLarge(e.s.partOf(j), err)
 	}
 	e.s.chargeEdgeRead(j, textLen)
 	return ends, nil

@@ -133,6 +133,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   than the 1000 allowed`, where it said `the answer reached 3 lines, more
   than the 2 allowed`: the later part's own count against what was left
   of the limit.
+- `GET /v1/logs/samples` refusing a part it cannot decompress within
+  128 MiB names that part, in the chain's directory as the request gave
+  it: `decompressing it needs more than 128 MiB at once: …:
+  /logs/app.log.2.zst` for `path=/logs/app.log`, where it named the chain
+  (`…: /logs/app.log`) and left the operator to guess which part. `rx
+  logs samples` is unchanged: it reads every part's text to describe the
+  chain, so such a part makes the chain invalid there (exit 6,
+  `unreadable`) before any line is read.
 - The `Error:` line no longer changes the first letter of a file name.
   `rx compress b.log b.log.gz` says `Error: Both b.log and b.log.gz would
   be compressed to b.log.zst; …`, where it said `Error: B.log and

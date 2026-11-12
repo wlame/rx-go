@@ -100,6 +100,20 @@ type QueryScope struct {
 	Last Request
 }
 
+// LastFileError is the error of ResolveQueries's read of QueryScope.Last,
+// the file that holds the text's last timestamped line, so a caller
+// reading several files can tell which one failed. Its text is the
+// read's own; errors.Is and errors.As see through it.
+type LastFileError struct {
+	Err error
+}
+
+// Error returns the read's own words.
+func (e *LastFileError) Error() string { return e.Err.Error() }
+
+// Unwrap returns the read's error.
+func (e *LastFileError) Unwrap() error { return e.Err }
+
 // ResolveQueries parses and resolves time queries once for several
 // files read as one text, the parts of a log chain, the way a timestamps
 // request resolves them for one file (resolveTimestamps).
@@ -190,7 +204,7 @@ func (t *fileTimes) textContext(req Request, kind filekind.Kind, queries []times
 	if last == nil {
 		var err error
 		if last, err = lastInstantOf(req.context(), scope.Last); err != nil {
-			return c, err
+			return c, &LastFileError{Err: err}
 		}
 	}
 	if last != nil {

@@ -422,9 +422,10 @@ func (s *sampler) readCount(ctx context.Context, k int) (int64, error) {
 		return 0, err
 	}
 	req.Lines = []samples.OffsetOrRange{{Start: -1}}
-	resp, err := s.read(ctx, s.d.Candidate.Parts[s.d.Order[k]], req)
+	part := s.d.Candidate.Parts[s.d.Order[k]]
+	resp, err := s.read(ctx, part, req)
 	if err != nil {
-		return 0, err
+		return 0, noteTooLarge(part, err)
 	}
 	// The one key is the line -1 names, at least 1; it holds a line
 	// exactly when the part has one.
@@ -670,7 +671,7 @@ func (s *sampler) readPieces(ctx context.Context, space lineSpace, k int, wanted
 	part := s.d.Candidate.Parts[s.d.Order[k]]
 	resp, err := s.read(ctx, part, req)
 	if err != nil {
-		return nil, s.answerTotals(err)
+		return nil, noteTooLarge(part, s.answerTotals(err))
 	}
 	out := make([]*rxtypes.ChainPiece, len(wanted))
 	for i, p := range wanted {
@@ -705,6 +706,11 @@ func (s *sampler) newPiece(space lineSpace, p piece, lines []string, stamps []*i
 	return piece
 }
 
+// partOf is the part listed as Response.Parts[k].
+func (s *sampler) partOf(k int) Part {
+	return s.d.Candidate.Parts[s.d.Order[k]]
+}
+
 // partRequest is the samples request every read of Response.Parts[k]
 // starts from: the part's pin, its kind (decided once per call), the
 // description's zone and the request's index loader.
@@ -714,7 +720,7 @@ func (s *sampler) partRequest(k int) (samples.Request, error) {
 	if !ok {
 		var err error
 		if kind, err = samples.Classify(samples.Request{Source: part.File}); err != nil {
-			return samples.Request{}, fmt.Errorf("%s: %w", part.Name, err)
+			return samples.Request{}, &partError{part: part.Name, err: err}
 		}
 		s.kinds[k] = kind
 	}

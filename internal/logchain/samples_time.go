@@ -38,7 +38,7 @@ func (s *sampler) timeWindows(ctx context.Context, space lineSpace) ([]window, e
 		FirstMs: s.d.Response.FirstMs, LastMs: s.d.Response.LastMs, Last: last,
 	})
 	if err != nil {
-		return nil, err
+		return nil, noteTimeQueryTooLarge(s.partOf(space.spans[0].part), s.partOf(space.spans[len(space.spans)-1].part), err)
 	}
 	var bounds []samples.TimeBound
 	for _, q := range queries {
@@ -214,9 +214,10 @@ func (s *sampler) searchSpanOnce(ctx context.Context, sp span, bounds []samples.
 		req.Timestamps = append(req.Timestamps, key)
 		req.TimeBounds[key] = bounds[b]
 	}
-	resp, err := s.read(ctx, s.d.Candidate.Parts[s.d.Order[sp.part]], req)
+	part := s.d.Candidate.Parts[s.d.Order[sp.part]]
+	resp, err := s.read(ctx, part, req)
 	if err != nil {
-		return nil, err
+		return nil, noteTooLarge(part, err)
 	}
 	lines := make([]int64, len(which))
 	for i, key := range req.Timestamps {

@@ -424,6 +424,21 @@ func (c *chainParts) read(ctx context.Context, part logchain.Part, req samples.R
 	return out.resp, nil
 }
 
+// refusedPath is the path a refusal for size names: the part, as the
+// request would name it (the handle's directory as the request gave it,
+// joined with the part's name), or the handle when part is "".
+//
+// SECURITY: the part is named through the request's own words, never by
+// the path the sandbox resolved, which may be a link's target.
+func refusedPath(handle, part string) string {
+	if part == "" {
+		return handle
+	}
+	// A handle ends with the chain's name; what is before its last "/"
+	// (that "/" included) is the chain's directory, empty for a bare name.
+	return handle[:strings.LastIndexByte(handle, '/')+1] + part
+}
+
 // logSamplesError is the answer to a chain samples request that failed
 // while it read the parts: 202 for a part build that outlasted the
 // limit, 409 with the current description for a part that changed
@@ -452,7 +467,8 @@ func (s *Server) logSamplesError(ctx context.Context, in *logSamplesInput, opts 
 	case errors.Is(err, logchain.ErrNotAPart), errors.Is(err, logchain.ErrSamplesRequest), samples.IsUsageError(err):
 		return nil, ErrBadRequest(err.Error())
 	case errors.Is(err, compression.ErrTooLargeToDecode):
-		return nil, ErrBadRequest(fmt.Sprintf("%s: %s", compression.TooLargeToDecodeReason, in.Path))
+		return nil, ErrBadRequest(fmt.Sprintf("%s: %s", compression.TooLargeToDecodeReason,
+			refusedPath(in.Path, logchain.RefusedPart(err))))
 	}
 	return nil, ErrInternal(err.Error())
 }

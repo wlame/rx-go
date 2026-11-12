@@ -222,7 +222,7 @@ oldest part has 998 lines and `lines=1-1002`:
 |---:|---|
 | `200 OK` | The answer |
 | `202 Accepted` | Only with `Prefer: respond-async`: the chain's index task, or a part's index build, did not end within `RX_SAMPLES_WAIT_SECONDS`. The body is that task, with the header `Preference-Applied: respond-async`; poll [`GET /v1/tasks/{id}`](tasks.md), then ask again |
-| `400 Bad Request` | Neither or both of `lines` and `timestamps`; `part` without `lines` or not the bare name of a part of the chain; a bad lines spec, time or `file_tz`; more than 1,000 times; an answer over `RX_SAMPLES_MAX_LINES` or `RX_SAMPLES_MAX_BYTES`; a part rx refuses to decompress (a zstd frame's window or an xz block's dictionary above 128 MiB) |
+| `400 Bad Request` | Neither or both of `lines` and `timestamps`; `part` without `lines` or not the bare name of a part of the chain; a bad lines spec, time or `file_tz`; more than 1,000 times; an answer over `RX_SAMPLES_MAX_LINES` or `RX_SAMPLES_MAX_BYTES`; a part rx refuses to decompress (a zstd frame's window or an xz block's dictionary above 128 MiB), whose `detail` names the part: `decompressing it needs more than 128 MiB at once: …: /var/log/syslog.2.zst` |
 | `401 Unauthorized` | The server sets `RX_API_TOKEN` and the request has no valid `Authorization: Bearer` header ([Authentication](../index.md#authentication)) |
 | `403 Forbidden` | The handle's directory is outside `--search-root`, or hidden |
 | `404 Not Found` | The handle names fewer than two parts, or its directory does not exist |
