@@ -58,6 +58,14 @@ See [concepts/caching](concepts/caching.md).
 
 See [concepts/chunking](concepts/chunking.md).
 
+## Compressed files
+
+| Variable | Default | Description |
+|---|---|---|
+| `RX_ZSTD_CHECK_BLOCKS` | `false` | Whether each zstd block is checked beyond what a plain zstd decoder checks before its text is used: the "safe" reading of a damaged zstd file. rx-go's decoder always makes these checks (a block's Huffman-coded literals, and its sizes against the frame's window), so every zstd stream, seekable frame and zstd value of a journal is read as with the variable on, whatever its value: a damaged block is refused and the file is listed as damaged. The variable is accepted, read by the boolean grammar below, and changes nothing here; a value outside the grammar is the default, with no warning. Healthy files answer the same either way. |
+
+See [concepts/compression](concepts/compression.md).
+
 ## Long lines
 
 | Variable | Default | Description |
@@ -262,7 +270,7 @@ answer `422` for any other word where a variable keeps its default: see
 
 Every boolean variable (`RX_HIDDEN`, `RX_NO_INDEX`, `RX_MASK_SECRETS`,
 `RX_ALLOW_INTERNAL_HOOKS`, `RX_HOOK_STRICT_IP_ONLY`,
-`RX_DISABLE_CUSTOM_HOOKS`) follows one rule. These values are true:
+`RX_DISABLE_CUSTOM_HOOKS`, `RX_ZSTD_CHECK_BLOCKS`) follows one rule. These values are true:
 
 ```text
 true, yes, 1, on

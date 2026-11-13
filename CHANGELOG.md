@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RX_ZSTD_CHECK_BLOCKS` is documented (`docs/configuration.md`,
+  "Compressed files"): it says whether each zstd block is checked beyond
+  what a plain zstd decoder checks. rx-go's decoder always makes these
+  checks, so rx-go reads every zstd file as with the variable on,
+  whatever its value; a word outside the boolean grammar is the default,
+  with no warning, as for every boolean variable.
 - `rx signatures check` warns of a user signature whose `long-line`
   window is above 1000: `costly long-line window: 5000 compares each
   line with 10,000 neighbor lengths; above 1000 the scan slows with the
