@@ -39,7 +39,10 @@ The task writes the input's text, exactly as
 bzip2, xz or plain zstd input is decompressed on the fly, and a
 systemd journal is rendered as its text, so the output traces like the
 decompressed file (a journal `system.journal` gets `system.journal.zst`), and `decompressed_size` in the
-result is the size of that text. A directory (`<input>: is a
+result is the size of that text. A damaged journal's copy holds the
+entries rx can read, the task completes, and the server log gets one
+`journal_damaged` warning with the counts of the entries left out and
+not reached, the record a trace of the journal writes. A directory (`<input>: is a
 directory`), an input whose text is not text (a
 compressed tar archive, a binary file, UTF-16), a seekable zstd input without `"force": true`, and an
 output path that is the input file are refused with `400` before a

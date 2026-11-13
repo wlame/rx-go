@@ -33,6 +33,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -235,6 +236,7 @@ func Compress(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	logJournalDamage(text, opts.InputPath)
 	return Result{
 		InputFormat:      format,
 		CompressedSize:   size,
@@ -446,7 +448,38 @@ func openText(src *os.File, kind filekind.Kind, path string) (io.ReadCloser, com
 		_ = src.Close()
 		return nil, compression.FormatNone, fmt.Errorf("open %s input: %w", format, err)
 	}
-	return readCloser{Reader: text, Closer: textAndFile{text: text, file: src}}, format, nil
+	return decodedText{readCloser: readCloser{Reader: text, Closer: textAndFile{text: text, file: src}}, text: text}, format, nil
+}
+
+// decodedText is the text openText returns for a compressed file or a
+// journal: it keeps the decoded text, so a journal reader's report can be
+// read once the encoder has read the text to its end.
+type decodedText struct {
+	readCloser
+	text *filetext.Text
+}
+
+// logJournalDamage logs the journal_damaged record trace writes for the
+// journal named path, when text is a journal's text read to its end whose
+// reader left entries out or did not reach them: the copy holds the
+// entries the reader shows, and the record is the one sign of the
+// others. It logs nothing for any other text and for a whole journal.
+func logJournalDamage(text io.Reader, path string) {
+	// Go note: text.(decodedText) is a type assertion: ok is false for the
+	// plain file's reader, which holds no decoded text.
+	decoded, ok := text.(decodedText)
+	if !ok {
+		return
+	}
+	report, ok := decoded.text.JournalReport()
+	if !ok || !report.Damaged() {
+		return
+	}
+	slog.Default().Warn("journal_damaged",
+		"path", path,
+		"left_out", report.LeftOut,
+		"not_reached", report.NotReached,
+	)
 }
 
 // readCloser joins a reader with what closing it takes.

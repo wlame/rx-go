@@ -99,6 +99,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rx compress` and `POST /v1/compress` of a damaged systemd journal log
+  one `journal_damaged` warning once the copy is written, the record
+  `rx trace` writes for the journal (`WARN journal_damaged
+  path=damaged.journal left_out=3 not_reached=0`), on stderr or in the
+  server's log. The copy, which holds the entries rx can read, and the
+  exit code are unchanged; the copy was written with no word of the
+  entries it lacks.
 - A search of a systemd journal that a `--max-results` cap stops names
   the damage its read met (`rx trace`, `GET /v1/trace`, and the journals
   of a directory or a chain): the file in `skipped_files` with `not

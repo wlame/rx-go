@@ -54,7 +54,10 @@ wrote demo.journal.zst (3619 bytes → 773 bytes, 4.68x) in 1 frames
 
 The 3,619 bytes are the size of the text, not of the journal file; see
 [Journal files](../concepts/journal-files.md). Entries rx cannot read
-are not in the text, so they are not in the output.
+are not in the text, so they are not in the output; a damaged journal's
+copy is still written (exit 0), and one warning on stderr names the
+damage with the counts `rx trace` gives:
+`WARN journal_damaged path=damaged.journal left_out=3 not_reached=0`.
 
 The default output name is the input's name with its compression
 suffix (`.gz`, `.gzip`, `.bz2`, `.bzip2`, `.xz`, `.zst`, `.zstd`, in any
