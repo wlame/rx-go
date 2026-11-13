@@ -243,7 +243,12 @@ app.log:4-6  python-traceback  traceback · high
   numbered, `:` after a finding's own line and `-` after a line asked
   for around it.
 - A finding longer than 20 lines prints 20 and the command for the rest:
-  `… 380 more lines: rx samples app.log --lines=24-403`.
+  `… 380 more lines: rx samples app.log --lines=24-403`. A path that
+  holds a control byte, or a byte that is not UTF-8, is written there as
+  a `$'…'` word with escapes
+  (`rx samples $'a\x1b[31m.log' --lines=24-403`), which bash and zsh read
+  back as the file's name; in the place line it is escaped
+  (`a\x1b[31m.log:4-403`).
 - `--color` colours the place, and the id and level by level (info
   grey, low blue, medium yellow, high red, critical bright red).
 

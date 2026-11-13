@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -493,6 +494,38 @@ func TestTraceSignatures_HumanOutputOfALongBlock(t *testing.T) {
 	}
 	if strings.Contains(out, "LINE 24 inside") {
 		t.Errorf("output prints line 24:\n%s", out)
+	}
+}
+
+// A file name holding an escape sequence and a bell: the hint's command
+// is an ANSI-C word, so the output holds no control byte, and a shell
+// reads the word back as the name.
+func TestTraceSignatures_AFileNameWithControlBytesIsAnANSICWordInTheHint(t *testing.T) {
+	withTraceSignatures(t)
+	var b strings.Builder
+	b.WriteString("LINE 1\nLINE 2\nLINE 3\nBEGIN block\n")
+	for n := 5; n <= 42; n++ {
+		fmt.Fprintf(&b, "LINE %d inside\n", n)
+	}
+	b.WriteString("END block\nLINE 44\n")
+	dir := t.TempDir()
+	path := writeText(t, dir, "a\x1b[31m\x07.log", b.String())
+	out, err := runTraceCmd(t, "--signatures=big-block", "--no-color", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(out, "\x1b\x07") {
+		t.Errorf("a control byte reached the output: %q", out)
+	}
+	word := "$'" + strings.ReplaceAll(dir, `'`, `\'`) + `/a\x1b[31m\x07.log'`
+	if want := "  … 20 more lines: rx samples " + word + " --lines=24-43\n"; !strings.Contains(out, want) {
+		t.Errorf("output lacks %q:\n%q", want, out)
+	}
+	// A shell is what the hint is for: bash reads the printed word, which
+	// QuotePrintable made from the test's own path.
+	readBack, err := exec.Command("bash", "-c", "printf %s "+word).Output()
+	if err != nil || string(readBack) != path {
+		t.Errorf("bash reads %q back as %q (%v), want %q", word, readBack, err, path)
 	}
 }
 

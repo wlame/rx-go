@@ -150,6 +150,11 @@ func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Fi
 
 // samplesCommand is the `rx samples` command that prints lines first to
 // last of path, the path quoted for a shell.
+//
+// SECURITY: a path holding a control byte is written as an ANSI-C word
+// ($'a\x1b[31m.log', QuotePrintable): the line drives no terminal, as
+// every other path of the findings output does not (Printable), and the
+// command still names the file.
 func samplesCommand(path string, first, last int64) string {
-	return fmt.Sprintf("rx samples %s --lines=%d-%d", Quote(path), first, last)
+	return fmt.Sprintf("rx samples %s --lines=%d-%d", QuotePrintable(path), first, last)
 }

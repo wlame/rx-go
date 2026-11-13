@@ -99,6 +99,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `rx samples` command the human findings output prints for a
+  finding longer than 20 lines (and for one whose text the budget left
+  out) writes a file name that holds a control byte, or a byte that is
+  not UTF-8, as an ANSI-C word,
+  `rx samples $'a\x1b[31m.log' --lines=24-403`, which bash and zsh read
+  back as the name. It printed the name's bytes inside single quotes, so
+  an escape sequence in a file name drove the terminal on that line,
+  where every other line of the output shows it escaped.
 - `rx signatures check` lists every bad entry of a signature's `tags`,
   `links` and `keywords`, one error each, and so do the Errors of
   `rx signatures` and the `errors` of `GET /v1/signatures`. A signature
