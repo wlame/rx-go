@@ -2,7 +2,6 @@ package filekind
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"runtime"
 	"testing"
@@ -37,11 +36,9 @@ func largeFrameText() []byte {
 // zstd stream with the same single-segment frame.
 func largeFrameFiles(t *testing.T, text []byte) map[string][]byte {
 	t.Helper()
-	var rxEncoded bytes.Buffer
-	enc := seekable.NewEncoder(seekable.EncoderConfig{FrameSize: len(text), Workers: 1})
-	if _, err := enc.Encode(context.Background(), bytes.NewReader(text), int64(len(text)), &rxEncoded); err != nil {
-		t.Fatalf("encode: %v", err)
-	}
+	// One frame of all the text, as another writer may make it: rx's own
+	// encoder ends a frame within the limit.
+	rxEncoded := bytes.NewBuffer(seekablefile.Encode(t, [][]byte{text}))
 	singleSegment, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithSingleSegment(true))
 	if err != nil {
 		t.Fatalf("zstd: %v", err)

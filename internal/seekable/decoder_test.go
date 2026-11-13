@@ -235,7 +235,9 @@ func TestReadSeekTable_DoesNotUseATableWithAFrameAboveTheLimit(t *testing.T) {
 		return out.Bytes()
 	}
 
-	oneFrame := encode(len(text))
+	// One frame of all the text, as another writer may make it: rx's own
+	// encoder ends a frame within the limit.
+	oneFrame := oneFrameFile(t, text)
 	_, err := ReadSeekTable(bytes.NewReader(oneFrame), int64(len(oneFrame)))
 	if !errors.Is(err, ErrFrameTooLargeToHold) || errors.Is(err, ErrSeekTableMismatch) {
 		t.Errorf("one %d MiB frame: err = %v; want ErrFrameTooLargeToHold only", len(text)>>20, err)

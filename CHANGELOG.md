@@ -107,6 +107,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rx compress --frame-size=128M` (and `POST /v1/compress` with
+  `frame_size` 128M) no longer writes a frame of more than 128 MiB of
+  text when its last line runs past the 128 MiB: the frame ends at its
+  last line break within them, so rx reads the file by its seek table
+  instead of as one zstd stream (`seek_table_unused`). The text is the
+  same; the frames of such a file differ. A line longer than 128 MiB is
+  still one frame of its own.
 - The human output of `rx trace --signatures` ends a line of a finding,
   or a line asked for around it, that `RX_MAX_LINE_TEXT_BYTES` cut with
   ` [line truncated]`, as it already ended a cut match line. It printed

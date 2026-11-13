@@ -17,7 +17,6 @@ import (
 	"github.com/wlame/rx-go/internal/compression"
 	"github.com/wlame/rx-go/internal/index"
 	"github.com/wlame/rx-go/internal/samples"
-	"github.com/wlame/rx-go/internal/seekable"
 	"github.com/wlame/rx-go/internal/testutil/samplesanswer"
 	"github.com/wlame/rx-go/internal/testutil/seekablefile"
 	"github.com/wlame/rx-go/internal/testutil/xzfile"
@@ -90,11 +89,9 @@ func TestTraceSamplesAndIndexReadAFrameAboveTheLimitAsAStream(t *testing.T) {
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
 	text := overLimitText()
 	lineCount := int64(bytes.Count(text, []byte{'\n'}))
-	var encoded bytes.Buffer
-	enc := seekable.NewEncoder(seekable.EncoderConfig{FrameSize: len(text), Workers: 1})
-	if _, err := enc.Encode(context.Background(), bytes.NewReader(text), int64(len(text)), &encoded); err != nil {
-		t.Fatalf("encode: %v", err)
-	}
+	// One frame of all the text, as another writer may make it: rx's own
+	// encoder ends a frame within the limit.
+	encoded := bytes.NewBuffer(seekablefile.Encode(t, [][]byte{text}))
 	path := writeFixture(t, "one-large-frame.log.zst", encoded.Bytes())
 	t.Logf("%d bytes on disk hold %d MiB of text in one frame", encoded.Len(), len(text)>>20)
 
@@ -139,11 +136,9 @@ func TestSamplesOfAFrameAboveTheLimitAgreeColdIndexedAndWithThePlainCopy(t *test
 	t.Setenv("RX_CACHE_DIR", t.TempDir())
 	text := overLimitText()
 	lineCount := int64(bytes.Count(text, []byte{'\n'}))
-	var encoded bytes.Buffer
-	enc := seekable.NewEncoder(seekable.EncoderConfig{FrameSize: len(text), Workers: 1})
-	if _, err := enc.Encode(context.Background(), bytes.NewReader(text), int64(len(text)), &encoded); err != nil {
-		t.Fatalf("encode: %v", err)
-	}
+	// One frame of all the text, as another writer may make it: rx's own
+	// encoder ends a frame within the limit.
+	encoded := bytes.NewBuffer(seekablefile.Encode(t, [][]byte{text}))
 	stored := writeFixture(t, "one-large-frame.log.zst", encoded.Bytes())
 	plain := writeFixture(t, "one-large-frame.log", text)
 	// Each answer is a lines request and an offsets request, one mode

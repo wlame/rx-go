@@ -2,7 +2,6 @@ package webapi
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -13,7 +12,6 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/wlame/rx-go/internal/paths"
-	"github.com/wlame/rx-go/internal/seekable"
 	"github.com/wlame/rx-go/internal/testutil/seekablefile"
 	"github.com/wlame/rx-go/internal/testutil/xzfile"
 )
@@ -28,11 +26,9 @@ func largeFrameDir(t *testing.T) string {
 	line := []byte("2031-12-17 07:00:00.000 INFO same line again\n")
 	text := bytes.Repeat(line, frameBytes/len(line))
 
-	var rxEncoded bytes.Buffer
-	enc := seekable.NewEncoder(seekable.EncoderConfig{FrameSize: len(text), Workers: 1})
-	if _, err := enc.Encode(context.Background(), bytes.NewReader(text), int64(len(text)), &rxEncoded); err != nil {
-		t.Fatalf("encode: %v", err)
-	}
+	// One frame of all the text, as another writer may make it: rx's own
+	// encoder ends a frame within the limit.
+	rxEncoded := bytes.NewBuffer(seekablefile.Encode(t, [][]byte{text}))
 	dir := t.TempDir()
 	files := map[string][]byte{
 		"rx-encoded.zst":     rxEncoded.Bytes(),

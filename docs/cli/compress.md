@@ -171,7 +171,12 @@ with `--frame-size must be at least 1 byte`, and `--frame-size=2G` exits
 2 with `--frame-size must be at most 128 MiB, got 2G`. A frame is held
 whole in memory while it is compressed, and a file with frames above
 128 MiB could only be read as one plain zstd stream, without its seek
-table. `--workers=0` or a negative count exits 2 with `--workers must be
+table. So a frame never holds more than 128 MiB of text when a line
+break lets it end there: a frame that would run on past 128 MiB to the
+end of its line ends at its last line break within the 128 MiB instead,
+and the rest of its text starts the next frame. A single line longer
+than 128 MiB is one frame of its own, and rx reads that file as one zstd
+stream. `--workers=0` or a negative count exits 2 with `--workers must be
 1 or more`. Every flag is checked before `--output-dir` is created, so a
 usage error leaves no directory behind.
 
