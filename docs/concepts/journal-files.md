@@ -290,8 +290,13 @@ Matches (file:line:offset [pattern]):
 ```
 
 A `journal_damaged` warning goes to the log with the path and both
-counts. A search that a `--max-results` cap stops before the end of the
-journal's text does not list it. The reason also appears in
+counts. A search that a `--max-results` cap stops lists the damage it
+read past, with the counts of the part it read: `rx trace -e app
+--max-results=5 sys.journal` over a journal of 100,000 entries with 3
+damaged entries near its start gives its 5 matches, the file in
+`skipped_files` with `3 entries left out, 0 not reached`, and
+`WARN journal_damaged path=sys.journal left_out=3 not_reached=0`. Damage
+after the place where the search stopped is not listed. The reason also appears in
 `skip_reasons` of `rx trace --json` and `GET /v1/trace`.
 
 **In the viewer.** From viewer 0.9.0 on, the editor header of an open

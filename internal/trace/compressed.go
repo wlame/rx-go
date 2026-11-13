@@ -57,13 +57,14 @@ func (e *damagedJournalError) Error() string {
 func (e *damagedJournalError) Unwrap() error { return ErrDamagedJournal }
 
 // journalDamage returns the error that names the journal at path as
-// damaged, when text is a journal's text read to its end whose reader
-// left entries out or did not reach them, and logs a journal_damaged
-// warning with both counts. It returns nil for a text that is not a
-// journal's and for a journal read whole.
+// damaged, when the read of text, a journal's text, met entries its
+// reader left out or did not reach, and logs a journal_damaged warning
+// with both counts. It returns nil for a text that is not a journal's and
+// for a journal whose read met no damage.
 //
-// The reader's report is complete only once its Read returned io.EOF:
-// the caller asks only after the copy of the text met it.
+// The reader counts each entry as it takes it, so the report of a read
+// that stopped early (a cap) counts the part read; the caller asks once
+// the copy of the text has ended.
 func journalDamage(path string, text *filetext.Text) error {
 	report, ok := text.JournalReport()
 	if !ok || !report.Damaged() {
@@ -113,8 +114,9 @@ var compressedSearchStarted func()
 //
 // Two errors come back with the matches read, which the caller keeps:
 // ErrIncompleteStream for a stream that ends early, and
-// ErrDamagedJournal for a systemd journal read to the end of its text
-// whose reader left entries out or did not reach them.
+// ErrDamagedJournal for a systemd journal whose read, to the end of its
+// text or to where a cap stopped it, met entries its reader left out or
+// did not reach.
 func ProcessCompressed(
 	ctx context.Context,
 	source sandbox.Pinned,
@@ -338,17 +340,18 @@ func ProcessCompressed(
 	if streamErr != nil && !errors.Is(streamErr, context.Canceled) {
 		return nil, nil, elapsed, streamErr
 	}
-	// A nil copyErr means io.Copy met the text's io.EOF: the whole text
-	// was read, so a journal reader's report is complete. A copy a cap
-	// cut short (copyErr is a broken pipe) read only part of the text,
-	// and its report describes that part only, so it names nothing; a
-	// copy that failed for another reason is incomplete above, which
-	// says more.
+	// A journal reader counts each entry as it takes it, so its report
+	// names the damage of the part of the text the copy read: all of it
+	// when io.Copy met the text's io.EOF (copyErr nil), and the part
+	// before the place a cap stopped rg (copyErr a broken pipe), the
+	// copy running up to a pipe's worth ahead of rg. Damage past that
+	// place is not named. A copy that failed for another reason is
+	// incomplete above, which says more.
 	//
 	// Go note: the receive from copyDone above happens after the copy
 	// goroutine's send, which follows its last read of dec, so reading
 	// dec's report here does not race with that goroutine.
-	if copyErr == nil {
+	if incomplete == nil {
 		incomplete = journalDamage(source.Path(), dec)
 	}
 

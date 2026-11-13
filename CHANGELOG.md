@@ -99,6 +99,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A search of a systemd journal that a `--max-results` cap stops names
+  the damage its read met (`rx trace`, `GET /v1/trace`, and the journals
+  of a directory or a chain): the file in `skipped_files` with `not
+  searched in full: a damaged journal; N entries left out, M not
+  reached; ...` and one `journal_damaged` warning, with the counts of
+  the part read. `rx trace -e app --max-results=5 sys.journal` over a
+  journal of 100,000 entries with 3 damaged entries near its start
+  answered its 5 matches with `skipped_files: []` and no warning; it
+  now names the file and logs `left_out=3 not_reached=0`. The damage was
+  named only when the copy of the text into `rg` met the end of the
+  journal's text before the cap stopped `rg`. Damage after the place
+  where the search stopped is not named, and the matches are unchanged.
 - A gzip file with bytes after its last member, or a bzip2 file with
   bytes after its last stream (a line appended to the file, zero
   padding), is read as GNU gzip and bzip2 read it: the text of the
