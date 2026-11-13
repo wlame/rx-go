@@ -242,6 +242,10 @@ app.log:4-6  python-traceback  traceback · high
 - Each finding is `path:start[-end]  id  group · level`, then its lines,
   numbered, `:` after a finding's own line and `-` after a line asked
   for around it.
+- A line of a finding, or a line asked for around it, longer than
+  `RX_MAX_LINE_TEXT_BYTES` (1 MiB by default) shows its first bytes and
+  ends with ` [line truncated]`, as a cut match line does. The JSON
+  answer gives the same cut text without a mark.
 - A finding longer than 20 lines prints 20 and the command for the rest:
   `… 380 more lines: rx samples app.log --lines=24-403`. A path that
   holds a control byte, or a byte that is not UTF-8, is written there as

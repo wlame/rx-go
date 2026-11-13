@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/samples"
 	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/sigscan"
@@ -65,6 +66,11 @@ type TraceAnswer struct {
 	// Skipped are the files whose scan or text could not be read, each
 	// with the reason, as a search words it (trace.SkipReason).
 	Skipped []rxtypes.SkippedFile
+	// CutLines are the findings with a line the line text limit cut,
+	// and which lines; a finding with none is not here. The wire answer
+	// has no place for it: the human output marks those lines.
+	// Left out of JSON: it is no part of any wire answer.
+	CutLines map[output.FindingKey]output.CutLines `json:"-"`
 }
 
 // Trace answers the findings of sel in every file of files, for a trace
@@ -146,6 +152,7 @@ func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.
 		ans.Findings = append(ans.Findings, ff.findings...)
 		ans.FindingSummary[ff.file.ID] = ff.summary
 	}
+	ans.CutLines = text.cut
 	return ans, nil
 }
 
@@ -227,11 +234,16 @@ type traceText struct {
 	// at an earlier finding: every later finding loses its text.
 	remaining int64
 	spent     bool
+	// cut holds the lines the line text limit cut, of each finding that
+	// kept its text and has one.
+	cut map[output.FindingKey]output.CutLines
 }
 
 // findingText is one finding's text while it is read.
 type findingText struct {
 	before, lines, after []string
+	// cut says which of those the line text limit cut.
+	cut output.CutLines
 	// cost is the bytes of text taken so far; masked says a mask or a
 	// replacement is in it; complete says its last line came.
 	cost     int64
@@ -281,8 +293,7 @@ func (t *traceText) fill(ctx context.Context, ff *fileFindings) error {
 	// take it.
 	var cached struct {
 		number int64
-		text   string
-		masked bool
+		shown  sigscan.MaskedText
 	}
 	visit := func(i int, line samples.SpanLine) samples.SpanAction {
 		if i >= fits {
@@ -290,16 +301,19 @@ func (t *traceText) fill(ctx context.Context, ff *fileFindings) error {
 		}
 		if cached.number != line.Number {
 			cached.number = line.Number
-			cached.text, cached.masked = t.maskedLine(line, ff.text.ranges)
+			cached.shown = t.maskedLine(line, ff.text.ranges)
 		}
 		f, ft := &ff.findings[i], &texts[i]
-		text, masked := cached.text, cached.masked
+		text, masked := cached.shown.Text, cached.shown.Masked
 		switch {
 		case line.Number < f.StartLine:
+			ft.cut.Before = appendIfCut(ft.cut.Before, len(ft.before), cached.shown.Cut)
 			ft.before = append(ft.before, text)
 		case line.Number > f.EndLine:
+			ft.cut.After = appendIfCut(ft.cut.After, len(ft.after), cached.shown.Cut)
 			ft.after = append(ft.after, text)
 		default:
+			ft.cut.Lines = appendIfCut(ft.cut.Lines, len(ft.lines), cached.shown.Cut)
 			ft.lines = append(ft.lines, text)
 		}
 		// A line costs its text and one byte for its line break, so even
@@ -350,6 +364,12 @@ func (t *traceText) fill(ctx context.Context, ff *fileFindings) error {
 		f, ft := &ff.findings[i], &texts[i]
 		f.Before, f.Lines, f.After = ft.before, ft.lines, ft.after
 		f.Masked = f.Masked || ft.masked
+		if len(ft.cut.Before)+len(ft.cut.Lines)+len(ft.cut.After) > 0 {
+			if t.cut == nil {
+				t.cut = map[output.FindingKey]output.CutLines{}
+			}
+			t.cut[output.KeyOf(f)] = ft.cut
+		}
 	}
 	t.remaining -= taken
 	if fits < n {
@@ -376,13 +396,25 @@ func (t *traceText) truncateFrom(findings []rxtypes.Finding, from int) {
 // SECURITY: a line in one of ranges, the body of a redacting block or
 // run (a PEM key's base64 lines), shows only its length: in the lines
 // of any finding and in the lines before and after one alike.
-func (t *traceText) maskedLine(line samples.SpanLine, ranges [][2]int64) (string, bool) {
+func (t *traceText) maskedLine(line samples.SpanLine, ranges [][2]int64) sigscan.MaskedText {
 	if sigscan.InMaskedRanges(ranges, line.Number) {
-		return sigscan.MaskedLineText(line.Length), true
+		return sigscan.MaskedText{Text: sigscan.MaskedLineText(line.Length), Masked: true}
 	}
 	text := line.Text
 	if line.Number == 1 {
 		text = bytes.TrimPrefix(text, byteOrderMark)
 	}
-	return t.masker.MaskLine(text, max(t.opts.LineTextBytes, 0))
+	shown := t.masker.MaskLineShown(text, max(t.opts.LineTextBytes, 0))
+	// The read keeps only the bytes the text can show; a line longer
+	// than that was cut before the masker saw it.
+	shown.Cut = shown.Cut || line.Length > int64(len(line.Text))
+	return shown
+}
+
+// appendIfCut appends the index k to cut when the line at k was cut.
+func appendIfCut(cut []int, k int, isCut bool) []int {
+	if isCut {
+		return append(cut, k)
+	}
+	return cut
 }

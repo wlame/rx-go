@@ -221,9 +221,28 @@ examples: checked
 Error: The signature files have 2 errors
 ```
 
-The one warning is `no keywords: runs in the line pass`, for a
-signature with an anchor from which no keyword clause could be derived:
-it works, and is tested on every line. Every signature's examples run
+A warning leaves the signature in use and the exit code 0. There are
+two:
+
+- `no keywords: runs in the line pass`, for a signature with an anchor
+  from which no keyword clause could be derived: it works, and is tested
+  on every line.
+- `costly long-line window: …`, for a `long-line` measure whose `window`
+  is above 1000: each line is compared with `2 × window` neighbor
+  lengths.
+
+[What a signature costs](../concepts/signatures.md#what-a-signature-costs)
+explains it, and the cost of a redacting anchor that this check does
+not analyse.
+
+```text
+/home/me/.config/rx/signatures/team.yml:12: wide-lines: warning: costly long-line window: 5000 compares each line with 10,000 neighbor lengths; above 1000 the scan slows with the window
+examples: checked
+1 file, 1 signature: 0 errors, 1 warning
+```
+
+Every signature's examples run
+
 through the scan engine: a `match` text that gives no finding, or a
 `no_match` text that gives one, is an error of that signature
 (`examples: match example 1 gives no finding`), which is then refused.

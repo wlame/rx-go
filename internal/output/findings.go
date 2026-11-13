@@ -2,6 +2,7 @@ package output
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,31 @@ type FindingsFormatOptions struct {
 	// Colorize colors each finding's place, its signature id and its
 	// level (levelColors).
 	Colorize bool
+	// CutLines are the lines RX_MAX_LINE_TEXT_BYTES cut, of each
+	// finding that has one: each ends with the cut marker. Nil marks
+	// none.
+	CutLines map[FindingKey]CutLines
+}
+
+// FindingKey is a finding's place in a trace answer: its file id, first
+// line, last line and signature id, the order the answer lists findings
+// in.
+type FindingKey struct {
+	File               string
+	StartLine, EndLine int64
+	Signature          string
+}
+
+// KeyOf is the key of f in FindingsFormatOptions.CutLines.
+func KeyOf(f *rxtypes.Finding) FindingKey {
+	return FindingKey{File: f.File, StartLine: f.StartLine, EndLine: f.EndLine, Signature: f.Signature}
+}
+
+// CutLines are the lines of a finding's text that the line text limit
+// cut, by their index in its Before, Lines and After. The wire answer
+// has no place for them: the human output marks them.
+type CutLines struct {
+	Before, Lines, After []int
 }
 
 // levelColors is the color of each level's signature id and level name
@@ -59,7 +85,7 @@ func FormatFindingsCLI(resp *rxtypes.TraceResponse, opts FindingsFormatOptions) 
 	for i := range resp.Findings {
 		f := &resp.Findings[i]
 		b.WriteString("\n")
-		writeFinding(&b, resp, f, opts.Colorize, c)
+		writeFinding(&b, resp, f, opts.CutLines[KeyOf(f)], opts.Colorize, c)
 	}
 	return b.String()
 }
@@ -104,8 +130,9 @@ func findingsCountLine(resp *rxtypes.TraceResponse, order []string) string {
 	return fmt.Sprintf("Findings: %d in %s (%s)", total, plural(files, "file"), strings.Join(parts, ", "))
 }
 
-// writeFinding writes one finding: its header line, then its lines.
-func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Finding, colorize bool, c tracePalette) {
+// writeFinding writes one finding: its header line, then its lines, a
+// line the line text limit cut (one of cut's) ending with the cut marker.
+func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Finding, cut CutLines, colorize bool, c tracePalette) {
 	path := resp.Files[f.File]
 	ref := resp.Signatures[f.Signature]
 	level := ""
@@ -129,22 +156,26 @@ func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Fi
 		return
 	}
 	width := len(strconv.FormatInt(f.EndLine+int64(len(f.After)), 10))
-	number := func(n int64, marker string, text string) {
-		fmt.Fprintf(b, "  %*d%s %s\n", width, n, marker, text)
+	number := func(n int64, marker string, text string, cutAt []int, k int) {
+		ending := ""
+		if slices.Contains(cutAt, k) {
+			ending = cutLineMarker
+		}
+		fmt.Fprintf(b, "  %*d%s %s%s\n", width, n, marker, text, ending)
 	}
 	for i, text := range f.Before {
-		number(f.StartLine-int64(len(f.Before)-i), "-", text)
+		number(f.StartLine-int64(len(f.Before)-i), "-", text, cut.Before, i)
 	}
 	shown := min(len(f.Lines), maxFindingLines)
 	for i, text := range f.Lines[:shown] {
-		number(f.StartLine+int64(i), ":", text)
+		number(f.StartLine+int64(i), ":", text, cut.Lines, i)
 	}
 	if rest := int64(len(f.Lines) - shown); rest > 0 {
 		first := f.StartLine + int64(shown)
 		fmt.Fprintf(b, "  … %d more lines: %s\n", rest, samplesCommand(path, first, f.EndLine))
 	}
 	for i, text := range f.After {
-		number(f.EndLine+1+int64(i), "-", text)
+		number(f.EndLine+1+int64(i), "-", text, cut.After, i)
 	}
 }
 

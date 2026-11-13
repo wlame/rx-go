@@ -497,6 +497,31 @@ func TestTraceSignatures_HumanOutputOfALongBlock(t *testing.T) {
 	}
 }
 
+// A finding's line and the line after it, cut at RX_MAX_LINE_TEXT_BYTES,
+// end with " [line truncated]" in the human output, as a cut match line
+// does; a line that fits does not.
+func TestTraceSignatures_ACutFindingLineEndsWithTheMarker(t *testing.T) {
+	withTraceSignatures(t)
+	t.Setenv("RX_MAX_LINE_TEXT_BYTES", "64")
+	long := func(c string) string { return strings.Repeat(c, 100) }
+	path := writeText(t, t.TempDir(), "app.log",
+		"LINE 1 start\nLINE 2 ERROR "+long("x")+"\nLINE 3 "+long("y")+"\n")
+	out, err := runTraceCmd(t, "--signatures=error-line", "--no-color", "-B", "1", "-A", "1", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := func(text string) string { return text[:64] + " [line truncated]" }
+	for _, want := range []string{
+		"  1- LINE 1 start\n",
+		"  2: " + cut("LINE 2 ERROR "+long("x")) + "\n",
+		"  3- " + cut("LINE 3 "+long("y")) + "\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 // A file name holding an escape sequence and a bell: the hint's command
 // is an ANSI-C word, so the output holds no control byte, and a shell
 // reads the word back as the name.

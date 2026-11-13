@@ -724,6 +724,31 @@ is one). `rx signatures` lists them under "Errors", and
 | nodes YAML aliases may add to a file | 10,000 |
 | `max_lines` of a block | 10,000 |
 
+## What a signature costs
+
+A scan reads each line once and tests it with the signatures whose
+keywords it holds, so its time follows the size of the file. Two shapes
+of a signature you write add work that follows a choice in the
+signature instead:
+
+- **A redacting anchor that reads on past its match.** With masking on,
+  every value of a `redact: true` signature on a line is found by
+  searching the line again from the end of the previous match, up to
+  4,097 times for one excerpt (past 4,096 values the line is masked
+  whole). An ordinary anchor's search stops where its match ends, so the
+  searches together read the line about once. An anchor with a longer
+  alternative or optional part that can fail late does not: on a line
+  of `a`s, `a.*b|a` reads to the end of the line looking for a `b`
+  before it settles for `a`, and does so for each `a`, up to 4,097
+  times. Write the alternatives so that the one that can stop early
+  does not wait on the other (`token=([^;\s]*);?` rather than
+  `token=.*;|token=`). `rx signatures check` does not analyse anchors
+  for this shape.
+- **A wide `long-line` window.** A line is long against the lengths of
+  the `window` lines before it and after it, so each line costs
+  `2 × window` comparisons: 200 at the default 100, 20,000 at the most
+  (10,000). `rx signatures check` warns above 1000.
+
 ## Selection
 
 A command that runs signatures takes a **selection**: comma-separated

@@ -42,6 +42,26 @@ func TestQuotePrintable_WritesControlsAndBadBytesAsANSICEscapes(t *testing.T) {
 	}
 }
 
+// A line of a finding, or a line around it, that the line text limit cut
+// ends with the cut marker; the others do not.
+func TestFormatFindings_ACutLineEndsWithTheMarker(t *testing.T) {
+	resp := findingsAnswer()
+	tb := &resp.Findings[1]
+	tb.Before, tb.After = []string{"LINE 3"}, []string{"LINE 7"}
+	got := FormatFindingsCLI(resp, FindingsFormatOptions{
+		Order:    []string{"python-traceback", "error-line"},
+		CutLines: map[FindingKey]CutLines{KeyOf(tb): {Before: []int{0}, Lines: []int{1}}},
+	})
+	want := "  3- LINE 3 [line truncated]\n" +
+		"  4: Traceback (most recent call last):\n" +
+		"  5:   File \"a.py\", line 1 [line truncated]\n" +
+		"  6: ValueError: bad\n" +
+		"  7- LINE 7\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("got:\n%s\nwant it to hold:\n%s", got, want)
+	}
+}
+
 // A file name holding control bytes is escaped in the finding's place
 // and written as an ANSI-C shell word in the hint, so no control byte
 // reaches the terminal and the command still names the file.

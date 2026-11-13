@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `rx signatures check` warns of a user signature whose `long-line`
+  window is above 1000: `costly long-line window: 5000 compares each
+  line with 10,000 neighbor lengths; above 1000 the scan slows with the
+  window` (`2 × window` comparisons a line). A warning keeps exit 0. The
+  signatures page has a new section, "What a signature costs".
+
 ### Changed
 
 - `rx serve` runs at most `RX_MAX_INDEX_BUILDS` (2 by default) of the
@@ -99,6 +107,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The human output of `rx trace --signatures` ends a line of a finding,
+  or a line asked for around it, that `RX_MAX_LINE_TEXT_BYTES` cut with
+  ` [line truncated]`, as it already ended a cut match line. It printed
+  the cut text alone, which looked like the whole line.
 - The `rx samples` command the human findings output prints for a
   finding longer than 20 lines (and for one whose text the budget left
   out) writes a file name that holds a control byte, or a byte that is

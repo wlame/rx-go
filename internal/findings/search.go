@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/trace"
 	"github.com/wlame/rx-go/pkg/rxtypes"
@@ -43,6 +44,14 @@ type SearchRequest struct {
 // read is skipped with its reason, once. The answer's time covers the
 // search and the scans; its cli_command is left to the caller.
 func Search(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxtypes.TraceResponse, error) {
+	resp, _, err := SearchMarkingCutLines(ctx, engine, req)
+	return resp, err
+}
+
+// SearchMarkingCutLines is Search, and gives beside the answer the lines
+// of its findings the line text limit cut, which the human output of
+// `rx trace --signatures` marks (output.FindingsFormatOptions.CutLines).
+func SearchMarkingCutLines(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxtypes.TraceResponse, map[output.FindingKey]output.CutLines, error) {
 	start := time.Now()
 	// The resolver runs inside RunResolved, after the patterns are
 	// checked, as for a search without signatures; the plan it makes is
@@ -58,7 +67,7 @@ func Search(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxty
 	}
 	resp, err := engine.RunResolved(ctx, resolve, req.Patterns, req.Search)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	files := make([]TraceFile, len(plan.Files))
@@ -69,14 +78,14 @@ func Search(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxty
 	}
 	answer, err := Trace(ctx, files, req.Catalogue, req.Selection, req.Findings)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	resp.Signatures = answer.Signatures
 	resp.Findings = answer.Findings
 	resp.FindingSummary = answer.FindingSummary
 	addSkips(resp, answer.Skipped)
 	resp.Time = time.Since(start).Seconds()
-	return resp, nil
+	return resp, answer.CutLines, nil
 }
 
 // addSkips appends to the answer's skipped files the files the scan

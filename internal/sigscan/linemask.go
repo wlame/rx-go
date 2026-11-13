@@ -74,6 +74,23 @@ func NewLineMasker(redactors []*signatures.Signature, viewBytes int) (*LineMaske
 // bounds (2 × 64 × 256 + 4 × len(text) past them), twice for a line
 // longer than the view.
 func (m *LineMasker) MaskLine(text []byte, limit int) (string, bool) {
+	shown := m.MaskLineShown(text, limit)
+	return shown.Text, shown.Masked
+}
+
+// MaskedText is a line as a finding's text shows it (MaskLineShown).
+type MaskedText struct {
+	// Text is the line masked, valid UTF-8, at most the limit.
+	Text string
+	// Masked says a mask is in Text.
+	Masked bool
+	// Cut says the limit cut the line: the line goes on past Text.
+	Cut bool
+}
+
+// MaskLineShown is MaskLine, and says too whether the limit cut the
+// line, so the human output can mark a line it shows only in part.
+func (m *LineMasker) MaskLineShown(text []byte, limit int) MaskedText {
 	limit = max(limit, 0)
 	m.values = m.values[:0]
 	view := text[:min(len(text), m.viewBytes)]
@@ -82,8 +99,8 @@ func (m *LineMasker) MaskLine(text []byte, limit int) (string, bool) {
 		m.values = m.set.appendLineValues(m.values, text, m.gs)
 	}
 	if len(m.values) == 0 {
-		out, _ := appendValidText(nil, text[:min(len(text), limit+utf8.UTFMax)], limit)
-		return string(out), false
+		out, used := appendValidText(nil, text[:min(len(text), limit+utf8.UTFMax)], limit)
+		return MaskedText{Text: string(out), Cut: used < len(text)}
 	}
 	// The view's values and the whole line's repeat each other where
 	// both passes saw them; a repeated span is one match, so it is
@@ -96,5 +113,7 @@ func (m *LineMasker) MaskLine(text []byte, limit int) (string, bool) {
 	m.scratch = r.appendTo(m.scratch[:0], limit+utf8.UTFMax)
 	m.steps += r.steps
 	out, used := appendValidText(nil, m.scratch, limit)
-	return string(out), r.masked && r.firstMask < used
+	// The masked text stops once it holds the limit and a character
+	// more, so text past what went in means the cut left some out.
+	return MaskedText{Text: string(out), Masked: r.masked && r.firstMask < used, Cut: used < len(m.scratch)}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/findings"
+	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/samples"
 	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/sigscan"
@@ -115,19 +116,19 @@ type signatureTrace struct {
 // cache, --no-index the line index the text reads may use,
 // --max-results caps the matches only, and the context window
 // (-B, -A, --context) adds lines around each finding too.
-func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, error) {
+func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, map[output.FindingKey]output.CutLines, error) {
 	findings.SetMaxScans(config.MaxSignatureScans())
 	sel := run.selection
-	resp, err := findings.Search(ctx, engine, findings.SearchRequest{
+	resp, cutLines, err := findings.SearchMarkingCutLines(ctx, engine, findings.SearchRequest{
 		Paths: run.paths, Patterns: run.patterns, Search: run.opts, Spooled: run.spooled,
 		Catalogue: sel.catalog, Selection: sel.sigs, Findings: signatureTraceOptions(run.params),
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cli := webapi.BuildCLICommand("trace", signatureCLIParams(run))
 	resp.CLICommand = &cli
-	return resp, nil
+	return resp, cutLines, nil
 }
 
 // signatureTraceOptions reads the settings of the findings of a trace

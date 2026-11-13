@@ -361,8 +361,15 @@ func runSignaturesCheck(out io.Writer, files []string, checkExamples ExamplesChe
 			continue
 		}
 		userSignatures++
+		var messages []string
 		if s.Anchor() != nil && s.LinePass() {
-			e := signatures.LoadError{File: s.Source.File, Line: s.Source.Line, ID: s.ID, Message: "no keywords: runs in the line pass"}
+			messages = append(messages, "no keywords: runs in the line pass")
+		}
+		// The shapes whose cost the signature's author chose: a wide
+		// long-line window.
+		messages = append(messages, signatures.CostWarnings(s)...)
+		for _, message := range messages {
+			e := signatures.LoadError{File: s.Source.File, Line: s.Source.Line, ID: s.ID, Message: message}
 			_, _ = fmt.Fprintln(out, output.Printable(problemLine(e, "warning")))
 			warnings++
 		}
