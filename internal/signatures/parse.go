@@ -364,20 +364,33 @@ func readGroupField(p *sigParser, f pair) {
 	p.groupLine = f.value.Line
 }
 
-// readTags reads the kebab-case tags.
+// readTags reads the kebab-case tags; every tag that is not kebab-case
+// is an error of its own.
 func readTags(p *sigParser, f pair) {
 	tags, err := textList(f.value, "tags")
 	if err != nil {
 		p.fail(err)
 		return
 	}
+	var problems []string
 	for _, tag := range tags {
 		if problem := nameProblem(tag); problem != "" {
-			p.fail(newFieldError(f.value, "tag %q %s", tag, problem))
-			return
+			problems = append(problems, fmt.Sprintf("tag %q %s", tag, problem))
 		}
 	}
-	p.sig.Tags = tags
+	if p.failEach(f.value, problems) {
+		p.sig.Tags = tags
+	}
+}
+
+// failEach records one error at node at per message, so one run of
+// `rx signatures check` lists every bad entry of a list; true when there
+// was none.
+func (p *sigParser) failEach(at *yaml.Node, messages []string) bool {
+	for _, msg := range messages {
+		p.fail(newFieldError(at, "%s", msg))
+	}
+	return len(messages) == 0
 }
 
 // readLevel reads one of the five levels.
@@ -394,21 +407,28 @@ func readLevel(p *sigParser, f pair) {
 }
 
 // readLinks reads the links: http and https URLs only, since a viewer
-// shows them as links.
+// shows them as links; every other link is an error of its own.
 func readLinks(p *sigParser, f pair) {
 	links, err := textList(f.value, "links")
 	if err != nil {
 		p.fail(err)
 		return
 	}
+	var problems []string
 	for _, link := range links {
-		u, err := url.Parse(link)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			p.fail(newFieldError(f.value, "link %q is not an http or https URL", link))
-			return
+		if !isWebLink(link) {
+			problems = append(problems, fmt.Sprintf("link %q is not an http or https URL", link))
 		}
 	}
-	p.sig.Links = links
+	if p.failEach(f.value, problems) {
+		p.sig.Links = links
+	}
+}
+
+// isWebLink reports whether link is an http or https URL with a host.
+func isWebLink(link string) bool {
+	u, err := url.Parse(link)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 // readMetadata reads the text-to-text metadata map.
@@ -590,12 +610,17 @@ func (p *sigParser) readKeywords() {
 		p.fail(err)
 		return
 	}
-	clause := make([]string, 0, len(words))
+	var problems []string
 	for _, w := range words {
 		if len(w) < minKeywordBytes {
-			p.fail(newFieldError(f.value, "keyword %q is shorter than %d bytes", w, minKeywordBytes))
-			return
+			problems = append(problems, fmt.Sprintf("keyword %q is shorter than %d bytes", w, minKeywordBytes))
 		}
+	}
+	if !p.failEach(f.value, problems) {
+		return
+	}
+	clause := make([]string, 0, len(words))
+	for _, w := range words {
 		clause = append(clause, asciiLower(w))
 	}
 	p.sig.KeywordsDeclared = true

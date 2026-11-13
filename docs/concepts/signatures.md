@@ -85,7 +85,10 @@ A file holds three keys at its top, all optional: `signatures`,
 | `examples` | no (yes for built-ins) | — | `match:` and `no_match:` lists of texts; each text is one or more lines |
 
 A field the table does not list refuses the signature, and so does a
-field given twice. YAML anchors and aliases work for any value; merge
+field given twice. Each bad entry of `tags`, `links` or `keywords` (a
+tag that is not kebab-case, a link that is not an `http` or `https` URL
+with a host, a keyword shorter than 3 bytes) is an error of its own, so
+one `rx signatures check` lists them all. YAML anchors and aliases work for any value; merge
 keys (`<<`) do not.
 
 Every signature has exactly one of the four kind keys: `regex`,

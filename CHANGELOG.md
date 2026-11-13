@@ -99,6 +99,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rx signatures check` lists every bad entry of a signature's `tags`,
+  `links` and `keywords`, one error each, and so do the Errors of
+  `rx signatures` and the `errors` of `GET /v1/signatures`. A signature
+  with `links: ['ftp://a', 'not a url']` gives two errors, where it gave
+  one for `ftp://a` and showed the second only after the first was
+  fixed.
 - `rx compress` and `POST /v1/compress` of a damaged systemd journal log
   one `journal_damaged` warning once the copy is written, the record
   `rx trace` writes for the journal (`WARN journal_damaged

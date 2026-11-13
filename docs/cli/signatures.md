@@ -204,7 +204,8 @@ definition was refused exits 2 and repeats the errors.
 
 Loads signature files and reports every problem: one line per error
 and per warning, in the form `file:line: id: error: message`, then a
-summary. With `FILE` arguments (files or directories) it loads only
+summary. Two bad links of one signature are two lines, and so are two
+bad tags or two short keywords. With `FILE` arguments (files or directories) it loads only
 those, plus the built-ins (for overrides and groups); without, it loads
 the search path. A `FILE` that does not exist is an error.
 
