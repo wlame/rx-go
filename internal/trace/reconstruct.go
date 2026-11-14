@@ -137,6 +137,14 @@ func reconstructLines(req ReconstructRequest) ([]rxtypes.Match, []rxtypes.Contex
 		var readErr error
 		lineBuf, size, readErr = readBoundedLine(r, lineBuf, limits.lineTextBytes+lineBreakRoom)
 		if size == 0 && readErr != nil {
+			// INVARIANT: a hit never answers without a match its entry
+			// holds. A record still wanted (none is once the cap's matches
+			// are held) whose line cannot be read fails the file, whatever
+			// ended the read. With none left, the read was for context
+			// lines, and the answer ends here without them.
+			if next < len(cached) && lastLineToRead == 0 {
+				return matches, ctxLines, ends, recordNotReached(req.Source.Path(), cached[next].Offset, pos, readErr)
+			}
 			break
 		}
 		text, cut := boundedLineText(lineBuf, size, limits.lineTextBytes)
@@ -208,6 +216,20 @@ func reconstructLines(req ReconstructRequest) ([]rxtypes.Match, []rxtypes.Contex
 		}
 	}
 	return matches, ctxLines, ends, nil
+}
+
+// recordNotReached is the error of a pass whose read ended at the start
+// of a line, at offset pos, before the record at offset recordOffset:
+// the read's own error, or, when the text simply ended (io.EOF), that
+// the record lies past its end. Only a file shorter than the scan that
+// wrote the entry, behind an identity that did not change, or an edited
+// entry, gives the second.
+func recordNotReached(path string, recordOffset, pos int64, readErr error) error {
+	if errors.Is(readErr, io.EOF) {
+		return fmt.Errorf("reconstruct %s: the record at offset %d lies past the end of the text at offset %d",
+			path, recordOffset, pos)
+	}
+	return fmt.Errorf("reconstruct %s: %w", path, readErr)
 }
 
 // contextReachPastLastMatch is how many lines past the last match a

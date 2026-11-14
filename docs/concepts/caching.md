@@ -144,6 +144,15 @@ cache, but `WARN` with about 52,000 matches (a 4.3 MB entry) took 96 ms to
 scan and 183 ms from the cache (the `time` field). On a 6.3 GB log the rare pattern took
 481 ms to scan and 12 ms from the cache.
 
+A hit never answers without a match its entry holds. When the file
+cannot be read at the line of a stored match (a read error from the
+device, or a file shorter than the scan that wrote the entry behind an
+identity that did not change), the file is skipped: it is listed in
+`skipped_files` with its reason, and a `trace_file_unreadable` warning
+gives the read's error (`reconstruct app.log: read app.log:
+input/output error`). A read error after the last match ends the answer
+there, without the context lines past it.
+
 Under `--max-results=N` the hit rebuilds only the first N matches and
 stops reading the file after them (and after the lines their context
 can reach); the entry is still parsed whole. With `--max-results=100`

@@ -113,6 +113,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A trace-cache hit whose read of the file fails at the start of a
+  line while matches of the entry are still to be rebuilt skips the
+  file with the read's error (`skipped_files`, and `WARN
+  trace_file_unreadable error="reconstruct app.log: read app.log:
+  input/output error"`), as a read that fails inside a line does; so
+  does a hit whose file ends before a stored match (`the record at
+  offset N lies past the end of the text at offset M`). It answered the
+  matches before that line, with no warning and no skipped file. A
+  failure once no match is left to rebuild (after the last one, or once
+  a capped search holds its matches) still ends the answer there,
+  without the context lines past it.
 - `rx compress --frame-size=128M` (and `POST /v1/compress` with
   `frame_size` 128M) no longer writes a frame of more than 128 MiB of
   text when its last line runs past the 128 MiB: the frame ends at its
