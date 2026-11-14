@@ -29,6 +29,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A file whose read fails after some of its chunks (a seekable file's
+  batches of 100 frames) were searched (a read error, the file replaced
+  after it was checked, a frame too large to decode) now keeps the
+  matches of those chunks, numbered, with their context lines, and is
+  listed in `skipped_files` with the reason `not searched in full: <the
+  failure's reason>; the matches before the failure are kept`, for
+  example `not searched in full: cannot be read; the matches before the
+  failure are kept`; before, it had no match. With several patterns, a
+  chunk holding a line no pattern alone matches keeps the chunks before
+  it the same way (`not searched in full: a matched line matches none of
+  the patterns alone, …; the matches before the failure are kept`); the
+  chunks from it on are left out. Such a file fires no `file_scanned`
+  webhook and writes no trace-cache entry. A client that read "a skipped
+  file has no matches" should read "only a file whose reason starts with
+  `not searched in full` has matches". A file that fails in its first
+  chunk is skipped with the failure's own reason and no match, as
+  before. The same holds for `rx logs trace` and the `/v1/*trace` routes.
 - Trace-cache entries are format version 7: an entry records how long
   its scan took (`scan_ms`, whole milliseconds) and how many matches it
   holds (`record_count`), after `chunk_count`, as rx-rust writes them;

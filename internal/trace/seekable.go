@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"maps"
 	"math"
-	"os"
 	"os/exec"
 	"slices"
 	"sort"
@@ -320,8 +319,12 @@ func processSeekable(
 	// with 1000 frames, that's 99%+ wasted work.
 	gctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	g, gctx := errgroup.WithContext(gctx)
+	// A plain errgroup.Group: a batch's failure cancels only the batches
+	// after it (prefixFailures), so the batches before it are read whole
+	// and kept; a pattern error cancels them all through cancel.
+	var g errgroup.Group
 	g.SetLimit(workers)
+	failures := newPrefixFailures(len(batches))
 
 	tally := make(chan int, len(batches))
 	done := make(chan struct{})
@@ -354,6 +357,11 @@ func processSeekable(
 	for bi := range batches {
 		bi := bi
 		g.Go(func() error {
+			bctx, ok := failures.start(gctx, bi)
+			if !ok {
+				return nil
+			}
+			defer failures.done(bi)
 			// A batch is one ripgrep run unless one of its frames is
 			// damaged. That run then stops at the last whole line before
 			// the damage, and the frames after the damaged one go to a
@@ -363,13 +371,13 @@ func processSeekable(
 			// frame.
 			run := frameRun{frames: batches[bi]}
 			for {
-				if err := gctx.Err(); err != nil {
+				if err := bctx.Err(); err != nil {
 					// A queued batch, or the rest of one, saw the cancel
 					// before it started: skip it.
 					break
 				}
 				m, c, counted, berr := scanFrameBatch(
-					gctx, src, tbl, run,
+					bctx, src, tbl, run,
 					patternIDs, patternOrder, rgExtraArgs,
 					contextBefore, contextAfter,
 				)
@@ -389,7 +397,13 @@ func processSeekable(
 					continue
 				}
 				if berr != nil && !errors.Is(berr, context.Canceled) {
-					return berr
+					// A pattern rg refuses fails every batch alike.
+					if errors.Is(berr, ErrInvalidPattern) {
+						cancel()
+						return berr
+					}
+					failures.fail(bi, berr)
+					return nil
 				}
 				// Done, or a cooperative cancel: keep and publish the
 				// matches collected before it.
@@ -408,24 +422,32 @@ func processSeekable(
 	close(tally)
 	<-done
 
-	// Classify: cooperative cancel is expected, other errors surface.
-	// Rewritten via De Morgan's law to satisfy staticcheck QF1001 —
-	// the resulting form reads more naturally anyway ("if it's NOT a
-	// cooperative cancel, surface the error").
-	isCooperativeCancel := errors.Is(waitErr, context.Canceled) && capHit
-	if waitErr != nil && !isCooperativeCancel {
+	// The group's error is a pattern error, which ends the search.
+	if waitErr != nil {
 		return nil, nil, time.Since(start), waitErr
+	}
+	// A batch that failed leaves out itself and every batch after it; the
+	// batches before it were read whole, so their lines are kept and
+	// numbered from their own frames' counts.
+	failure := failures.err()
+	var failed *partsFailedError
+	if errors.As(failure, &failed) {
+		batchMatches, batchContexts = batchMatches[:failed.At], batchContexts[:failed.At]
+		batchFrameLines, batchDamage = batchFrameLines[:failed.At], batchDamage[:failed.At]
 	}
 	// A frame can be met by two batches: by the one it belongs to, and
 	// by the batch before when that one reads on past its last frame to
 	// finish its last line.
 	damaged := damagedFramesOf(src.Path(), batchDamage)
-	if damaged != nil {
+	if damaged != nil && failure == nil {
 		slog.Default().Warn("seekable_damaged_frames", "path", src.Path(), "error", damaged.Error())
 	}
 
-	for _, m := range batchMatches {
-		matches = append(matches, m...)
+	for bi, m := range batchMatches {
+		for _, line := range m {
+			line.Part = bi
+			matches = append(matches, line)
+		}
 	}
 	for _, c := range batchContexts {
 		contexts = append(contexts, c...)
@@ -452,6 +474,11 @@ func processSeekable(
 		return contexts[i].Offset < contexts[j].Offset
 	})
 
+	// A failure says more than damage met before it: the file is named for
+	// the failure.
+	if failure != nil {
+		return matches, contexts, time.Since(start), failure
+	}
 	return matches, contexts, time.Since(start), damaged
 }
 
@@ -515,7 +542,7 @@ func (e *damagedFramesError) Unwrap() error { return e.first }
 // holds ~2 MB of zstd decoding tables. We acquire it once per batch
 // and reuse it for every frame in the batch via DecodeAll (stateless).
 type frameDecoder struct {
-	f   *os.File      // open fd for pread-style ReadAt
+	f   io.ReaderAt   // the open file, read by position (pread)
 	zd  *zstd.Decoder // pooled; release on batch exit
 	buf []byte        // scratch for compressed frame bytes, reused
 }
@@ -712,7 +739,7 @@ func scanFrameBatch(
 	// for every frame's ReadAt. os.File.ReadAt is safe for concurrent
 	// use (pread(2) under the hood on Linux/macOS), though we only use
 	// it single-threaded in the writer goroutine here.
-	f, err := src.Open()
+	f, err := openChunkFile(src)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("scanFrameBatch: open %s: %w", src.Path(), err)
 	}
@@ -1020,7 +1047,7 @@ var errRipgrepStoppedReading = errors.New("rg stopped reading its input")
 // batchSource is the seekable file a batch reads: the open file and
 // its seek table.
 type batchSource struct {
-	f   *os.File
+	f   io.ReaderAt
 	tbl *seekable.SeekTable
 }
 

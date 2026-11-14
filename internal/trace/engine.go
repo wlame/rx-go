@@ -477,8 +477,18 @@ func (e *Engine) RunResolved(
 				if errors.Is(perr, ErrInvalidPattern) {
 					return nil, perr
 				}
-				skips.addErr(b.path, perr)
-				continue
+				// A chunk that failed after earlier chunks were read
+				// whole: those chunks' matches stay, numbered, and the
+				// file is named as not searched in full. A failure in
+				// the first chunk keeps nothing.
+				failed, partWay := failedPartWay(perr)
+				if !partWay {
+					skips.addErr(b.path, perr)
+					continue
+				}
+				skips.addPartWay(b.path, failed.Err)
+				chunkResults = chunkResults[:failed.At]
+				outcome.readPartWay = true
 			}
 			scan := &scannedLines{source: b.src, cacheEntry: cacheEntry}
 			// Turn ripgrep's chunk-relative line numbers into file
@@ -492,8 +502,9 @@ func (e *Engine) RunResolved(
 			// rather than a wrong one.
 			startLine := 1
 			numbered := true
-			for _, res := range chunkResults {
+			for part, res := range chunkResults {
 				for _, rm := range res.Matches {
+					rm.Part = part
 					ends.record(fileID, rm.Offset, rm.End)
 					m := toMatch(patternCredit{}, fileID, rm)
 					if numbered {
@@ -532,7 +543,7 @@ func (e *Engine) RunResolved(
 			}
 			// A chunk cut short leaves numbered false; only a scan that
 			// read every chunk describes the whole planned file.
-			scan.cacheable = cacheEntry != nil && numbered && !chunksCutALine(chunkResults)
+			scan.cacheable = cacheEntry != nil && numbered && !chunksCutALine(chunkResults) && !outcome.readPartWay
 			outcome.scanned = scan
 		case "compressed":
 			remaining := remainingResults(opts.MaxResults, found)
@@ -623,14 +634,22 @@ func (e *Engine) RunResolved(
 				if errors.Is(serr, ErrInvalidPattern) {
 					return nil, serr
 				}
-				// A damaged frame costs only the lines that touch it, so
-				// the matches of every other line are real: the file is
-				// named as not searched in full and its matches are kept,
-				// as for a gzip stream that ends early. Any other error
-				// means nothing read can be trusted.
-				skips.addErr(b.path, serr)
-				if !errors.Is(serr, seekable.ErrDamagedFrame) {
-					continue
+				// A batch that failed after earlier batches were read
+				// whole keeps their matches, as a plain file's chunks do.
+				if failed, partWay := failedPartWay(serr); partWay {
+					skips.addPartWay(b.path, failed.Err)
+					outcome.readPartWay = true
+				} else {
+					// A damaged frame costs only the lines that touch it,
+					// so the matches of every other line are real: the
+					// file is named as not searched in full and its
+					// matches are kept, as for a gzip stream that ends
+					// early. Any other error means nothing read can be
+					// trusted.
+					skips.addErr(b.path, serr)
+					if !errors.Is(serr, seekable.ErrDamagedFrame) {
+						continue
+					}
 				}
 			}
 			scan := &scannedLines{source: b.src, cacheEntry: cacheEntry}
@@ -1092,6 +1111,22 @@ type fileOutcome struct {
 	// matches are a cache hit's matches, already labeled with their
 	// patterns.
 	matches []rxtypes.Match
+	// readPartWay is set when the read failed after some of the file's
+	// parts were searched: their matches are kept and the file is named
+	// as not searched in full, but it is no file read for OnFile and its
+	// scan is never written to the trace cache.
+	readPartWay bool
+}
+
+// failedPartWay reports whether err is the failure of a read that
+// searched some of the file's parts whole before it (a
+// *partsFailedError past the first part), and gives that failure.
+func failedPartWay(err error) (*partsFailedError, bool) {
+	var failed *partsFailedError
+	if errors.As(err, &failed) && failed.At > 0 {
+		return failed, true
+	}
+	return nil, false
 }
 
 // scannedLines is one file's matched lines as a scan reported them,
@@ -1178,10 +1213,25 @@ func settleFiles(
 			fc := credits[next]
 			next++
 			if fc.err != nil {
-				lost = append(lost, rxtypes.SkippedFile{Path: o.path, Reason: SkipReason(fc.err)})
+				// The part holding the line that could not be decided is
+				// left out, and every part after it; the parts before it
+				// stay, and the file is named as not searched in full.
+				// Without a part before it the file is lost whole. Either
+				// way it is no file read for OnFile.
+				kept := partsBefore(o.scanned.lines, fc.lostAt)
+				if kept == nil {
+					lost = append(lost, rxtypes.SkippedFile{Path: o.path, Reason: SkipReason(fc.err)})
+					continue
+				}
+				lost = append(lost, rxtypes.SkippedFile{Path: o.path, Reason: partWayReason(SkipReason(fc.err))})
+				matches = append(matches, creditedMatches(o.scanned, fc.lines[:*kept])...)
 				continue
 			}
 			fileMatches = creditedMatches(o.scanned, fc.lines)
+			if o.readPartWay {
+				matches = append(matches, fileMatches...)
+				continue
+			}
 			if o.scanned.cacheable && !submatchesLeftOut(fileMatches) {
 				// The entry records how long the file's scan took, which
 				// a later search weighs a hit against. A scan too fast or
@@ -1212,12 +1262,29 @@ func submatchesLeftOut(matches []rxtypes.Match) bool {
 	return slices.ContainsFunc(matches, func(m rxtypes.Match) bool { return m.SubmatchesTruncated })
 }
 
+// partsBefore is, for a scan's lines whose line lostAt could not be
+// decided, how many lines lie in the parts before that line's part:
+// nil when its part is the read's first, so no part comes before it.
+// Lines are in file order, so their parts never decrease.
+func partsBefore(lines []MatchRaw, lostAt int) *int {
+	lostPart := lines[lostAt].Part
+	if lostPart == 0 {
+		return nil
+	}
+	n := 0
+	for n < lostAt && lines[n].Part < lostPart {
+		n++
+	}
+	return &n
+}
+
 // creditedMatches builds a scanned file's matches: one per line and
-// pattern credited to it, with that pattern's submatches, in line order.
-// They also go into the file's trace-cache record, when it has one.
+// pattern credited to it, with that pattern's submatches, in line order,
+// for the lines credits covers (the first len(credits) lines). They also
+// go into the file's trace-cache record, when it has one.
 func creditedMatches(scan *scannedLines, credits [][]patternCredit) []rxtypes.Match {
 	var out []rxtypes.Match
-	for i, numbered := range scan.numbered {
+	for i, numbered := range scan.numbered[:len(credits)] {
 		for _, credit := range credits[i] {
 			m := numbered
 			// Fresh pointers, so no two matches share one.

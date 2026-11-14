@@ -95,6 +95,9 @@ type creditRequest struct {
 type fileCredits struct {
 	lines [][]patternCredit
 	err   error
+	// lostAt is, when err is set, the index of the first line that could
+	// not be decided: lines holds the credits of the lines before it.
+	lostAt int
 }
 
 // lineRef names one line of a creditRequest: req.files[file].lines[line].
@@ -170,18 +173,29 @@ func creditPatterns(ctx context.Context, req creditRequest) ([]fileCredits, erro
 		return nil, err
 	}
 	out := make([]fileCredits, len(req.files))
+	for f, file := range req.files {
+		out[f].lostAt = len(file.lines)
+	}
+	// A failed run loses the lines it held; each file is lost from the
+	// first of its lines a run failed on, with that run's error.
 	for b, batch := range batches {
 		for p := range req.patternOrder {
 			if err := runErrs[b*patterns+p]; err != nil {
 				for _, ref := range batch.lines {
-					out[ref.file].err = err
+					if ref.line < out[ref.file].lostAt {
+						out[ref.file].lostAt, out[ref.file].err = ref.line, err
+					}
 				}
 			}
 		}
 	}
+	// The lines before that are decided from the runs' hits, every one of
+	// them reported by runs that did not fail.
 	for f := range req.files {
-		if out[f].err == nil {
-			out[f].lines, out[f].err = creditsFromHits(req, f, hits[f])
+		lines, lostAt, err := creditsFromHits(req, f, hits[f], out[f].lostAt)
+		out[f].lines = lines
+		if err != nil {
+			out[f].lostAt, out[f].err = lostAt, err
 		}
 	}
 	return out, nil
@@ -212,13 +226,15 @@ type patternHit struct {
 	submatchesTruncated bool
 }
 
-// creditsFromHits turns file f's hit cells into each of its lines'
-// credits, in pattern order, and fails on a line no pattern matched.
-func creditsFromHits(req creditRequest, f int, hits []patternHit) ([][]patternCredit, error) {
+// creditsFromHits turns the hit cells of file f's first n lines into
+// each line's credits, in pattern order. It fails on a line no pattern
+// matched, and then gives the credits of the lines before it and that
+// line's index.
+func creditsFromHits(req creditRequest, f int, hits []patternHit, n int) ([][]patternCredit, int, error) {
 	patterns := len(req.patternOrder)
 	file := req.files[f]
-	out := make([][]patternCredit, len(file.lines))
-	for i, line := range file.lines {
+	out := make([][]patternCredit, n)
+	for i, line := range file.lines[:n] {
 		for p, pid := range req.patternOrder {
 			hit := hits[i*patterns+p]
 			if hit.matched {
@@ -230,10 +246,10 @@ func creditsFromHits(req creditRequest, f int, hits []patternHit) ([][]patternCr
 			}
 		}
 		if len(out[i]) == 0 {
-			return nil, fmt.Errorf("%w: line at offset %d of %s", errLineMatchesNoPattern, line.Offset, file.source.Path())
+			return out[:i], i, fmt.Errorf("%w: line at offset %d of %s", errLineMatchesNoPattern, line.Offset, file.source.Path())
 		}
 	}
-	return out, nil
+	return out, n, nil
 }
 
 // ============================================================================

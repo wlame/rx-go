@@ -46,6 +46,12 @@ func (s *skipList) addErr(path string, err error) {
 	s.add(path, SkipReason(err))
 }
 
+// addPartWay records that path's read failed with err after some of its
+// parts were searched (partWayReason).
+func (s *skipList) addPartWay(path string, err error) {
+	s.add(path, partWayReason(SkipReason(err)))
+}
+
 // addAll records every item of other, in its order.
 func (s *skipList) addAll(other []rxtypes.SkippedFile) {
 	for _, item := range other {
@@ -80,6 +86,14 @@ const (
 	// the journal reader left out and the entries it did not reach.
 	reasonDamagedJournal = notSearchedInFull + ": a damaged journal; %d entries left out, %d not reached; the other entries are searched"
 )
+
+// partWayReason is the reason of a file whose read failed after some of
+// its parts (chunks, batches of frames, pieces of a stream) were
+// searched: the failure's own reason inside "not searched in full: …".
+// The matches of the parts before the failure are in the answer.
+func partWayReason(reason string) string {
+	return notSearchedInFull + ": " + reason + "; the matches before the failure are kept"
+}
 
 // partialReadErrors are the errors of a file read only in part whose
 // matches are still real and kept: the file is named in skip_reasons,

@@ -5,17 +5,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/errgroup"
 
 	"github.com/wlame/rx-go/internal/config"
+	sandbox "github.com/wlame/rx-go/internal/paths"
 	"github.com/wlame/rx-go/internal/prometheus"
 	"github.com/wlame/rx-go/pkg/rxtypes"
 )
@@ -126,6 +129,11 @@ type MatchRaw struct {
 	// FrameIndex is the seekable-zstd frame that holds the match. Only
 	// the seekable path sets it; elsewhere it is 0 and means nothing.
 	FrameIndex int
+	// Part is the part of the file's read that found the line: its chunk
+	// of a plain file, its batch of a seekable file's frames, its piece
+	// of a compressed stream. A failure in a part keeps the lines of the
+	// parts before it (see failedPartWay and settleFiles).
+	Part int
 	// lineBreak is the line break LineText was reported without: "\n",
 	// "\r\n", or "" for a last line without one or a cut line. Deciding
 	// which patterns match the line feeds the line again with it (see
@@ -244,6 +252,20 @@ func recordWorkerOutcome(err error) {
 	}
 }
 
+// chunkFile is what a chunk's scan reads its bytes from: an opened file,
+// read by position (ReadAt is goroutine-safe on *os.File).
+type chunkFile interface {
+	io.ReaderAt
+	io.Closer
+}
+
+// openChunkFile opens the file a chunk's scan reads, through the pin the
+// trace checked. A variable so a test can hand the scan a file whose
+// reads fail from a chosen offset on; production code never changes it.
+var openChunkFile = func(src sandbox.Pinned) (chunkFile, error) {
+	return src.Open()
+}
+
 // ChunkRequest is one unit of work for ProcessChunk.
 type ChunkRequest struct {
 	Task          FileTask
@@ -332,7 +354,7 @@ func ProcessChunk(ctx context.Context, req ChunkRequest) (res ChunkResult, err e
 	// a shared cursor, so we can stream in one goroutine while parsing
 	// events in another. Source.Open refuses a path that no longer leads
 	// to the file the trace checked.
-	src, err := task.Source.Open()
+	src, err := openChunkFile(task.Source)
 	if err != nil {
 		return ChunkResult{Elapsed: time.Since(start)}, fmt.Errorf("ProcessChunk: open %s: %w", task.Source.Path(), err)
 	}
@@ -608,11 +630,13 @@ func classifyChunkOutcome(ctx context.Context, out chunkOutcome) error {
 // position matches the input task slice position). Callers merge these
 // into the final response shape.
 //
-// Cancellation semantics: if the context is canceled or one chunk
-// returns an error, all sibling chunks receive a cancellation via the
-// errgroup and abandon their rg subprocesses. Partial results from the
-// completed chunks are still returned (via the pointer-slice layout)
-// alongside the first error surfaced.
+// Cancellation semantics: when the context is canceled, every chunk
+// abandons its rg subprocess. When a chunk fails, the chunks after it
+// are canceled and the chunks before it run to their end: the error is a
+// *partsFailedError whose At is the failing chunk's index, and the
+// results before At are whole, so the caller can keep them (a file read
+// part-way). A pattern rg refuses dooms every chunk: it cancels them all
+// and comes back as it is.
 //
 // # Bounded-read contract
 //
@@ -664,8 +688,12 @@ func ProcessAllChunks(
 	// cancel-on-error; we need cancel-on-success-too.
 	gctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	g, gctx := errgroup.WithContext(gctx)
+	// A plain errgroup.Group, not WithContext: a chunk's failure must not
+	// cancel the chunks before it (see failures), only a pattern error
+	// cancels them all, through cancel.
+	var g errgroup.Group
 	g.SetLimit(workers)
+	failures := newPrefixFailures(len(tasks))
 
 	// One budget shared by every worker on this file. Nil when the
 	// caller set no cap, in which case charging it is a no-op.
@@ -678,14 +706,15 @@ func ProcessAllChunks(
 		i := i // capture for closure
 		task := tasks[i]
 		g.Go(func() error {
-			// Fast-path: already canceled — skip the expensive ProcessChunk.
-			// This saves spawning an rg subprocess only to have it killed
-			// immediately. The cancel check inside ProcessChunk would
-			// also exit promptly, but cheaper to skip entirely.
-			if err := gctx.Err(); err != nil {
+			// Fast-path: already canceled, or after a chunk that failed —
+			// skip the expensive ProcessChunk. This saves spawning an rg
+			// subprocess only to have it killed immediately.
+			cctx, ok := failures.start(gctx, i)
+			if !ok {
 				return nil
 			}
-			res, err := ProcessChunk(gctx, ChunkRequest{
+			defer failures.done(i)
+			res, err := ProcessChunk(cctx, ChunkRequest{
 				Task:          task,
 				PatternIDs:    patternIDs,
 				PatternOrder:  patternOrder,
@@ -707,25 +736,108 @@ func ProcessAllChunks(
 				if errors.Is(err, context.Canceled) {
 					return nil
 				}
-				return err
+				// A pattern rg refuses fails every chunk alike: stop them
+				// all and hand the error up as it is.
+				if errors.Is(err, ErrInvalidPattern) {
+					cancel()
+					return err
+				}
+				failures.fail(i, err)
 			}
 			return nil
 		})
 	}
-	waitErr := g.Wait()
+	// The group's error is a pattern error, or nil: every other failure
+	// is kept by failures, the first chunk's that failed.
+	if err := g.Wait(); err != nil {
+		return results, err
+	}
+	return results, failures.err()
+}
 
-	// Classify the final error. Three shapes:
-	//  a) nil                        — all good
-	//  b) context.Canceled + cap spent — cooperative cancel, swallow
-	//  c) context.Canceled, cap unspent — external cancel (outer ctx), surface
-	//  d) other                      — real error (bad regex, I/O), surface
-	if waitErr != nil && errors.Is(waitErr, context.Canceled) && budget.Exhausted() {
-		return results, nil
+// partsFailedError is the failure of the part numbered At of a file's
+// read (a chunk of a plain file, a batch of a seekable file's frames):
+// every part before At was read whole and its result can be kept, every
+// part from At on is left out. At 0 nothing was read whole.
+type partsFailedError struct {
+	At  int
+	Err error
+}
+
+func (e *partsFailedError) Error() string { return e.Err.Error() }
+
+// Unwrap gives the failing part's own error, so errors.Is sees through.
+func (e *partsFailedError) Unwrap() error { return e.Err }
+
+// prefixFailures runs the parts of one file's read so that a failure
+// keeps every part before it: a part that fails cancels the parts after
+// it, never the ones before, and a part after a failure is not started.
+// Safe for the goroutines of the parts.
+type prefixFailures struct {
+	mu sync.Mutex
+	// failedAt is the index of the first part that failed, or the number
+	// of parts while none did; failure is its error.
+	failedAt int
+	failure  error
+	// cancels holds the cancel of each part running, nil for the others.
+	cancels []context.CancelFunc
+}
+
+// newPrefixFailures is the prefixFailures of a read of n parts.
+func newPrefixFailures(n int) *prefixFailures {
+	return &prefixFailures{failedAt: n, cancels: make([]context.CancelFunc, n)}
+}
+
+// start gives part i the context it runs under, a child of ctx that a
+// failure of an earlier part cancels. ok is false when part i is not to
+// run: ctx ended, or an earlier part failed already.
+func (p *prefixFailures) start(ctx context.Context, i int) (context.Context, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if ctx.Err() != nil || i > p.failedAt {
+		return nil, false
 	}
-	if waitErr != nil {
-		return results, waitErr
+	partCtx, cancel := context.WithCancel(ctx)
+	p.cancels[i] = cancel
+	return partCtx, true
+}
+
+// done releases the context of part i once it has returned.
+func (p *prefixFailures) done(i int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if cancel := p.cancels[i]; cancel != nil {
+		cancel()
+		p.cancels[i] = nil
 	}
-	return results, nil
+}
+
+// fail records that part i failed with err. When it is the earliest
+// failure so far, the parts after it are canceled; a part before it
+// still runs to its end.
+func (p *prefixFailures) fail(i int, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i >= p.failedAt {
+		return
+	}
+	p.failedAt, p.failure = i, err
+	for j := i + 1; j < len(p.cancels); j++ {
+		if cancel := p.cancels[j]; cancel != nil {
+			cancel()
+		}
+	}
+}
+
+// err is the read's failure, a *partsFailedError, or nil when no part
+// failed. It is read once every part has returned.
+func (p *prefixFailures) err() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.failure == nil {
+		return nil
+	}
+	return &partsFailedError{At: p.failedAt, Err: p.failure}
 }
 
 // workerLimit returns how many ripgrep processes a search runs at once.
