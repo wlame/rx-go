@@ -97,8 +97,17 @@ workers would dominate.
   around it when context lines are asked for
 - `ripgrep` outputs JSON; the worker parses it and appends matches to
   its own per-worker result slice (no shared lock)
-- After all workers finish, results are merged and sorted by
-  `(file, offset, pattern)`
+- A chunk's result is settled as soon as it and every chunk before it
+  are done, in file order: its lines are numbered from the newlines of
+  the chunks before it. A chunk done before an earlier one waits, and a
+  worker starts no chunk past the next one to settle while the results
+  waiting hold more than `RX_TRACE_PENDING_MB` (64 MiB; text plus 128
+  bytes a line), so what waits stays within that bound plus one result
+  per worker; the next chunk always starts, so the scan never stalls
+- The file's matches are sorted by `(file, offset, pattern)`
+- A chunk that fails stops the chunks after it, never the ones before:
+  those are read whole and their matches kept (the file is `not searched
+  in full`)
 
 The "no shared lock" point matters. An earlier design used a single
 shared result slice guarded by a mutex; every chunk's append serialized
@@ -170,6 +179,7 @@ scan is not 5× slower than a 1-pattern scan.
 | `RX_WORKERS` | Goroutine pool size, from 1 to 256 (a larger value is used as 256). Default: the smaller of `NumCPU` and `RX_MAX_SUBPROCESSES`. |
 | `RX_MIN_CHUNK_SIZE_MB` | Smallest chunk. Default: `20`. A file below twice this size is one chunk. |
 | `RX_MAX_SUBPROCESSES` | Most chunks per file, and the pool size when `RX_WORKERS` is unset. Default: `20`. |
+| `RX_TRACE_PENDING_MB` | The most MiB of chunk results waiting for an earlier chunk of their file, from 1 to 65536. Default: `64`. Answers are the same whatever it is. |
 
 The newline search at a chunk boundary reads 256 KB at a time until it
 finds a newline; that read size is fixed.

@@ -186,7 +186,22 @@ var (
 	// size on disk (about 84 bytes a match) and what a hit holds in
 	// memory. 0 is accepted: only a scan with no match writes an entry.
 	TraceCacheMaxRecordsSetting = IntSetting{Name: "RX_TRACE_CACHE_MAX_RECORDS", Default: DefaultTraceCacheMaxRecords, Min: 0, Max: 1_000_000_000}
+
+	// TracePendingMBSetting is RX_TRACE_PENDING_MB: the most MiB of found
+	// lines a trace holds while they wait for the lines before them to
+	// settle. A chunk's results that are done before an earlier chunk of
+	// the file wait, and a worker starts no later chunk while they hold
+	// more; a compressed stream's lines are cut into pieces of a size
+	// drawn from it. Answers are the same whatever its value.
+	TracePendingMBSetting = IntSetting{Name: "RX_TRACE_PENDING_MB", Default: DefaultTracePendingMB, Min: 1, Max: 65536}
 )
+
+// DefaultTracePendingMB is the default of RX_TRACE_PENDING_MB.
+const DefaultTracePendingMB = 64
+
+// TracePendingMB returns RX_TRACE_PENDING_MB, from 1 to 65536 MiB, or
+// DefaultTracePendingMB.
+func TracePendingMB() int { return TracePendingMBSetting.Value() }
 
 // DefaultTraceCacheMinScanMs is the default of RX_TRACE_CACHE_MIN_SCAN_MS.
 const DefaultTraceCacheMinScanMs = 10
@@ -303,6 +318,7 @@ var IntSettings = []IntSetting{
 	TreeRefreshSecondsSetting,
 	TraceCacheMinScanMsSetting,
 	TraceCacheMaxRecordsSetting,
+	TracePendingMBSetting,
 }
 
 // Value returns the setting's value from the environment, by the rule

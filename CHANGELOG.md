@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RX_TRACE_PENDING_MB` (default 64, from 1 to 65536 MiB), read by
+  `rx trace`, `rx logs trace` and `rx serve` with the integer rule's
+  `invalid_setting` warnings; `rx serve` checks it at start with the
+  other integers, after `RX_TRACE_CACHE_MAX_RECORDS`. A file's chunks
+  are settled in file order as they are done, and a worker starts no
+  chunk past the next one to settle while the chunk results waiting for
+  it hold more than this many MiB (their text plus 128 bytes a line).
+  Answers are unchanged.
 - `RX_TRACE_CACHE_MIN_SCAN_MS` (default 10, from 0 to 86400000) and
   `RX_TRACE_CACHE_MAX_RECORDS` (default 2000000, from 0 to 1000000000),
   read by `rx trace`, `rx logs trace` and `rx serve` with the integer

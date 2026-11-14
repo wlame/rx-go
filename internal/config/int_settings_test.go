@@ -138,6 +138,7 @@ func TestIntSettings_GettersReadTheirSetting(t *testing.T) {
 		{TreeRefreshSecondsSetting, TreeRefreshSeconds},
 		{TraceCacheMinScanMsSetting, TraceCacheMinScanMs},
 		{TraceCacheMaxRecordsSetting, TraceCacheMaxRecords},
+		{TracePendingMBSetting, TracePendingMB},
 	}
 	if len(cases) != len(IntSettings) {
 		t.Fatalf("%d getters tested, %d settings declared", len(cases), len(IntSettings))

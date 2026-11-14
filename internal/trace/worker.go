@@ -678,81 +678,17 @@ func ProcessAllChunks(
 	maxResults *int,
 ) ([]ChunkResult, error) {
 	results := make([]ChunkResult, len(tasks))
-	if len(tasks) == 0 {
-		return results, nil
+	run := chunkRun{
+		tasks: tasks, patternIDs: patternIDs, patternOrder: patternOrder, rgExtraArgs: rgExtraArgs,
+		contextBefore: contextBefore, contextAfter: contextAfter, maxResults: maxResults,
 	}
-
-	workers := workerLimit()
-	// Derive an explicit cancel so the budget can terminate in-flight
-	// workers when the cap is reached. errgroup.WithContext gives us
-	// cancel-on-error; we need cancel-on-success-too.
-	gctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	// A plain errgroup.Group, not WithContext: a chunk's failure must not
-	// cancel the chunks before it (see failures), only a pattern error
-	// cancels them all, through cancel.
-	var g errgroup.Group
-	g.SetLimit(workers)
-	failures := newPrefixFailures(len(tasks))
-
-	// One budget shared by every worker on this file. Nil when the
-	// caller set no cap, in which case charging it is a no-op.
-	var budget *MatchBudget
-	if maxResults != nil {
-		budget = NewMatchBudget(*maxResults, cancel)
-	}
-
-	for i := range tasks {
-		i := i // capture for closure
-		task := tasks[i]
-		g.Go(func() error {
-			// Fast-path: already canceled, or after a chunk that failed —
-			// skip the expensive ProcessChunk. This saves spawning an rg
-			// subprocess only to have it killed immediately.
-			cctx, ok := failures.start(gctx, i)
-			if !ok {
-				return nil
-			}
-			defer failures.done(i)
-			res, err := ProcessChunk(cctx, ChunkRequest{
-				Task:          task,
-				PatternIDs:    patternIDs,
-				PatternOrder:  patternOrder,
-				RgExtraArgs:   rgExtraArgs,
-				ContextBefore: contextBefore,
-				ContextAfter:  contextAfter,
-				Budget:        budget,
-			})
-			// Record whatever the chunk produced either way: a chunk
-			// canceled by the cap still holds the matches it found
-			// before the cancel, and its Complete flag tells the
-			// caller its newline count is partial.
-			results[i] = res
-			if err != nil {
-				// context.Canceled from rg being killed by
-				// exec.CommandContext on our cancel() is an EXPECTED
-				// termination — cooperative cancel on max_results cap,
-				// not a failure. Swallow it so g.Wait doesn't report it.
-				if errors.Is(err, context.Canceled) {
-					return nil
-				}
-				// A pattern rg refuses fails every chunk alike: stop them
-				// all and hand the error up as it is.
-				if errors.Is(err, ErrInvalidPattern) {
-					cancel()
-					return err
-				}
-				failures.fail(i, err)
-			}
-			return nil
-		})
-	}
-	// The group's error is a pattern error, or nil: every other failure
-	// is kept by failures, the first chunk's that failed.
-	if err := g.Wait(); err != nil {
-		return results, err
-	}
-	return results, failures.err()
+	// Every chunk is taken as it settles; the order and the failure rule
+	// are runChunksInOrder's.
+	err := runChunksInOrder(ctx, run, func(i int, res ChunkResult) bool {
+		results[i] = res
+		return true
+	})
+	return results, err
 }
 
 // partsFailedError is the failure of the part numbered At of a file's

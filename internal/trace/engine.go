@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/wlame/rx-go/internal/compression"
+	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/filekind"
 	"github.com/wlame/rx-go/internal/index"
 	sandbox "github.com/wlame/rx-go/internal/paths" // aliased: local vars named `paths`
@@ -73,6 +74,11 @@ type Options struct {
 	// environment once per search by RunResolved: a lookup weighs an
 	// entry by it and a complete scan writes its entry by it.
 	cacheRule cacheRule
+
+	// pendingBytes is RX_TRACE_PENDING_MB in bytes, read once per search
+	// by RunResolved: the bound on the results of a file's chunks that
+	// wait for an earlier chunk (runChunksInOrder).
+	pendingBytes int64
 }
 
 // usesTraceCache reports whether the trace cache is read and written
@@ -191,6 +197,7 @@ func (e *Engine) RunResolved(
 ) (*rxtypes.TraceResponse, error) {
 	opts.applyDefaults()
 	opts.cacheRule = currentCacheRule()
+	opts.pendingBytes = int64(config.TracePendingMB()) << 20
 	start := time.Now()
 
 	// -------------------------------------------------------------------
@@ -454,55 +461,25 @@ func (e *Engine) RunResolved(
 			}
 			fileChunkCounts[fileID] = len(tasks)
 			prometheus.RecordParallelTasks(len(tasks))
-			// Pass the REMAINING cap (opts.MaxResults minus already-collected
-			// matches) so ProcessAllChunks can cooperatively cancel as
-			// soon as this file alone contributes enough to close the
-			// overall budget. remainingResults returns nil when no cap
-			// was set at all.
-			remaining := remainingResults(opts.MaxResults, found)
-			chunkResults, perr := ProcessAllChunks(
-				ctx, tasks, patternIDs, patternOrder,
-				opts.RgExtraArgs, opts.ContextBefore, opts.ContextAfter,
-				remaining,
-			)
-			// INVARIANT: a read the cancel cut short (a client gone, a
-			// signal) ends the search: what it read never becomes part
-			// of an answer, whatever the file and however it is read.
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			if perr != nil && !errors.Is(perr, context.Canceled) {
-				// A pattern that does not compile dooms every file, so it
-				// travels up instead of turning into a skipped file.
-				if errors.Is(perr, ErrInvalidPattern) {
-					return nil, perr
-				}
-				// A chunk that failed after earlier chunks were read
-				// whole: those chunks' matches stay, numbered, and the
-				// file is named as not searched in full. A failure in
-				// the first chunk keeps nothing.
-				failed, partWay := failedPartWay(perr)
-				if !partWay {
-					skips.addErr(b.path, perr)
-					continue
-				}
-				skips.addPartWay(b.path, failed.Err)
-				chunkResults = chunkResults[:failed.At]
-				outcome.readPartWay = true
-			}
 			scan := &scannedLines{source: b.src, cacheEntry: cacheEntry}
 			// Turn ripgrep's chunk-relative line numbers into file
-			// absolute ones. Chunks are newline-aligned, so the
+			// absolute ones, chunk by chunk as each settles in file
+			// order (runChunksInOrder). Chunks are newline-aligned, so the
 			// newlines counted while feeding the chunks before this one
 			// are exactly the lines that precede it: chunk 0 starts at
 			// line 1, and every later chunk starts one line after its
-			// predecessor's last. A chunk canceled part-way through
-			// (the cap fired) counted only part of its newlines, so
-			// every chunk after it reports an unknown line number
-			// rather than a wrong one.
+			// predecessor's last. A chunk canceled part-way through (the
+			// cap fired) counted only part of its newlines, so every
+			// chunk after it reports an unknown line number rather than a
+			// wrong one.
+			//
+			// Go note: settleChunk runs on the chunks' goroutines, one call
+			// at a time and in file order (under the runner's lock), while
+			// this goroutine waits in runChunksInOrder; its writes to scan,
+			// ends and allContexts are seen here once that returns.
 			startLine := 1
-			numbered := true
-			for part, res := range chunkResults {
+			numbered, cutALine := true, false
+			settleChunk := func(part int, res ChunkResult) bool {
 				for _, rm := range res.Matches {
 					rm.Part = part
 					ends.record(fileID, rm.Offset, rm.End)
@@ -533,17 +510,56 @@ func (e *Engine) RunResolved(
 						},
 					})
 				}
+				cutALine = cutALine || linesCut(res.Matches, res.Contexts)
 				if !res.Complete {
 					numbered = false
 				}
 				startLine += int(res.Newlines)
+				return true
+			}
+			// Pass the REMAINING cap (opts.MaxResults minus already-collected
+			// matches) so the chunks can cooperatively cancel as soon as
+			// this file alone contributes enough to close the overall
+			// budget. remainingResults returns nil when no cap was set at
+			// all.
+			perr := runChunksInOrder(ctx, chunkRun{
+				tasks: tasks, patternIDs: patternIDs, patternOrder: patternOrder,
+				rgExtraArgs:   opts.RgExtraArgs,
+				contextBefore: opts.ContextBefore, contextAfter: opts.ContextAfter,
+				maxResults:   remainingResults(opts.MaxResults, found),
+				pendingBytes: opts.pendingBytes,
+			}, settleChunk)
+			// INVARIANT: a read the cancel cut short (a client gone, a
+			// signal) ends the search: what it read never becomes part
+			// of an answer, whatever the file and however it is read.
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if perr != nil && !errors.Is(perr, context.Canceled) {
+				// A pattern that does not compile dooms every file, so it
+				// travels up instead of turning into a skipped file.
+				if errors.Is(perr, ErrInvalidPattern) {
+					return nil, perr
+				}
+				// A chunk that failed after earlier chunks were read
+				// whole: those chunks' matches stay, numbered (they are
+				// the chunks settled), and the file is named as not
+				// searched in full. A failure in the first chunk keeps
+				// nothing.
+				failed, partWay := failedPartWay(perr)
+				if !partWay {
+					skips.addErr(b.path, perr)
+					continue
+				}
+				skips.addPartWay(b.path, failed.Err)
+				outcome.readPartWay = true
 			}
 			if opts.afterScan != nil {
 				opts.afterScan(b.path)
 			}
 			// A chunk cut short leaves numbered false; only a scan that
 			// read every chunk describes the whole planned file.
-			scan.cacheable = cacheEntry != nil && numbered && !chunksCutALine(chunkResults) && !outcome.readPartWay
+			scan.cacheable = cacheEntry != nil && numbered && !cutALine && !outcome.readPartWay
 			outcome.scanned = scan
 		case "compressed":
 			remaining := remainingResults(opts.MaxResults, found)
@@ -1045,17 +1061,6 @@ func patternIDsMap(patterns []string) map[string]string {
 	return out
 }
 
-// chunksCutALine reports whether any line the chunks returned, matched
-// or context, holds only part of its text or submatches.
-func chunksCutALine(results []ChunkResult) bool {
-	for _, res := range results {
-		if linesCut(res.Matches, res.Contexts) {
-			return true
-		}
-	}
-	return false
-}
-
 // linesCut reports whether any of the lines holds only part of its text.
 //
 // Such a scan is not written to the trace cache. Which patterns a cut
@@ -1139,7 +1144,7 @@ type scannedLines struct {
 	numbered []rxtypes.Match
 	// cacheEntry is the trace-cache record the matches go into, nil when
 	// the answer is not to be cached; cacheable says whether the scan
-	// may be written to it (see scanToCache, chunksCutALine, linesCut).
+	// may be written to it (see scanToCache, linesCut).
 	cacheEntry *ScannedFile
 	cacheable  bool
 	// text counts the bytes of the lines' text.

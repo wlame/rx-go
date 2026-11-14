@@ -53,6 +53,7 @@ See [concepts/caching](concepts/caching.md).
 |---|---|---|
 | `RX_WORKERS` | smaller of `NumCPU` and `RX_MAX_SUBPROCESSES` | Number of ripgrep processes a trace runs at once, and of goroutines a signature scan (`rx trace --signatures`) reads lines with (unset: the CPU count). Takes precedence when set, from 1 to 256; a larger value is used as 256. |
 | `RX_MAX_SUBPROCESSES` | `20` | Most chunks one file is split into, and the worker count when `RX_WORKERS` is unset. From 1 to 256. |
+| `RX_TRACE_PENDING_MB` | `64` | The most MiB of found lines (their text, and 128 bytes a line) a trace holds while they wait for the lines before them: a chunk done before an earlier chunk of its file waits for it, and a worker starts no later chunk of the file while the chunks waiting hold more. A larger value lets the workers run further ahead of the slowest one; answers are the same whatever it is. A seekable file's batch of 100 frames and a compressed stream are settled whole. From 1 to 65536. Read by `rx trace`, `rx logs trace` and `rx serve`. |
 | `RX_MIN_CHUNK_SIZE_MB` | `20` | Smallest chunk the parallel scanner carves: a file is split into `size / RX_MIN_CHUNK_SIZE_MB` chunks, so a file below twice this size is scanned as one. |
 | `RX_HIDDEN` | `false` | Include files and directories whose name starts with a dot. Off by default, as in `ripgrep`. The `--hidden` flag overrides it. |
 
@@ -321,6 +322,7 @@ range:
 | `RX_TREE_REFRESH_SECONDS` | 5 | 0 | 3600 | seconds between two reads of the viewer's files list |
 | `RX_TRACE_CACHE_MIN_SCAN_MS` | 10 | 0 | 86400000 | milliseconds of a scan |
 | `RX_TRACE_CACHE_MAX_RECORDS` | 2000000 | 0 | 1000000000 | matches in a trace-cache entry |
+| `RX_TRACE_PENDING_MB` | 64 | 1 | 65536 | MiB of found lines waiting to settle |
 
 One rule applies to all of them:
 
