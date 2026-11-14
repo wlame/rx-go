@@ -111,6 +111,18 @@ copy. An entry whose list is not the reader's patterns, or whose match
 names a place the list does not have, is a miss: the trace scans and
 writes a new entry.
 
+An entry is format version 7: besides the matches it records how long
+its scan took (`scan_ms`, whole milliseconds) and how many matches it
+holds (`record_count`), after `chunk_count`. rx-rust writes the same
+format, and each backend answers from the other's entries. An entry of
+another version (format 6, which rx-go v0.9.1 writes) is no entry: the
+trace scans, with no warning, and writes format 7 over it. An entry
+whose `record_count` is not the length of its list, whose stored line
+numbers no text can have (a first line past its offset, two offsets on
+one line, more lines between two matches than bytes), or whose stored
+frame is not the frame the seek table holds its offset in is logged as
+`trace_cache_inconsistent` and is a miss.
+
 When `rx trace` is invoked on a plain file of `RX_LARGE_FILE_MB` (50 MB)
 or more, or on a seekable zstd file, the engine looks for an entry whose
 source identity still matches the file (see below). Hit → load and

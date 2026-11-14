@@ -53,7 +53,7 @@ func TestGetCompressedCacheInfo_Miss(t *testing.T) {
 		t.Fatalf("write gz: %v", err)
 	}
 
-	_, err = GetCompressedCacheInfo(p, []string{"error"}, nil)
+	_, err = GetCompressedCacheInfo(p, []string{"error"}, nil, nil)
 	if !errors.Is(err, ErrCacheMiss) {
 		t.Errorf("expected ErrCacheMiss, got %v", err)
 	}

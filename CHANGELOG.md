@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Trace-cache entries are format version 7: an entry records how long
+  its scan took (`scan_ms`, whole milliseconds) and how many matches it
+  holds (`record_count`), after `chunk_count`, as rx-rust writes them;
+  rx-go and rx-rust answer from each other's entries. An entry of format
+  6 (rx-go v0.9.1's) is no entry, with no warning, and the scan writes
+  format 7 over it. An entry whose `record_count` is not its list's
+  length, whose stored line numbers no text can have, or whose stored
+  frame is not the frame of its offset is not used
+  (`trace_cache_inconsistent`); a stored line number a text could have
+  is still counted again from the file.
 - `rx serve` runs at most `RX_MAX_INDEX_BUILDS` (2 by default) of the
   index and compress tasks that `POST /v1/index` and `POST /v1/compress`
   start at once. Before, every such request started its task at once, so

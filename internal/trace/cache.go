@@ -16,6 +16,7 @@ import (
 	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/index"
 	"github.com/wlame/rx-go/internal/prometheus"
+	"github.com/wlame/rx-go/internal/seekable"
 	"github.com/wlame/rx-go/pkg/rxtypes"
 )
 
@@ -64,9 +65,19 @@ import (
 // wrote before these fields existed reads as mtime 0, never matches a
 // file, and is rescanned.
 //
-// rx-python writes version 3, so each backend treats the other's trace
+// Version 7: an entry records how long its scan took (scan_ms, whole
+// milliseconds) and how many records it holds (record_count), after
+// chunk_count, so a search can weigh a hit against the scan it replaces.
+// An entry of version 6 has no such cost to weigh and is absent, so the
+// scan writes version 7 over it. An entry whose record_count is not its
+// list's length, whose stored line numbers no text can have, or whose
+// stored frame is not the frame of its offset is inconsistent. rx-rust
+// writes and reads version 7 too, and the two answer from each other's
+// entries.
+//
+// rx-python writes version 3, so it and rx treat each other's trace
 // caches as absent.
-const TraceCacheVersion = 6
+const TraceCacheVersion = 7
 
 // matchingFlags are the ripgrep flags that change WHICH lines match,
 // as the short spellings RipgrepArgs emits (-i, -w, -x, -F, -P): the
@@ -321,20 +332,24 @@ func IsCacheValid(
 	sourcePath string,
 	patterns, rgFlags []string,
 ) bool {
-	return loadValidCache(cachePath, sourcePath, patterns, rgFlags) != nil
+	return loadValidCache(cachePath, sourcePath, patterns, rgFlags, nil) != nil
 }
 
 // loadValidCache reads the cache at cachePath and returns it when
 // IsCacheValid accepts it, nil otherwise. One read serves both the
-// check and the caller, so a cache hit loads the file once.
+// check and the caller, so a cache hit loads the file once. table is
+// the seek table of a seekable-zstd source, nil for a plain one: every
+// record of a seekable entry must store the frame the table holds its
+// offset in.
 //
 // The entry it returns is in the caller's pattern order: its Patterns
 // are patterns, and each record's PatternIndex is a position in them
-// (see toReaderPatternOrder).
+// (see toReaderPatternOrder). Its records are in offset order.
 func loadValidCache(
 	cachePath string,
 	sourcePath string,
 	patterns, rgFlags []string,
+	table *seekable.SeekTable,
 ) *rxtypes.TraceCacheData {
 	data, err := LoadCache(cachePath)
 	if err != nil {
@@ -358,21 +373,19 @@ func loadValidCache(
 	// that listed them in another order. Its records are put into this
 	// search's order; an entry that cannot be put into it is a miss.
 	if err := toReaderPatternOrder(data, patterns); err != nil {
-		slog.Default().Warn("trace_cache_inconsistent",
-			"path", cachePath,
-			"error", err.Error(),
-		)
+		warnInconsistent(cachePath, err)
 		return nil
 	}
 	// An entry without spans predates them and is an ordinary miss, like
 	// one of another version; spans no line can hold are an inconsistency.
 	if err := checkSubmatchSpans(data.Matches); err != nil {
 		if !errors.Is(err, errNoSubmatchSpans) {
-			slog.Default().Warn("trace_cache_inconsistent",
-				"path", cachePath,
-				"error", err.Error(),
-			)
+			warnInconsistent(cachePath, err)
 		}
+		return nil
+	}
+	if data.RecordCount != int64(len(data.Matches)) {
+		warnInconsistent(cachePath, fmt.Errorf("the entry counts %d records and holds %d", data.RecordCount, len(data.Matches)))
 		return nil
 	}
 	// Every scan has at least one chunk. A cache without the count
@@ -383,7 +396,82 @@ func loadValidCache(
 	if !recordedSource(data).MatchesFile(sourcePath) {
 		return nil
 	}
+	// A pass reads the records in offset order, records of one offset in
+	// the entry's order.
+	sort.SliceStable(data.Matches, func(i, j int) bool { return data.Matches[i].Offset < data.Matches[j].Offset })
+	if err := checkLineNumbers(data.Matches); err != nil {
+		warnInconsistent(cachePath, err)
+		return nil
+	}
+	if table != nil {
+		if err := checkFrames(data.Matches, table); err != nil {
+			warnInconsistent(cachePath, err)
+			return nil
+		}
+	}
 	return data
+}
+
+// warnInconsistent logs that the entry at cachePath is not one a scan
+// could have written, and why. The trace then scans the file, and a
+// complete scan writes a new entry over it.
+func warnInconsistent(cachePath string, why error) {
+	slog.Default().Warn("trace_cache_inconsistent",
+		"path", cachePath,
+		"error", why.Error(),
+	)
+}
+
+// checkLineNumbers checks that the stored line numbers of records, in
+// offset order, are numbers some text could give them: the first is at
+// least 1 and at most its offset plus 1 (one line per byte before it);
+// records of one offset store one line; and a later offset stores a
+// later line, at most as many lines after the one before it as there
+// are bytes between them. A hit counts the line numbers again from the
+// file, so a stored number only needs to be possible; one no text can
+// have marks an edited or damaged entry.
+func checkLineNumbers(records []rxtypes.TraceCacheMatch) error {
+	for i, r := range records {
+		var possible bool
+		switch {
+		case i == 0:
+			possible = r.LineNumber >= 1 && r.LineNumber-1 <= r.Offset
+		case records[i-1].Offset == r.Offset:
+			possible = r.LineNumber == records[i-1].LineNumber
+		default:
+			p := records[i-1]
+			possible = r.LineNumber > p.LineNumber && r.LineNumber-p.LineNumber <= r.Offset-p.Offset
+		}
+		if !possible {
+			return fmt.Errorf("the record at offset %d names line %d, which no text can have there", r.Offset, r.LineNumber)
+		}
+	}
+	return nil
+}
+
+// checkFrames checks that every record of a seekable entry, in offset
+// order, stores the frame table holds its offset in. A record before the
+// text or past its end is left to the pass, which fails on it.
+func checkFrames(records []rxtypes.TraceCacheMatch, table *seekable.SeekTable) error {
+	if len(table.Frames) == 0 {
+		return nil
+	}
+	textSize := table.Frames[len(table.Frames)-1].DecompressedEnd()
+	for _, r := range records {
+		if r.Offset < 0 || r.Offset >= textSize {
+			continue
+		}
+		// sort.Search gives the first frame that ends past the offset,
+		// which is the frame holding it.
+		frame := sort.Search(len(table.Frames), func(i int) bool { return table.Frames[i].DecompressedEnd() > r.Offset })
+		if r.FrameIndex == nil {
+			return fmt.Errorf("the record at offset %d names no frame, the seek table holds it in frame %d", r.Offset, frame)
+		}
+		if *r.FrameIndex != frame {
+			return fmt.Errorf("the record at offset %d names frame %d, the seek table holds it in frame %d", r.Offset, *r.FrameIndex, frame)
+		}
+	}
+	return nil
 }
 
 // toReaderPatternOrder rewrites the entry data, written by a search with
@@ -479,8 +567,8 @@ func checkSubmatchSpans(records []rxtypes.TraceCacheMatch) error {
 
 // lookupCache is loadValidCache counted as one trace cache lookup: a
 // hit when it returns a cache, a miss otherwise.
-func lookupCache(sourcePath string, patterns, rgFlags []string) *rxtypes.TraceCacheData {
-	data := loadValidCache(CachePath(sourcePath, patterns, rgFlags), sourcePath, patterns, rgFlags)
+func lookupCache(sourcePath string, patterns, rgFlags []string, table *seekable.SeekTable) *rxtypes.TraceCacheData {
+	data := loadValidCache(CachePath(sourcePath, patterns, rgFlags), sourcePath, patterns, rgFlags, table)
 	// gated helpers — no-op in CLI mode.
 	if data == nil {
 		prometheus.IncTraceCacheMisses()
@@ -511,7 +599,7 @@ func GetCachedScan(
 	sourcePath string,
 	patterns, rgFlags []string,
 ) (*rxtypes.TraceCacheData, error) {
-	data := lookupCache(sourcePath, patterns, rgFlags)
+	data := lookupCache(sourcePath, patterns, rgFlags, nil)
 	if data == nil {
 		return nil, ErrCacheMiss
 	}
@@ -537,8 +625,9 @@ type CompressedCacheInfo struct {
 func GetCompressedCacheInfo(
 	sourcePath string,
 	patterns, rgFlags []string,
+	table *seekable.SeekTable,
 ) (*CompressedCacheInfo, error) {
-	data := lookupCache(sourcePath, patterns, rgFlags)
+	data := lookupCache(sourcePath, patterns, rgFlags, table)
 	if data == nil {
 		return nil, ErrCacheMiss
 	}
@@ -576,6 +665,9 @@ type ScannedFile struct {
 	// Chunks is the file_chunks value the scan reported: chunks of a
 	// plain file, frames of a seekable-zstd one.
 	Chunks int
+	// ScanMs is how long the scan of the file took, in whole
+	// milliseconds.
+	ScanMs int64
 }
 
 // BuildCache converts a scan's output into the on-disk cache shape. For
@@ -652,6 +744,8 @@ func BuildCache(scan ScannedFile, patterns, rgFlags []string) *rxtypes.TraceCach
 		RgFlags:           relevantFlags,
 		CreatedAt:         index.FormatMtime(time.Now()),
 		ChunkCount:        scan.Chunks,
+		ScanMs:            scan.ScanMs,
+		RecordCount:       int64(len(cachedMatches)),
 		Matches:           cachedMatches,
 	}
 

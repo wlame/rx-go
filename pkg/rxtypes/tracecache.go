@@ -35,7 +35,9 @@ type TraceCacheMatch struct {
 // The format version is trace.TraceCacheVersion. A cache of another
 // version, including those rx-python writes, is treated as absent.
 // Fields are in the order rx-python emits, with the identity fields
-// after the size.
+// after the size and the scan's cost and record count after the chunk
+// count. rx-rust writes the same fields in the same order and reads no
+// other, so the two backends answer from each other's entries.
 //
 // CompressionFormat + FramesWithMatches are only present for caches
 // of compressed files — they're omitted entirely for regular-file
@@ -71,7 +73,14 @@ type TraceCacheData struct {
 	// cache: the number of chunks a plain file was split into, or the
 	// number of frames of a seekable-zstd file. A cache hit reports it,
 	// so the answer is the scan's. A scan always has at least one.
-	ChunkCount        int               `json:"chunk_count"`
+	ChunkCount int `json:"chunk_count"`
+	// ScanMs is how long the scan that wrote the entry took, in whole
+	// milliseconds: what a hit is weighed against. RecordCount is how many
+	// records Matches holds; an entry whose list has another length is not
+	// used. Both come before Matches, so a reader can weigh an entry on its
+	// first bytes before it reads the records.
+	ScanMs            int64             `json:"scan_ms"`
+	RecordCount       int64             `json:"record_count"`
 	Matches           []TraceCacheMatch `json:"matches"`
 	CompressionFormat string            `json:"compression_format,omitempty"`
 	FramesWithMatches []int             `json:"frames_with_matches,omitempty"`

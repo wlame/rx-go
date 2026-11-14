@@ -70,9 +70,11 @@ func TestCacheHitIgnoresAStoredLineNumber(t *testing.T) {
 	if err := json.Unmarshal(raw, &data); err != nil {
 		t.Fatalf("parse cache: %v", err)
 	}
-	// What a chunk-relative line number looks like on disk.
+	// Every stored number one line short: numbers a text could have (an
+	// impossible one is refused, see TestCacheEntry_AStoredLineNumberNoTextCanHaveIsInconsistent),
+	// but not this file's.
 	for i := range data.Matches {
-		data.Matches[i].LineNumber = 7
+		data.Matches[i].LineNumber--
 	}
 	patched, err := json.Marshal(data)
 	if err != nil {

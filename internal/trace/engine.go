@@ -335,7 +335,7 @@ func (e *Engine) RunResolved(
 		if kind.IsSeekable() {
 			tbl := kind.Table
 			if opts.usesTraceCache(fp) {
-				if info, cerr := GetCompressedCacheInfo(fp, patterns, opts.RgExtraArgs); cerr == nil {
+				if info, cerr := GetCompressedCacheInfo(fp, patterns, opts.RgExtraArgs, tbl); cerr == nil {
 					buckets = append(buckets, fileBucket{
 						id: id, kind: "cached-seekable", path: fp, src: src, size: sz, info: fi, cacheInfo: info,
 					})
@@ -1174,6 +1174,9 @@ func settleFiles(
 			}
 			fileMatches = creditedMatches(o.scanned, fc.lines)
 			if o.scanned.cacheable && !submatchesLeftOut(fileMatches) {
+				// The entry records how long the file's scan took, which
+				// a later search weighs a hit against.
+				o.scanned.cacheEntry.ScanMs = o.readTime.Milliseconds()
 				toCache[o.path] = o.scanned.cacheEntry
 			}
 		}

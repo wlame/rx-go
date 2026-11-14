@@ -57,7 +57,7 @@ func TestSeekableCacheRecordsTheFramesWithMatches(t *testing.T) {
 		}
 	}
 
-	info, err := GetCompressedCacheInfo(path, patterns, nil)
+	info, err := GetCompressedCacheInfo(path, patterns, nil, nil)
 	if err != nil {
 		t.Fatalf("cache lookup: %v", err)
 	}
