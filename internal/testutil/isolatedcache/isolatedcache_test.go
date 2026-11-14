@@ -82,6 +82,20 @@ func TestRun_TestsSeeNoHookVariable(t *testing.T) {
 	}
 }
 
+// The tests Run runs see the trace cache's weighing turned off, so a
+// complete scan writes its entry however fast it ran.
+func TestRun_TestsSeeTheTraceCacheMinimumScanTimeAtZero(t *testing.T) {
+	t.Setenv(cacheDirEnv, os.Getenv(cacheDirEnv))
+	t.Setenv(traceCacheMinScanMsEnv, "10")
+	runner := &environRunner{}
+
+	Run(runner)
+
+	if !slices.Contains(runner.seen, traceCacheMinScanMsEnv+"=0") {
+		t.Errorf("the tests did not see %s=0", traceCacheMinScanMsEnv)
+	}
+}
+
 // hookCallingRunner stands in for the tests of a package that run a
 // trace: it fires the trace_complete webhook the environment names, as
 // rx trace does, and returns once the call was made or none was due.

@@ -25,13 +25,15 @@ func TestCheckEverySetting_WarnsEachBadValueOnceInTheTablesOrder(t *testing.T) {
 	log := captureWarnings(t)
 	t.Setenv("RX_QUERY_TZ", "Venus/Port-every-setting")
 	t.Setenv("RX_LOG_TZ", "Mars/Base-every-setting")
+	t.Setenv("RX_TRACE_CACHE_MAX_RECORDS", "every-setting")
 	t.Setenv("RX_TREE_REFRESH_SECONDS", "every-setting")
+	t.Setenv("RX_TRACE_CACHE_MIN_SCAN_MS", "every-setting")
 	t.Setenv("RX_TIMESTAMP_LOOKBACK_KB", "every-setting")
 	t.Setenv("RX_WORKERS", "every-setting")
 
 	CheckEverySetting()
 
-	want := []string{"RX_WORKERS", "RX_TIMESTAMP_LOOKBACK_KB", "RX_TREE_REFRESH_SECONDS", "RX_LOG_TZ", "RX_QUERY_TZ"}
+	want := []string{"RX_WORKERS", "RX_TIMESTAMP_LOOKBACK_KB", "RX_TREE_REFRESH_SECONDS", "RX_TRACE_CACHE_MIN_SCAN_MS", "RX_TRACE_CACHE_MAX_RECORDS", "RX_LOG_TZ", "RX_QUERY_TZ"}
 	if got := settingNames(log.String()); !slices.Equal(got, want) {
 		t.Fatalf("records: got %q, want %q\n%s", got, want, log.String())
 	}

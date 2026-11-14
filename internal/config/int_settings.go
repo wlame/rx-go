@@ -170,7 +170,37 @@ var (
 	// viewer does not refresh the list by itself. Its maximum is one
 	// hour. `rx serve --tree-refresh` wins over it.
 	TreeRefreshSecondsSetting = IntSetting{Name: "RX_TREE_REFRESH_SECONDS", Default: DefaultTreeRefreshSeconds, Min: 0, Max: 3600}
+
+	// TraceCacheMinScanMsSetting is RX_TRACE_CACHE_MIN_SCAN_MS: a
+	// complete scan that took less than this many milliseconds writes no
+	// trace-cache entry, since a hit would save too little to be worth a
+	// file. 0 is accepted: it turns the weighing of a hit against its
+	// scan off, so every complete scan within RX_TRACE_CACHE_MAX_RECORDS
+	// writes its entry and every such entry answers. Its maximum is one
+	// day.
+	TraceCacheMinScanMsSetting = IntSetting{Name: "RX_TRACE_CACHE_MIN_SCAN_MS", Default: DefaultTraceCacheMinScanMs, Min: 0, Max: 86_400_000}
+
+	// TraceCacheMaxRecordsSetting is RX_TRACE_CACHE_MAX_RECORDS: a scan
+	// with more matches writes no trace-cache entry, and a search does not
+	// read an entry holding more, whoever wrote it. It bounds an entry's
+	// size on disk (about 84 bytes a match) and what a hit holds in
+	// memory. 0 is accepted: only a scan with no match writes an entry.
+	TraceCacheMaxRecordsSetting = IntSetting{Name: "RX_TRACE_CACHE_MAX_RECORDS", Default: DefaultTraceCacheMaxRecords, Min: 0, Max: 1_000_000_000}
 )
+
+// DefaultTraceCacheMinScanMs is the default of RX_TRACE_CACHE_MIN_SCAN_MS.
+const DefaultTraceCacheMinScanMs = 10
+
+// TraceCacheMinScanMs returns RX_TRACE_CACHE_MIN_SCAN_MS, from 0 to
+// 86400000 milliseconds, or DefaultTraceCacheMinScanMs.
+func TraceCacheMinScanMs() int { return TraceCacheMinScanMsSetting.Value() }
+
+// DefaultTraceCacheMaxRecords is the default of RX_TRACE_CACHE_MAX_RECORDS.
+const DefaultTraceCacheMaxRecords = 2_000_000
+
+// TraceCacheMaxRecords returns RX_TRACE_CACHE_MAX_RECORDS, from 0 to
+// 1000000000 matches, or DefaultTraceCacheMaxRecords.
+func TraceCacheMaxRecords() int { return TraceCacheMaxRecordsSetting.Value() }
 
 // DefaultTreeRefreshSeconds is the default of RX_TREE_REFRESH_SECONDS.
 const DefaultTreeRefreshSeconds = 5
@@ -271,6 +301,8 @@ var IntSettings = []IntSetting{
 	MaxSignatureScansSetting,
 	FindingsTextMaxBytesSetting,
 	TreeRefreshSecondsSetting,
+	TraceCacheMinScanMsSetting,
+	TraceCacheMaxRecordsSetting,
 }
 
 // Value returns the setting's value from the environment, by the rule

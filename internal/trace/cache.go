@@ -1,12 +1,15 @@
 package trace
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -222,8 +225,57 @@ func CachePath(sourcePath string, patterns, rgFlags []string) string {
 // the cache. We emit no error because Python's behavior is to return
 // None silently in the same case.
 func LoadCache(cachePath string) (*rxtypes.TraceCacheData, error) {
+	return loadEntry(cachePath, func(entryHead) bool { return true })
+}
+
+// entryHeadBytes is how many bytes of an entry a lookup reads first, for
+// the fields before its records (entryHead).
+const entryHeadBytes = 64 * 1024
+
+// entryHead is the fields of an entry before its records, which format 7
+// writes before "matches": what a lookup weighs before it reads and
+// parses the records.
+type entryHead struct {
+	Version     int   `json:"version"`
+	ScanMs      int64 `json:"scan_ms"`
+	RecordCount int64 `json:"record_count"`
+}
+
+// matchesKey is the text before an entry's records.
+var matchesKey = []byte(`,"matches":`)
+
+// readEntryHead reads the head of an entry whose first bytes are b: the
+// document up to its "matches" key, closed and parsed. It reports false
+// when the bytes hold no such key or the part before it does not parse.
+//
+// The key's text cannot occur inside a JSON string, whose quotes are
+// escaped, so its first occurrence is a key; the fields before matches
+// hold no object, so it is the top level's.
+func readEntryHead(b []byte) (entryHead, bool) {
+	at := bytes.Index(b, matchesKey)
+	if at < 0 {
+		return entryHead{}, false
+	}
+	// A new array, so the closing brace is not written over the entry's
+	// own bytes.
+	doc := make([]byte, 0, at+1)
+	doc = append(doc, b[:at]...)
+	doc = append(doc, '}')
+	var head entryHead
+	if err := json.Unmarshal(doc, &head); err != nil {
+		return entryHead{}, false
+	}
+	return head, true
+}
+
+// loadEntry is LoadCache reading the entry's records only when
+// worthReading says so of its head: an entry of this format that is not
+// worth reading is a miss (ErrCacheMiss) after its first entryHeadBytes
+// are read, its records neither read nor parsed. An entry whose head does
+// not parse is read whole, and its parse decides.
+func loadEntry(cachePath string, worthReading func(entryHead) bool) (*rxtypes.TraceCacheData, error) {
 	start := time.Now()
-	data, err := os.ReadFile(cachePath)
+	data, notWorth, err := readEntryFile(cachePath, worthReading)
 	if err != nil {
 		// A location that cannot hold an entry is a miss, not an
 		// unreadable entry: the write after the scan fails for the same
@@ -236,6 +288,9 @@ func LoadCache(cachePath string) (*rxtypes.TraceCacheData, error) {
 	// A cache file was read, so its read-and-parse time is reported
 	// whatever the parse finds. A missing file is not a load.
 	defer func() { prometheus.RecordTraceCacheLoadDuration(time.Since(start)) }()
+	if notWorth {
+		return nil, ErrCacheMiss
+	}
 	var out rxtypes.TraceCacheData
 	if err := json.Unmarshal(data, &out); err != nil {
 		return nil, fmt.Errorf("LoadCache: parse %s: %w", cachePath, err)
@@ -245,6 +300,32 @@ func LoadCache(cachePath string) (*rxtypes.TraceCacheData, error) {
 		return nil, ErrCacheMiss
 	}
 	return &out, nil
+}
+
+// readEntryFile reads the entry at cachePath as os.ReadFile does, with
+// its errors: its first entryHeadBytes, then the rest unless the head
+// parses, is of this format and worthReading refuses it (notWorth true,
+// data only the head).
+func readEntryFile(cachePath string, worthReading func(entryHead) bool) (data []byte, notWorth bool, err error) {
+	f, err := os.Open(cachePath) //nolint:gosec // the path is built by CachePath under the cache directory
+	if err != nil {
+		return nil, false, err
+	}
+	// The file is only read, so its Close error says nothing about the
+	// data; defer runs it when the function returns, on every path.
+	defer func() { _ = f.Close() }()
+	data, err = io.ReadAll(io.LimitReader(f, entryHeadBytes))
+	if err != nil {
+		return nil, false, err
+	}
+	if head, ok := readEntryHead(data); ok && head.Version == TraceCacheVersion && !worthReading(head) {
+		return data, true, nil
+	}
+	rest, err := io.ReadAll(f)
+	if err != nil {
+		return nil, false, err
+	}
+	return append(data, rest...), false, nil
 }
 
 // SaveCache writes a trace cache to disk atomically. The parent
@@ -332,15 +413,36 @@ func IsCacheValid(
 	sourcePath string,
 	patterns, rgFlags []string,
 ) bool {
-	return loadValidCache(cachePath, sourcePath, patterns, rgFlags, nil) != nil
+	return loadValidCache(cachePath, sourcePath, patterns, rgFlags, everyEntry) != nil
+}
+
+// cacheLookup is what a lookup weighs an entry against: the rule in force,
+// the search's cap (nil uncapped) and the seek table of a seekable-zstd
+// source (nil for a plain one).
+type cacheLookup struct {
+	rule       cacheRule
+	maxResults *int
+	table      *seekable.SeekTable
+}
+
+// everyEntry weighs nothing: every entry within any record count answers
+// an uncapped search.
+var everyEntry = cacheLookup{rule: cacheRule{minScanMs: 0, maxRecords: math.MaxInt64}}
+
+// takesHit reports whether the search answers from an entry that records
+// a scan of scanMs and holds records records.
+func (l cacheLookup) takesHit(scanMs, records int64) bool {
+	return l.rule.takesHit(weighed{scanMs: scanMs, records: records, maxResults: l.maxResults, leastRead: leastReadOf(l.table)})
 }
 
 // loadValidCache reads the cache at cachePath and returns it when
 // IsCacheValid accepts it, nil otherwise. One read serves both the
-// check and the caller, so a cache hit loads the file once. table is
-// the seek table of a seekable-zstd source, nil for a plain one: every
-// record of a seekable entry must store the frame the table holds its
-// offset in.
+// check and the caller, so a cache hit loads the file once.
+//
+// The entry is weighed against the search (lookup) twice: on its head,
+// before its records are read, and once parsed and checked; an entry not
+// worth reading is a miss without a warning. Every record of a seekable
+// entry must store the frame lookup.table holds its offset in.
 //
 // The entry it returns is in the caller's pattern order: its Patterns
 // are patterns, and each record's PatternIndex is a position in them
@@ -349,9 +451,9 @@ func loadValidCache(
 	cachePath string,
 	sourcePath string,
 	patterns, rgFlags []string,
-	table *seekable.SeekTable,
+	lookup cacheLookup,
 ) *rxtypes.TraceCacheData {
-	data, err := LoadCache(cachePath)
+	data, err := loadEntry(cachePath, func(head entryHead) bool { return lookup.takesHit(head.ScanMs, head.RecordCount) })
 	if err != nil {
 		// A missing entry or one of another version is an ordinary
 		// miss. Anything else is an entry that exists and cannot be
@@ -396,6 +498,11 @@ func loadValidCache(
 	if !recordedSource(data).MatchesFile(sourcePath) {
 		return nil
 	}
+	// Weighed again on the entry as it parsed: the scan is expected to
+	// cost less than reading the entry back.
+	if !lookup.takesHit(data.ScanMs, int64(len(data.Matches))) {
+		return nil
+	}
 	// A pass reads the records in offset order, records of one offset in
 	// the entry's order.
 	sort.SliceStable(data.Matches, func(i, j int) bool { return data.Matches[i].Offset < data.Matches[j].Offset })
@@ -403,8 +510,8 @@ func loadValidCache(
 		warnInconsistent(cachePath, err)
 		return nil
 	}
-	if table != nil {
-		if err := checkFrames(data.Matches, table); err != nil {
+	if lookup.table != nil {
+		if err := checkFrames(data.Matches, lookup.table); err != nil {
 			warnInconsistent(cachePath, err)
 			return nil
 		}
@@ -567,8 +674,8 @@ func checkSubmatchSpans(records []rxtypes.TraceCacheMatch) error {
 
 // lookupCache is loadValidCache counted as one trace cache lookup: a
 // hit when it returns a cache, a miss otherwise.
-func lookupCache(sourcePath string, patterns, rgFlags []string, table *seekable.SeekTable) *rxtypes.TraceCacheData {
-	data := loadValidCache(CachePath(sourcePath, patterns, rgFlags), sourcePath, patterns, rgFlags, table)
+func lookupCache(sourcePath string, patterns, rgFlags []string, lookup cacheLookup) *rxtypes.TraceCacheData {
+	data := loadValidCache(CachePath(sourcePath, patterns, rgFlags), sourcePath, patterns, rgFlags, lookup)
 	// gated helpers — no-op in CLI mode.
 	if data == nil {
 		prometheus.IncTraceCacheMisses()
@@ -595,11 +702,13 @@ func recordedSource(data *rxtypes.TraceCacheData) index.SourceIdentity {
 // GetCachedScan returns the cached scan for (source, patterns, flags)
 // when the cache is valid, or ErrCacheMiss otherwise. The caller
 // reconstructs the answer from its matches and reports its chunk count.
+// The entry is weighed for an uncapped search under the rule the
+// environment sets.
 func GetCachedScan(
 	sourcePath string,
 	patterns, rgFlags []string,
 ) (*rxtypes.TraceCacheData, error) {
-	data := lookupCache(sourcePath, patterns, rgFlags, nil)
+	data := lookupCache(sourcePath, patterns, rgFlags, cacheLookup{rule: currentCacheRule()})
 	if data == nil {
 		return nil, ErrCacheMiss
 	}
@@ -621,22 +730,29 @@ type CompressedCacheInfo struct {
 
 // GetCompressedCacheInfo returns cache info for a compressed file, or
 // ErrCacheMiss if the cache is invalid. Callers should treat a miss as
-// "no fast path available — decompress and re-scan".
+// "no fast path available — decompress and re-scan". The entry is
+// weighed for an uncapped search under the rule the environment sets.
 func GetCompressedCacheInfo(
 	sourcePath string,
 	patterns, rgFlags []string,
 	table *seekable.SeekTable,
 ) (*CompressedCacheInfo, error) {
-	data := lookupCache(sourcePath, patterns, rgFlags, table)
+	data := lookupCache(sourcePath, patterns, rgFlags, cacheLookup{rule: currentCacheRule(), table: table})
 	if data == nil {
 		return nil, ErrCacheMiss
 	}
+	return compressedCacheInfoOf(data), nil
+}
+
+// compressedCacheInfoOf is the seekable-zstd fast path's view of a
+// valid entry.
+func compressedCacheInfoOf(data *rxtypes.TraceCacheData) *CompressedCacheInfo {
 	return &CompressedCacheInfo{
 		CompressionFormat: data.CompressionFormat,
 		FramesWithMatches: append([]int(nil), data.FramesWithMatches...),
 		Matches:           data.Matches,
 		ChunkCount:        data.ChunkCount,
-	}, nil
+	}
 }
 
 // ============================================================================

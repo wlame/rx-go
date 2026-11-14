@@ -123,11 +123,31 @@ one line, more lines between two matches than bytes), or whose stored
 frame is not the frame the seek table holds its offset in is logged as
 `trace_cache_inconsistent` and is a miss.
 
+#### When the trace cache is used
+
+A hit is weighed against the scan it replaces, at about 0.25 µs a
+stored match (the parse and the reading around it). A search answers
+from an entry only when reading its matches back costs less than the
+scan: the whole recorded `scan_ms` for an uncapped search; for a search
+under `--max-results=N`, the share of it the cap is expected to need
+(`scan_ms × N / record_count`, as if the matches were spread evenly),
+and for a seekable zstd file at least the batch of 100 frames a capped
+scan decodes (`100 / frames` of it). An entry that is not worth reading
+is a miss on its first 64 KiB, the fields before its matches: its
+matches are neither read nor parsed. A complete scan writes its entry
+only when an uncapped search would answer from it, it took at least
+`RX_TRACE_CACHE_MIN_SCAN_MS` (10 by default) and it found at most
+`RX_TRACE_CACHE_MAX_RECORDS` (2,000,000) matches; a search does not
+read an entry holding more, whoever wrote it.
+`RX_TRACE_CACHE_MIN_SCAN_MS=0` turns the weighing off: every complete
+scan within `RX_TRACE_CACHE_MAX_RECORDS` writes its entry and every such
+entry answers. See [configuration](../configuration.md#cache-control).
+
 When `rx trace` is invoked on a plain file of `RX_LARGE_FILE_MB` (50 MB)
 or more, or on a seekable zstd file, the engine looks for an entry whose
-source identity still matches the file (see below). Hit → load and
-reconstruct the response; a request with `--max-results` is answered
-from a full entry too, and then returns the first matches in file order
+source identity still matches the file (see below) and that the rule
+above takes. Hit → load and reconstruct the response; a request with
+`--max-results` is answered from a full entry too, and then returns the first matches in file order
 (a capped scan returns whichever chunks finished first). Miss → run the scan. Only a complete scan without
 `--max-results` is written: of a plain file of `RX_LARGE_FILE_MB` or
 more, or of a seekable zstd file of 1 MB or more. Gzip, bzip2, xz and

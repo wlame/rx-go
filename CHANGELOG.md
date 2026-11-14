@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `RX_TRACE_CACHE_MIN_SCAN_MS` (default 10, from 0 to 86400000) and
+  `RX_TRACE_CACHE_MAX_RECORDS` (default 2000000, from 0 to 1000000000),
+  read by `rx trace`, `rx logs trace` and `rx serve` with the integer
+  rule's `invalid_setting` warnings; `rx serve` checks them at start
+  with the other integers, after `RX_TREE_REFRESH_SECONDS`. They set when
+  the trace cache is written and read (see "Changed").
 - `RX_ZSTD_CHECK_BLOCKS` is documented (`docs/configuration.md`,
   "Compressed files"): it says whether each zstd block is checked beyond
   what a plain zstd decoder checks. rx-go's decoder always makes these
@@ -33,6 +39,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frame is not the frame of its offset is not used
   (`trace_cache_inconsistent`); a stored line number a text could have
   is still counted again from the file.
+- The trace cache weighs a hit against its scan. A search answers from
+  an entry only when reading its matches back (about 0.25 µs each) costs
+  less than the scan, or, for a capped search, than the share of the
+  scan its cap is expected to need (for a seekable file at least the
+  batch of 100 frames a capped scan decodes); an entry not worth reading
+  is a miss on its first 64 KiB, its matches not read. A scan writes an
+  entry only when that holds, it took at least
+  `RX_TRACE_CACHE_MIN_SCAN_MS` and it found at most
+  `RX_TRACE_CACHE_MAX_RECORDS` matches, the bound a search also reads
+  within. Before, every complete scan of a cached kind wrote its entry
+  and every valid entry answered; `RX_TRACE_CACHE_MIN_SCAN_MS=0` keeps
+  that, within the bound.
 - `rx serve` runs at most `RX_MAX_INDEX_BUILDS` (2 by default) of the
   index and compress tasks that `POST /v1/index` and `POST /v1/compress`
   start at once. Before, every such request started its task at once, so

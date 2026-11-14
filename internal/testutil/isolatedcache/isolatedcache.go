@@ -11,7 +11,9 @@
 //
 // Main also keeps the webhook variables of the developer's shell
 // (RX_HOOK_*) from the tests, so a plain `go test` outside the just
-// recipes sends no test's paths and matches to a hook.
+// recipes sends no test's paths and matches to a hook. And it sets
+// RX_TRACE_CACHE_MIN_SCAN_MS to 0, so whether a trace writes its cache
+// entry never depends on how fast a test machine ran the scan.
 package isolatedcache
 
 import (
@@ -22,6 +24,13 @@ import (
 
 // cacheDirEnv is the variable rx reads first when it resolves its cache.
 const cacheDirEnv = "RX_CACHE_DIR"
+
+// traceCacheMinScanMsEnv is the trace cache's minimum scan time. A complete
+// scan faster than it writes no entry, so a test that expects an entry
+// would depend on how fast the machine ran the scan. Run sets it to 0,
+// which turns that weighing off; a test of the rule sets its own value
+// with t.Setenv.
+const traceCacheMinScanMsEnv = "RX_TRACE_CACHE_MIN_SCAN_MS"
 
 // hookEnvPrefix starts the name of every variable that makes rx send
 // data to a webhook: the URLs (RX_HOOK_ON_FILE_URL, RX_HOOK_ON_MATCH_URL,
@@ -80,6 +89,10 @@ func Run(m Runner) int {
 	}
 	if err := unsetHookVariables(); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "isolatedcache: %v\n", err)
+		return 1
+	}
+	if err := os.Setenv(traceCacheMinScanMsEnv, "0"); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "isolatedcache: set %s: %v\n", traceCacheMinScanMsEnv, err)
 		return 1
 	}
 	return m.Run()

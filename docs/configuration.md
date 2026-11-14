@@ -89,8 +89,8 @@ cache. See [long lines](api/endpoints/trace.md#long-lines).
 
 ## Cache control
 
-The trace cache is turned off per invocation; there is no variable for
-it:
+The trace cache is turned off per invocation; there is no variable to
+turn it off:
 
 - `--no-cache` on `rx trace`, `no_cache=true` on `GET /v1/trace` —
   don't consult or write the trace cache, nor the findings cache with
@@ -102,6 +102,8 @@ it:
 
 | Variable | Default | Description |
 |---|---|---|
+| `RX_TRACE_CACHE_MIN_SCAN_MS` | `10` | A complete scan that took less than this many milliseconds writes no trace-cache entry: a hit would save too little to be worth a file. A scan writes its entry only when, besides, an uncapped search would answer from it: reading its records back (about 0.25 µs a record) costs less than the scan did. A search answers from an entry only when that reading costs less than the scan it replaces: the whole recorded scan for an uncapped search, the share its cap is expected to need for a capped one (the cap among the entry's matches, and for a seekable file at least the batch of 100 frames a capped scan decodes). `0` turns the weighing off: every complete scan within `RX_TRACE_CACHE_MAX_RECORDS` writes its entry and every such entry answers. From 0 to 86400000. Read by `rx trace`, `rx logs trace` and `rx serve`. See [caching](concepts/caching.md). |
+| `RX_TRACE_CACHE_MAX_RECORDS` | `2000000` | A scan with more matches writes no trace-cache entry, and a search does not read an entry holding more, whoever wrote it: the bound of an entry's size on disk (about 84 bytes a match: some 170 MB at the default) and of what a hit holds. From 0 to 1000000000. Read by `rx trace`, `rx logs trace` and `rx serve`. |
 | `RX_NO_INDEX` | `false` | `rx samples`, `rx time-range`, `GET /v1/samples`, `GET /v1/time-range`, `GET /v1/findings` and the findings of `GET /v1/trace?signatures=` neither build nor read a line index; the lookup streams the file. `rx logs samples` and `GET /v1/logs/samples` read the parts of a chain that way, but the chain's description still reads the parts' stored indexes (`rx logs samples` builds one in memory for a part without one), and the index task `GET /v1/logs/samples` starts for a pending chain still builds and stores them. A samples answer is the same; the time range of a gzip, bzip2, xz or plain zstd file then has no first and last time (`source: "none"`), and the `ticks` of `GET /v1/findings` drawn over it have `start_ms` and `end_ms` `null`. `rx trace` ignores the variable, with `--signatures` too; it takes `--no-index` per call. The CLI flag is `rx samples --no-index`, which cannot turn the variable off; there is no query parameter. |
 
 `NO_COLOR` / `RX_NO_COLOR` control color output:
@@ -317,6 +319,8 @@ range:
 | `RX_MAX_SIGNATURE_SCANS` | 1 | 1 | 64 | signature scans running at once |
 | `RX_FINDINGS_TEXT_MAX_BYTES` | 67108864 | 1048576 | 17179869184 | bytes of findings' text in one answer (1 MiB to 16 GiB) |
 | `RX_TREE_REFRESH_SECONDS` | 5 | 0 | 3600 | seconds between two reads of the viewer's files list |
+| `RX_TRACE_CACHE_MIN_SCAN_MS` | 10 | 0 | 86400000 | milliseconds of a scan |
+| `RX_TRACE_CACHE_MAX_RECORDS` | 2000000 | 0 | 1000000000 | matches in a trace-cache entry |
 
 One rule applies to all of them:
 
@@ -324,8 +328,9 @@ One rule applies to all of them:
 - Not a whole decimal number (`abc`, `1.5`, ` 2`, `2MB`), or below the
   minimum (`0` and negative numbers for every variable except
   `RX_SAMPLES_WAIT_SECONDS`, `RX_TIMESTAMP_LOOKBACK_KB`,
-  `RX_SAMPLES_HEAD_MB`, `RX_CHAIN_OVERLAP_SECONDS` and
-  `RX_TREE_REFRESH_SECONDS`, which take `0`): the default.
+  `RX_SAMPLES_HEAD_MB`, `RX_CHAIN_OVERLAP_SECONDS`,
+  `RX_TREE_REFRESH_SECONDS`, `RX_TRACE_CACHE_MIN_SCAN_MS` and
+  `RX_TRACE_CACHE_MAX_RECORDS`, which take `0`): the default.
 - Above the maximum: the maximum.
 
 A value that is not used as it is logs one `invalid_setting` warning

@@ -136,6 +136,8 @@ func TestIntSettings_GettersReadTheirSetting(t *testing.T) {
 		{MaxSignatureScansSetting, MaxSignatureScans},
 		{FindingsTextMaxBytesSetting, func() int { return int(FindingsTextMaxBytes()) }},
 		{TreeRefreshSecondsSetting, TreeRefreshSeconds},
+		{TraceCacheMinScanMsSetting, TraceCacheMinScanMs},
+		{TraceCacheMaxRecordsSetting, TraceCacheMaxRecords},
 	}
 	if len(cases) != len(IntSettings) {
 		t.Fatalf("%d getters tested, %d settings declared", len(cases), len(IntSettings))

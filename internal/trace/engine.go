@@ -68,6 +68,11 @@ type Options struct {
 	// test seam, unexported like afterScan: a test uses it to retarget
 	// a link or replace a file at the last moment before the read.
 	beforeRead func()
+
+	// cacheRule is the trace cache's two thresholds, read from the
+	// environment once per search by RunResolved: a lookup weighs an
+	// entry by it and a complete scan writes its entry by it.
+	cacheRule cacheRule
 }
 
 // usesTraceCache reports whether the trace cache is read and written
@@ -185,6 +190,7 @@ func (e *Engine) RunResolved(
 	opts Options,
 ) (*rxtypes.TraceResponse, error) {
 	opts.applyDefaults()
+	opts.cacheRule = currentCacheRule()
 	start := time.Now()
 
 	// -------------------------------------------------------------------
@@ -335,7 +341,9 @@ func (e *Engine) RunResolved(
 		if kind.IsSeekable() {
 			tbl := kind.Table
 			if opts.usesTraceCache(fp) {
-				if info, cerr := GetCompressedCacheInfo(fp, patterns, opts.RgExtraArgs, tbl); cerr == nil {
+				lookup := cacheLookup{rule: opts.cacheRule, maxResults: opts.MaxResults, table: tbl}
+				if data := lookupCache(fp, patterns, opts.RgExtraArgs, lookup); data != nil {
+					info := compressedCacheInfoOf(data)
 					buckets = append(buckets, fileBucket{
 						id: id, kind: "cached-seekable", path: fp, src: src, size: sz, info: fi, cacheInfo: info,
 					})
@@ -357,7 +365,8 @@ func (e *Engine) RunResolved(
 		}
 		// Regular files — try cache if large enough.
 		if opts.usesTraceCache(fp) && sz >= largeFileThresholdBytes() {
-			if cached, cerr := GetCachedScan(fp, patterns, opts.RgExtraArgs); cerr == nil {
+			lookup := cacheLookup{rule: opts.cacheRule, maxResults: opts.MaxResults}
+			if cached := lookupCache(fp, patterns, opts.RgExtraArgs, lookup); cached != nil {
 				buckets = append(buckets, fileBucket{
 					id: id, kind: "cached-regular", path: fp, src: src, size: sz, info: fi, cachedMatch: cached.Matches,
 				})
@@ -1175,9 +1184,16 @@ func settleFiles(
 			fileMatches = creditedMatches(o.scanned, fc.lines)
 			if o.scanned.cacheable && !submatchesLeftOut(fileMatches) {
 				// The entry records how long the file's scan took, which
-				// a later search weighs a hit against.
-				o.scanned.cacheEntry.ScanMs = o.readTime.Milliseconds()
-				toCache[o.path] = o.scanned.cacheEntry
+				// a later search weighs a hit against. A scan too fast or
+				// with too many matches to be worth an entry writes none.
+				entry := o.scanned.cacheEntry
+				entry.ScanMs = o.readTime.Milliseconds()
+				if opts.cacheRule.writes(entry.ScanMs, int64(len(entry.Matches))) {
+					toCache[o.path] = entry
+				} else {
+					// gated helper — no-op in CLI mode.
+					prometheus.RecordTraceCacheSkip()
+				}
 			}
 		}
 		matches = append(matches, fileMatches...)
