@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/wlame/rx-go/internal/compression"
+	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/filetext"
 	sandbox "github.com/wlame/rx-go/internal/paths"
 	"github.com/wlame/rx-go/internal/prometheus"
@@ -127,6 +129,25 @@ func ProcessCompressed(
 	contextBefore, contextAfter int,
 	maxResults *int,
 ) (matches []MatchRaw, contexts []ContextRaw, elapsed time.Duration, err error) {
+	piece := pieceBytes(int64(config.DefaultTracePendingMB)<<20, 1)
+	return processCompressed(ctx, source, format, patternIDs, patternOrder, rgExtraArgs,
+		contextBefore, contextAfter, maxResults, piece)
+}
+
+// processCompressed is ProcessCompressed with the piece size its lines
+// are cut by (cutStreamPieces): a stream refused for its size after a
+// piece keeps the pieces before the refusal.
+func processCompressed(
+	ctx context.Context,
+	source sandbox.Pinned,
+	format compression.Format,
+	patternIDs map[string]string,
+	patternOrder []string,
+	rgExtraArgs []string,
+	contextBefore, contextAfter int,
+	maxResults *int,
+	piece int,
+) (matches []MatchRaw, contexts []ContextRaw, elapsed time.Duration, err error) {
 	// incomplete is set when the decompressor stops early. It travels
 	// back as the returned error while the matches travel back beside
 	// it, so the caller can keep the data and still know it is partial.
@@ -213,8 +234,12 @@ func ProcessCompressed(
 	// Goroutine: pump decompressed bytes into rg's stdin. Close stdin
 	// when done so rg knows EOF.
 	copyDone := make(chan error, 1)
+	// fed counts what reached rg, so a refusal can tell the line it cut
+	// (one rg never saw end) from the lines before it. Only the copy
+	// goroutine writes it; it is read after copyDone is received.
+	fed := &lineEndCounter{w: rgStdin}
 	go func() {
-		_, copyErr := io.Copy(rgStdin, dec)
+		_, copyErr := io.Copy(fed, dec)
 		// Closing rgStdin is what tells rg "no more input" — must
 		// happen after the copy, not deferred by the caller.
 		_ = rgStdin.Close()
@@ -323,12 +348,28 @@ func ProcessCompressed(
 	// rg after hitting maxResults, the io.Copy goroutine sees EPIPE
 	// or "io: read/write on closed pipe" on its next write — those
 	// are EXPECTED and should not be logged as corruption.
-	// A stream refused for its window or dictionary is refused whole:
-	// the matches before the refusal are dropped, so a file rx cannot
-	// read is never answered as the part of it that came first.
-	if errors.Is(copyErr, compression.ErrTooLargeToDecode) {
-		return nil, nil, elapsed, fmt.Errorf("%s: %w", source.Path(), copyErr)
+	// The stream's lines fall into pieces as rx-rust hands them on
+	// (cutStreamPieces), which also gives each match its part.
+	cut := streamCut{
+		limit: piece, before: contextBefore, after: contextAfter,
+		holdFromTheCutLine: len(patternOrder) > 1, textEnd: math.MaxInt64,
 	}
+	// A stream refused for its window or dictionary keeps the pieces
+	// handed on before the refusal, from lines rg read whole (the line
+	// the refusal cut is no line of a piece); without a piece it is
+	// refused whole, so a file rx cannot read is never answered as the
+	// part of it that came first without saying so.
+	if errors.Is(copyErr, compression.ErrTooLargeToDecode) {
+		cut.textEnd = fed.lineEnd
+		pieces := cutStreamPieces(outMatches, outContexts, cut)
+		refusal := fmt.Errorf("%s: %w", source.Path(), copyErr)
+		if pieces.pieces == 0 {
+			return nil, nil, elapsed, refusal
+		}
+		kept, keptContexts := keptBeforeRefusal(outMatches, outContexts, pieces)
+		return kept, keptContexts, elapsed, &partsFailedError{At: pieces.pieces, Err: refusal}
+	}
+	cutStreamPieces(outMatches, outContexts, cut)
 	if copyErr != nil && !isCopyTerminationNoise(copyErr) {
 		slog.Default().Warn("compressed_stream_copy_error",
 			"path", source.Path(),

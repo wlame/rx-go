@@ -79,6 +79,11 @@ type Options struct {
 	// by RunResolved: the bound on the results of a file's chunks that
 	// wait for an earlier chunk (runChunksInOrder).
 	pendingBytes int64
+
+	// pieceBytes is the size of the pieces a compressed stream's lines
+	// are cut into (cutStreamPieces), drawn by RunResolved from
+	// pendingBytes and the search's workers (pieceWorkers).
+	pieceBytes int
 }
 
 // usesTraceCache reports whether the trace cache is read and written
@@ -224,6 +229,7 @@ func (e *Engine) RunResolved(
 		return nil, err
 	}
 	paths, files, scannedDirs := plan.Paths, plan.Files, plan.ScannedDirs
+	opts.pieceBytes = pieceBytes(opts.pendingBytes, pieceWorkers(files))
 	// skips collects every path passed over or not searched in full,
 	// with the reason the answer gives for it (skip_reasons): first the
 	// plan's, then the search's own.
@@ -563,11 +569,11 @@ func (e *Engine) RunResolved(
 			outcome.scanned = scan
 		case "compressed":
 			remaining := remainingResults(opts.MaxResults, found)
-			rawMatches, rawContexts, _, cerr := ProcessCompressed(
+			rawMatches, rawContexts, _, cerr := processCompressed(
 				ctx, b.src, b.format,
 				patternIDs, patternOrder, opts.RgExtraArgs,
 				opts.ContextBefore, opts.ContextAfter,
-				remaining,
+				remaining, opts.pieceBytes,
 			)
 			// INVARIANT: a read the cancel cut short (a client gone, a
 			// signal) ends the search: what it read never becomes part
@@ -586,10 +592,16 @@ func (e *Engine) RunResolved(
 				// read. A journal whose read also failed for another
 				// reason is named as incomplete, not as damaged:
 				// ProcessCompressed reports the damage only of a text
-				// read to its end.
-				skips.addErr(b.path, cerr)
-				if !keepsMatches(cerr) {
-					continue
+				// read to its end. A stream refused for its size after a
+				// piece of its lines keeps the pieces before the refusal.
+				if failed, partWay := failedPartWay(cerr); partWay {
+					skips.addPartWay(b.path, failed.Err)
+					outcome.readPartWay = true
+				} else {
+					skips.addErr(b.path, cerr)
+					if !keepsMatches(cerr) {
+						continue
+					}
 				}
 			}
 			scan := &scannedLines{source: b.src}

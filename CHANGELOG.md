@@ -37,6 +37,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A compressed stream (gzip, bzip2, xz, plain zstd, a systemd journal)
+  whose decoding is refused part-way for its size (a later zstd frame or
+  xz block that declares a window above 128 MiB) now keeps the matches
+  of the pieces of its lines read before the refusal, numbered, with
+  their context lines, and is listed as `not searched in full:
+  decompressing it needs more than 128 MiB at once: …; the matches
+  before the failure are kept`; before, it had none. A piece is
+  `RX_TRACE_PENDING_MB` over twice the workers, from 256 KiB to 4 MiB
+  of line text, as rx-rust hands a stream's lines on, so which matches
+  are kept depends on that setting and the worker count; a stream
+  searched for several patterns cuts no piece from its first cut line
+  on. A refusal before the first piece: as before.
 - A file whose read fails after some of its chunks (a seekable file's
   batches of 100 frames) were searched (a read error, the file replaced
   after it was checked, a frame too large to decode) now keeps the

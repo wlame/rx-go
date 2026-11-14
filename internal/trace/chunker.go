@@ -165,19 +165,7 @@ func GetFileOffsets(src sandbox.Pinned, fileSize int64) ([]int64, error) {
 		return []int64{0}, nil
 	}
 
-	// config bounds both settings: the chunk size is from 1 MB to
-	// 1 TiB and the chunk count from 1 to 256, so neither is 0 here.
-	minChunkSize := int64(config.MinChunkSizeMB()) * 1024 * 1024
-	maxSubs := int64(config.MaxSubprocesses())
-
-	maxChunksBySize := fileSize / minChunkSize
-	numChunks := maxChunksBySize
-	if numChunks > maxSubs {
-		numChunks = maxSubs
-	}
-	if numChunks < 1 {
-		numChunks = 1
-	}
+	numChunks := int64(plannedChunks(fileSize))
 
 	if numChunks == 1 {
 		// Single chunk — no alignment work needed.
@@ -194,6 +182,16 @@ func GetFileOffsets(src sandbox.Pinned, fileSize int64) ([]int64, error) {
 	defer func() { _ = f.Close() }()
 
 	return chunkStarts(f, fileSize, numChunks)
+}
+
+// plannedChunks is how many chunks a file of fileSize bytes is planned
+// in, before any boundary is moved to a line break: fileSize /
+// RX_MIN_CHUNK_SIZE_MB, at most RX_MAX_SUBPROCESSES and at least 1.
+// config bounds both settings (the chunk size from 1 MB to 1 TiB, the
+// count from 1 to 256), so neither is 0 here.
+func plannedChunks(fileSize int64) int {
+	minChunkSize := int64(config.MinChunkSizeMB()) * 1024 * 1024
+	return int(max(min(fileSize/minChunkSize, int64(config.MaxSubprocesses())), 1))
 }
 
 // CreateFileTasks splits a file into FileTasks by:
