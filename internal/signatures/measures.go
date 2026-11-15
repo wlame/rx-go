@@ -221,10 +221,15 @@ func (v paramValues) duration(name string) time.Duration {
 }
 
 // measureDef is a row of the measure table: the parameters of one
-// measure and how their values become its typed parameters.
+// measure, how their values become its typed parameters, and whether it
+// reads the timestamp of every line.
 type measureDef struct {
 	params []paramSpec
 	build  func(paramValues) MeasureParams
+	// needsEveryLineTime is true for a measure that compares or counts
+	// the timestamps of all lines: a scan of it parses every line's
+	// timestamp, also when no finding's time is asked for.
+	needsEveryLineTime bool
 	// removed names parameters an earlier form of the measure took,
 	// each with the message that refuses it and says what replaced it.
 	removed map[string]string
@@ -279,6 +284,7 @@ var measureDefs = map[string]measureDef{
 		build: func(v paramValues) MeasureParams {
 			return UnprefixedParams{Min: v.int("min"), MinShare: v.float("min_share")}
 		},
+		needsEveryLineTime: true,
 	},
 	"base64-run": {
 		params: []paramSpec{
@@ -296,6 +302,7 @@ var measureDefs = map[string]measureDef{
 		build: func(v paramValues) MeasureParams {
 			return DensityParams{Bucket: v.duration("bucket"), Factor: v.float("factor"), Z: v.float("z"), MinCount: v.int("min_count")}
 		},
+		needsEveryLineTime: true,
 	},
 	"time-gap": {
 		params: []paramSpec{
@@ -305,12 +312,14 @@ var measureDefs = map[string]measureDef{
 		build: func(v paramValues) MeasureParams {
 			return TimeGapParams{MinGap: v.duration("min_gap"), Factor: v.float("factor")}
 		},
+		needsEveryLineTime: true,
 	},
 	"time-backwards": {
 		params: []paramSpec{
 			{name: "tolerance", kind: paramDuration, def: 1, min: 0, max: day.Seconds()},
 		},
-		build: func(v paramValues) MeasureParams { return TimeBackwardsParams{Tolerance: v.duration("tolerance")} },
+		build:              func(v paramValues) MeasureParams { return TimeBackwardsParams{Tolerance: v.duration("tolerance")} },
+		needsEveryLineTime: true,
 	},
 }
 

@@ -284,3 +284,13 @@ func (s *Signature) Anchor() *regexp.Regexp {
 func (s *Signature) LinePass() bool {
 	return len(s.Clauses) == 0
 }
+
+// NeedsEveryLineTime reports whether a scan of the signature reads the
+// timestamp of every line of the file: true for a measure whose row of
+// the measure table says so (density, time-gap, time-backwards and
+// unprefixed), false for every other signature.
+func (s *Signature) NeedsEveryLineTime() bool {
+	// Go note: a name the table does not hold gives the zero
+	// measureDef, whose needsEveryLineTime is false.
+	return s.Measure != nil && measureDefs[s.Measure.Name].needsEveryLineTime
+}
