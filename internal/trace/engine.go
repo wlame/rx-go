@@ -64,6 +64,29 @@ type Options struct {
 	// cache is not scanned, so the function is not called for it.
 	afterScan func(path string)
 
+	// StopReading, when set, asks the search to stop reading once it is
+	// closed: the chunks in flight are stopped, the file being read keeps
+	// the chunks it settled (a compressed stream, a seekable file, keeps
+	// nothing), and that file and every file not reached are listed in
+	// skip_reasons as interrupted, with no trace-cache entry and no
+	// OnFile. The search then answers as usual, with what it settled.
+	// Unlike a cancel of the context, it is no error.
+	StopReading <-chan struct{}
+
+	// Settled, when set, is called with the answer's matches as they
+	// settle (after every file with one pattern, every few files with
+	// more): in the answer's order, numbered, cut to the cap, so the
+	// calls together give exactly the answer's matches. head is the same
+	// in every call. A caller writes the answer from it while the search
+	// runs; it is called on the search's goroutine.
+	Settled func(head AnswerHead, matches []rxtypes.Match)
+
+	// afterChunkSettled, when set, runs as each chunk of a plain file
+	// settles, with the file's path and the chunk's index. A test seam,
+	// unexported like afterScan: a test asks for the stop of the reading
+	// at a chosen chunk.
+	afterChunkSettled func(path string, chunk int)
+
 	// beforeRead, when set, runs once after every file has been checked
 	// and classified and before the first byte of any is read. It is a
 	// test seam, unexported like afterScan: a test uses it to retarget
@@ -412,17 +435,33 @@ func (e *Engine) RunResolved(
 	// Completed scans whose answer goes into the trace cache, keyed by
 	// path (see scannedLines.cacheable).
 	toCache := map[string]*ScannedFile{}
+	// contextsSettled is how many of allContexts belong to files settled
+	// already: the ones after it are the lines of the files waiting.
+	contextsSettled := 0
+	// handed counts the matches given to opts.Settled so far.
+	handed := 0
+	head := AnswerHead{RequestID: opts.RequestID, Path: emptyIfNilStrings(append([]string(nil), paths...)),
+		Patterns: patternIDs, Files: fileIDs}
 	settle := func() error {
 		matches, cacheable, lost, err := settleFiles(ctx, opts, outcomes, patternIDs, patternOrder)
 		if err != nil {
 			return err
 		}
+		// The settled files' matches are final now: numbered (a line a
+		// capped scan left unnumbered is resolved here, once per file,
+		// from the index or by counting) and in the answer's order. The
+		// files settle in the answer's order, so the matches settled so
+		// far are the answer's first matches.
+		resolveUnknownLineNumbers(sources, matches, allContexts[contextsSettled:], lineResolverFor(opts))
+		contextsSettled = len(allContexts)
+		slices.SortStableFunc(matches, func(a, b rxtypes.Match) int { return compareMatches(&a, &b) })
 		allMatches = append(allMatches, matches...)
 		for path, entry := range cacheable {
 			toCache[path] = entry
 		}
 		skips.addAll(lost)
 		outcomes, pendingText = nil, 0
+		handed += handSettled(opts, head, matches, handed)
 		return nil
 	}
 	// found counts the matched lines read so far, a cache hit's matches
@@ -430,7 +469,27 @@ func (e *Engine) RunResolved(
 	// later than it would be on the matches themselves.
 	found := 0
 
-	for _, b := range buckets {
+	// readCtx is the context every read runs under: ctx, and the end of
+	// the reading opts.StopReading asks for. A read it stopped keeps what
+	// settled (readingStopped); one ctx ended ends the search.
+	readCtx, stopRead := context.WithCancel(ctx)
+	defer stopRead()
+	if opts.StopReading != nil {
+		// Go note: this goroutine turns the channel's close into the
+		// context's cancel, so every read (rg subprocesses included)
+		// stops; it ends with the search, as the deferred stopRead
+		// ends readCtx.
+		go func() {
+			select {
+			case <-opts.StopReading:
+				stopRead()
+			case <-readCtx.Done():
+			}
+		}()
+	}
+	readingStopped := func() bool { return opts.readingStopped() && ctx.Err() == nil }
+
+	for bi, b := range buckets {
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
@@ -438,6 +497,14 @@ func (e *Engine) RunResolved(
 		}
 		// Stop early once max_results is hit.
 		if opts.MaxResults != nil && found >= *opts.MaxResults {
+			break
+		}
+		// Asked to stop reading: this file and every later one are not
+		// read, and are listed as interrupted.
+		if readingStopped() {
+			for _, rest := range buckets[bi:] {
+				skips.add(rest.path, reasonInterrupted)
+			}
 			break
 		}
 		fileID := b.id
@@ -485,7 +552,13 @@ func (e *Engine) RunResolved(
 			// ends and allContexts are seen here once that returns.
 			startLine := 1
 			numbered, cutALine := true, false
+			settledChunks := 0
 			settleChunk := func(part int, res ChunkResult) bool {
+				// Asked to stop reading: the chunks settled so far are
+				// what the file keeps.
+				if readingStopped() {
+					return false
+				}
 				for _, rm := range res.Matches {
 					rm.Part = part
 					ends.record(fileID, rm.Offset, rm.End)
@@ -521,6 +594,10 @@ func (e *Engine) RunResolved(
 					numbered = false
 				}
 				startLine += int(res.Newlines)
+				settledChunks++
+				if opts.afterChunkSettled != nil {
+					opts.afterChunkSettled(b.path, part)
+				}
 				return true
 			}
 			// Pass the REMAINING cap (opts.MaxResults minus already-collected
@@ -528,7 +605,7 @@ func (e *Engine) RunResolved(
 			// this file alone contributes enough to close the overall
 			// budget. remainingResults returns nil when no cap was set at
 			// all.
-			perr := runChunksInOrder(ctx, chunkRun{
+			perr := runChunksInOrder(readCtx, chunkRun{
 				tasks: tasks, patternIDs: patternIDs, patternOrder: patternOrder,
 				rgExtraArgs:   opts.RgExtraArgs,
 				contextBefore: opts.ContextBefore, contextAfter: opts.ContextAfter,
@@ -540,6 +617,15 @@ func (e *Engine) RunResolved(
 			// of an answer, whatever the file and however it is read.
 			if err := ctx.Err(); err != nil {
 				return nil, err
+			}
+			// A file the stop of the reading left part-read keeps the
+			// chunks it settled, numbered, and is listed as interrupted;
+			// it is no file read for OnFile and writes no trace-cache
+			// entry.
+			if readingStopped() && settledChunks < len(tasks) {
+				skips.add(b.path, reasonInterrupted)
+				outcome.readPartWay = true
+				perr = nil
 			}
 			if perr != nil && !errors.Is(perr, context.Canceled) {
 				// A pattern that does not compile dooms every file, so it
@@ -570,7 +656,7 @@ func (e *Engine) RunResolved(
 		case "compressed":
 			remaining := remainingResults(opts.MaxResults, found)
 			rawMatches, rawContexts, _, cerr := processCompressed(
-				ctx, b.src, b.format,
+				readCtx, b.src, b.format,
 				patternIDs, patternOrder, opts.RgExtraArgs,
 				opts.ContextBefore, opts.ContextAfter,
 				remaining, opts.pieceBytes,
@@ -580,6 +666,12 @@ func (e *Engine) RunResolved(
 			// of an answer, whatever the file and however it is read.
 			if err := ctx.Err(); err != nil {
 				return nil, err
+			}
+			// A stream the stop of the reading cut short keeps nothing
+			// (rx-go settles a stream whole) and is listed as interrupted.
+			if readingStopped() && errors.Is(cerr, context.Canceled) {
+				skips.add(b.path, reasonInterrupted)
+				continue
 			}
 			if cerr != nil {
 				if errors.Is(cerr, ErrInvalidPattern) {
@@ -647,7 +739,7 @@ func (e *Engine) RunResolved(
 			}
 			remaining := remainingResults(opts.MaxResults, found)
 			rawMatches, rawContexts, _, serr := processSeekable(
-				ctx, b.src, b.table,
+				readCtx, b.src, b.table,
 				patternIDs, patternOrder, opts.RgExtraArgs,
 				opts.ContextBefore, opts.ContextAfter,
 				remaining,
@@ -657,6 +749,14 @@ func (e *Engine) RunResolved(
 			// of an answer, whatever the file and however it is read.
 			if err := ctx.Err(); err != nil {
 				return nil, err
+			}
+			// A seekable file read while the reading was asked to stop
+			// keeps nothing (rx-go settles it whole, and a batch the stop
+			// cut short looks like one that ended) and is listed as
+			// interrupted.
+			if readingStopped() {
+				skips.add(b.path, reasonInterrupted)
+				continue
 			}
 			if serr != nil {
 				if errors.Is(serr, ErrInvalidPattern) {
@@ -780,10 +880,9 @@ func (e *Engine) RunResolved(
 	// -------------------------------------------------------------------
 	// A canceled chunk leaves the chunks after it without a line
 	// number. That only happens when a cap fired, so the offsets left
-	// over are few; an existing index answers them from the nearest
-	// checkpoint. Files with no index keep the unknown marker rather
-	// than paying for a full pass.
-	resolveUnknownLineNumbers(sources, allMatches, allContexts, lineResolverFor(opts))
+	// over are few; settle resolved them, file by file: an existing
+	// index answers them from the nearest checkpoint, and files with no
+	// index keep the unknown marker rather than paying for a full pass.
 
 	// The answer's order: by file, then offset, then pattern. The cut
 	// to max_results below runs after it, so the order also decides

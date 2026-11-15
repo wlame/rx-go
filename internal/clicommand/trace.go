@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -394,13 +395,25 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	// cutLines are the finding lines the line text limit cut, which the
 	// human output marks; a trace without signatures has none.
 	var cutLines map[output.FindingKey]output.CutLines
-	if selection != nil {
+	// stream writes the --json document while the search runs; nil for
+	// the other outputs.
+	var stream *streamedTraceJSON
+	switch {
+	case selection != nil:
 		resp, cutLines, err = runSignatureTrace(ctx, engine, signatureTrace{
 			paths: validated, patterns: patterns, opts: opts, params: p,
 			selection: selection, spooled: uncached,
 		})
-	} else {
+	case p.jsonOutput:
+		stream = &streamedTraceJSON{out: out, gate: &writeGate{}}
+		resp, err = searchStreamed(ctx, engine, validated, patterns, opts, stream)
+	default:
 		resp, err = engine.RunWithOptions(context.Background(), validated, patterns, opts)
+	}
+	// A signal before the document's first byte canceled the search:
+	// nothing is printed, and the process exits 5.
+	if err != nil && errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		return ctx.Err()
 	}
 	if err != nil {
 		// A pattern ripgrep cannot compile is a usage error, and rg's own
@@ -411,10 +424,37 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 		return exitWithError(os.Stderr, ExitGenericError, "trace failed: %v", err)
 	}
 
+	if stream != nil {
+		return stream.finish(resp)
+	}
 	if p.jsonOutput {
 		return writeTraceJSON(out, resp)
 	}
 	return writeTraceHuman(out, resp, p, findingsFormat{order: selection.order(), cutLines: cutLines})
+}
+
+// searchStreamed runs the search of `rx trace --json` without
+// signatures, writing its document through stream as it settles. A first
+// signal (the end of ctx) before the first byte cancels the search, which
+// then returns context.Canceled; after it, the search stops reading and
+// answers with what it settled (trace.Options.StopReading).
+func searchStreamed(
+	ctx context.Context,
+	engine *trace.Engine,
+	paths, patterns []string,
+	opts trace.Options,
+	stream *streamedTraceJSON,
+) (*rxtypes.TraceResponse, error) {
+	searchCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stop := make(chan struct{})
+	var stopOnce sync.Once
+	opts.StopReading = stop
+	opts.Settled = stream.settled
+	endWatch := watchSignals(ctx, stream.gate, cancel, func() { stopOnce.Do(func() { close(stop) }) })
+	resp, err := engine.RunWithOptions(searchCtx, paths, patterns, opts)
+	endWatch()
+	return resp, err
 }
 
 // hookOverride turns a flag value into the pointer HookOverrides wants.

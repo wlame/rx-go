@@ -37,6 +37,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `rx trace --json` (without `--signatures`) writes its document as
+  the search settles, from the first match on (after each file with one
+  pattern, every few files with more); the document is the same but for
+  the order of its keys (`time` now follows `matches`). A first Ctrl-C
+  or SIGTERM after it began writing stops the reading: the document is
+  finished with the matches found so far (the file being read keeps the
+  chunks it settled), every file not finished is listed in
+  `skipped_files` as `not searched in full: the search was interrupted;
+  the matches found before are kept`, no trace-cache entry is written
+  for them, and the exit code stays 5. Before, the search read every
+  file to its end first and then printed the whole answer. A first
+  signal before the first byte stops the search with nothing printed
+  (exit 5); before, the whole answer was printed then too.
 - A compressed stream (gzip, bzip2, xz, plain zstd, a systemd journal)
   whose decoding is refused part-way for its size (a later zstd frame or
   xz block that declares a window above 128 MiB) now keeps the matches
