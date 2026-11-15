@@ -214,3 +214,11 @@ lookup.
 
 On macOS, run from a directory that was removed after you entered it,
 rx-go can sometimes resolve the working directory where rx-rust cannot.
+
+## Builds
+
+rx-rust is released in two builds: full, with every command, `rx serve`,
+webhooks and signatures, and core, a smaller program without those three
+parts. rx-go has one build, which corresponds to rx-rust's full build;
+it has no core build. Everything on this page compares rx-go with
+rx-rust's full build.
