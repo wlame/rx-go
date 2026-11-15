@@ -2,8 +2,9 @@
 
 Instructions for AI coding agents working in this repository. If a sibling
 checkout exists at `../AGENTS.md`, read it first: it holds the rules that bind
-this repo to `rx-viewer` and `rx-python`. The ones that bind this repo are
-repeated below so this file stands alone.
+this repo to `rx-rust` and `rx-viewer` (the "Rust-first policy" of
+2026-12-10). The ones that bind this repo are repeated below so this file
+stands alone.
 
 ## What this is
 
@@ -17,55 +18,73 @@ Target artifact: one statically linked, stripped binary (`CGO_ENABLED=0`,
 about 18 MB: 17.5 MB for darwin/arm64, 18.5 MB for linux/amd64).
 Runtime dependency: `ripgrep` 13+ on `PATH`.
 
-This repo is the **flagship backend** of a product with two active repos and a paused one:
+This repo is one of the two backends of the product; since 2026-12-10 it
+follows the main one:
 
 | Repo | Role |
 |---|---|
-| `rx-go` (this repo) | The focus. Reference for the HTTP wire contract and the cache format |
+| `rx-rust` | The main backend (Rust, CLI and HTTP in one static binary). New features, fixes and contract changes land there first; it holds the source of truth of the wire contract and defines the cache formats |
+| `rx-go` (this repo) | The Go backend: the same contract and data as rx-rust. It follows rx-rust from `../tickets/GO-PARITY.md` |
 | `rx-viewer` | Shared Svelte SPA, published as the GitHub releases of `wlame/rx-ui`, fetched from there by `serve` (the newest release inside the supported range, checked once a day) and served from `~/.cache/rx/frontend/` |
-| `rx-python` | The original backend, on PyPI as `rx-tool`. **Paused** since 2026-10-02; it stays as it is while this repo moves on. |
+| `rx-python` | The original backend, on PyPI as `rx-tool`. **Finished**; it is not changed and no rule here waits on it |
 
-`rx-rust` also exists beside them: the Rust implementation in development,
-which reproduces this backend's contract and cache formats (policy in
-`../AGENTS.md`, "rx-rust policy"). This repo is its reference; do not take
-guidance from it.
+`../conformance/` is the referee: it runs both backends over a synthetic
+corpus and compares their answers.
 
-## Go-first policy (binding while rx-python is paused)
+## Rust-first policy (binding from 2026-12-10)
 
-1. **Behaviour changes land here alone**, plus in `rx-viewer` when they reach
-   the UI. `rx-python` stays as it is.
-2. **Record every divergence.** A change that makes this backend differ from
-   rx-python in a CLI flag, default or exit code; a `--json` shape; an HTTP
-   route, body, status or the contract version; an `RX_*` variable; a cache
-   file or its format version; a webhook payload; or the viewer version
-   window gets a row in `../tickets/PARITY-DEBT.md`, in the same task. That
-   file is rx-python's work list for when it resumes.
-3. **The wire contract lives here.** `pkg/rxtypes/` plus the golden OpenAPI
-   document `internal/webapi/testdata/openapi.golden.json` are the source of
-   truth, published to `docs/api/openapi.json` (kept in step by
-   `just spec-sync`; `just ci` fails when they differ). `just spec-check`
-   also compares the golden with `../rx-rust/crates/rx-contract/openapi.golden.json`
-   as parsed JSON when that sibling checkout exists, and says it skipped
+1. **rx-rust moves first; this repo follows from a list.** A new feature, a
+   fix or a contract change is made in rx-rust first. Every difference it
+   opens with this backend (a CLI flag, default or exit code; a `--json`
+   shape; an HTTP route, body, status or the contract version; an `RX_*`
+   variable; a cache file or its format version; a webhook payload; the
+   viewer version window) is a row in `../tickets/GO-PARITY.md`, and this
+   repo closes it by giving the same data. The list is empty before each
+   rx-go release. A change made here first is the exception: it gets a row
+   in `../tickets/RUST-PARITY.md` in the same task.
+2. **Data parity.** Both backends give equal data: matches, line numbers,
+   byte offsets, every JSON field and value, exit codes, HTTP statuses,
+   metric names and labels, and what a setting means. They may differ in
+   words (error, log, help and usage text; the order in which a bad
+   request's faults are named) and in answers on damaged input. A
+   difference meant to stay is approved by the owner and written down: a
+   row in `../.claude/rx-rust/ACCEPTED-DIVERGENCES.md` and a line in
+   `docs/known-differences.md` of both backends. A difference found and not
+   written down is a defect.
+3. **The wire contract is rx-rust's.** Its golden OpenAPI document
+   (`../rx-rust/crates/rx-contract/openapi.golden.json`) is the source of
+   truth. This repo keeps `pkg/rxtypes/` and its own golden
+   `internal/webapi/testdata/openapi.golden.json` equal to it as parsed JSON,
+   published to `docs/api/openapi.json` (kept in step by `just spec-sync`;
+   `just ci` fails when they differ). `just spec-check` compares the golden
+   with rx-rust's when that sibling checkout exists, and says it skipped
    when it does not.
 
-   Adding a field: update `pkg/rxtypes`, run
-   `go test ./internal/webapi/ -update-golden`, `just spec-sync`, then
-   `cd ../rx-viewer && just gen-types`.
+   Following a field rx-rust added: update `pkg/rxtypes`, run
+   `go test ./internal/webapi/ -update-golden`, `just spec-sync`, and check
+   that `just spec-check` finds the two goldens equal.
 
-   Renaming, removing or changing a field's meaning is breaking: bump
-   `ContractVersion` in `internal/webapi/contract.go` and the supported major
-   in `rx-viewer/src/lib/utils/contractVersion.ts`, note it in both
-   changelogs, and release this backend before the viewer.
-4. **The cache format lives here too.** Index and trace-cache files written
-   by rx-python share `~/.cache/rx/` with this backend's, so the format keeps
-   the Python quirks it was born with: field names, the mtime string format
-   and the JSON key spacing used for the patterns hash (see Gotchas). A
-   change to a field bumps `index.Version` and gets a ledger row; rx-python
-   then treats the new files as absent and rebuilds its own.
-5. **Show the change.** Before reporting a CLI or HTTP change as done, paste
-   the `--json` output or the response body before and after it. `just
-   parity` and `internal/testparity/` diff against `../rx-python`; use them to
-   see what a change diverges, not as a gate.
+   Renaming, removing or changing a field's meaning is breaking: it bumps
+   the contract's major version in both backends (`ContractVersion` in
+   `internal/webapi/contract.go` here) and the supported major in
+   `rx-viewer/src/lib/utils/contractVersion.ts`, with changelog entries in
+   each repo; the backends are released before the viewer.
+4. **The cache formats are rx-rust's.** Both backends share `~/.cache/rx/`:
+   each reads the files the other wrote, and treats a file of a format
+   version it does not know as absent, so the cost of a difference is a
+   rebuild, never a wrong answer. The formats keep the Python-era quirks
+   they were born with: field names, the mtime string format and the JSON
+   key spacing used for the patterns hash (see Gotchas). A new format
+   version comes from rx-rust and reaches this repo as a `GO-PARITY.md` row.
+5. **The referee is the arbiter of answers.** A change that a client sees
+   is done when the referee rows that cover it pass with 0 FAIL; a row that
+   differs only because this repo has not followed yet carries
+   `go-parity: <ticket>`, and a row of an approved difference carries
+   `accepted: <amendment>`.
+6. **Show the change.** Before reporting a CLI or HTTP change as done, paste
+   the `--json` output or the response body before and after it.
+   `just parity` and `internal/testparity/` diff against `../rx-python`;
+   they are idle, and no gate depends on them.
 
 ## JSON object key order is not part of the contract
 
@@ -111,7 +130,7 @@ the position, with a range sorting by its left-hand value
 | `internal/tasks/` | In-memory background task manager for `POST /v1/index`, `/v1/compress`, the index builds `GET /v1/samples` waits for, and the index task of each log chain (`chain_index`, `internal/webapi/chain_index.go`): a lock key apart from the path it shows (`CreateKeyed`, the chain directory's device and inode with its name), part builds as subtasks whose finished entries are capped apart from other tasks (`CreateSubtask`), and a `Watch` that keeps how a task ended; a task's done channel and progress. Findings scans (`POST /v1/findings`) and the tasks over a directory (`POST /v1/index` or `POST /v1/findings` given a directory) are the kinds a client can cancel (`DELETE /v1/tasks/{task_id}`): `CreateCancellable` hands a scan a context, `Cancel` ends it `cancelled`, and `Settle` refuses a cancel once the scan writes its answer; `CreateStoppable` hands a directory task one, and `Cancel` marks it `cancelling` until its worker returns (`Stopped`) |
 | `internal/prometheus/` | Metrics behind an `atomic.Bool` enable gate (off in CLI, on in `serve`) |
 | `internal/output/` | Shared human-readable formatting |
-| `internal/testparity/` | Harness that runs `../rx-python` and diffs output |
+| `internal/testparity/` | Harness that runs `../rx-python` and diffs output (idle: rx-python is finished) |
 | `internal/testutil/counting/` | Byte-counting readers for bounded-read tests: `OpenCounting` (a file), `NewReader`, `NewReaderAt` |
 | `internal/testutil/journalfixture/` | The journal fixtures of `internal/journal/testdata` for any package's tests: a journal by name, a chain directory, a set's text, the counts manifest, each decompressed into `t.TempDir()` |
 | `internal/testutil/journalfile/` | A test-only writer of journal files (entries, state, counter id, sequence numbers, times), for damaged journals, copies of a part and chains the fixtures do not hold |
@@ -134,7 +153,7 @@ just test-repeat ./internal/trace/               # 10x, to hunt a flaky test
 just bench                                       # benchmarks (not a CI gate)
 just cover                                       # tests + the coverage floor
 just journal-fixtures                            # rewrite the journal fixtures (needs Docker; never part of ci)
-just parity trace error app.log                  # diff --json against rx-python
+just parity trace error app.log                  # diff --json against rx-python (idle)
 
 just ci                                          # exactly what GitHub CI runs
 just check                                       # ci + cover + build + vuln
@@ -328,9 +347,9 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    `null` ("not computed"), as `first_ms` and `last_ms` are there.
 
    Bump `index.Version` whenever the on-disk shape or the meaning of a
-   field changes. rx-python shares the cache directory and treats an index
-   of another version as absent, so the bump also gets a
-   `../tickets/PARITY-DEBT.md` row.
+   field changes. rx-rust shares the cache directory and treats an index
+   of another version as absent; the version follows rx-rust's format, so
+   a bump made here first also gets a `../tickets/RUST-PARITY.md` row.
 3. **A log chain answers as the concatenation of its parts.** A chain
    (`internal/logchain`) is the files of one rotated log, ordered by
    time and numbered as one text. Decompress its parts in the chain's
@@ -423,8 +442,8 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    byte counter, and `internal/logchain`'s read seams (`loadPartIndex`,
    `openPart`, `buildPartIndex`, `readTimeRange`; see
    `describe_reads_test.go`) count the reads of each part.
-5. **Cache cross-compatibility with Python.** The index keeps rx-python's
-   names and shapes for every field both backends write (the analysis
+5. **Cache cross-compatibility.** The index keeps the names and shapes
+   rx-python gave it, which rx-rust reads and writes too (the analysis
    fields left with index format 11). Never add `omitempty` to a
    schema-documented wire field; use explicit nulls. Go-only extensions go
    under `go_extras`.
@@ -721,7 +740,7 @@ in this file; file a ticket.
 
 ## What NOT to do
 
-- Do not open a difference from `rx-python` without a `../tickets/PARITY-DEBT.md` row.
+- Do not change a client-visible behaviour here before rx-rust without a `../tickets/RUST-PARITY.md` row; follow rx-rust from `../tickets/GO-PARITY.md`.
 - Do not change a `pkg/rxtypes` field without the golden spec and the viewer's generated types.
 - Do not spawn raw `go func()` in `webapi`.
 - Do not add `omitempty` to schema-documented fields.
