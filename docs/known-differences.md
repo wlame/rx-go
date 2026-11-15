@@ -42,6 +42,21 @@ ordinary search.
   a gzip file in `skipped_files`, or add a `not searched in full` note for
   damage it meets past the cap. rx-rust stops searching there and
   reports nothing from the text after it.
+- **A plain file that fails part-way.** When a chunk of a plain file
+  fails part-way (a read error, or with several patterns a line no
+  pattern alone matches), rx-go keeps the matches of the chunks before
+  the failing one only; rx-rust also keeps those of the pieces of up to
+  4 MiB of the failing chunk it searched before the failure. Both list
+  the file as `not searched in full: …; the matches before the failure
+  are kept`.
+- **When `rx trace --json` writes its first byte.** Both stop on a
+  first Ctrl-C or SIGTERM after the document began and finish it with
+  the matches found so far (exit 5), and print nothing before it. rx-go
+  writes the document per finished file (with several patterns, every
+  64 files or 8 MiB), rx-rust per piece of a file, so on one large file
+  a signal before that file ends prints nothing in rx-go where rx-rust
+  prints the matches so far; a compressed or seekable file still being
+  read keeps none of its matches in rx-go.
 
 ## Regular expressions
 
@@ -74,6 +89,11 @@ differently, the signature findings and the highlight differ:
 
 `trace` patterns themselves are compiled by the same crate in both and
 match alike.
+- **No costly redacting anchor warning.** rx-rust's `rx signatures
+  check` warns of a redacting anchor whose search can read on past its
+  match (`costly redacting anchor: …`) and counts one more warning;
+  rx-go gives none, since Go's `regexp` has no automaton to walk for it.
+  The scan, the masking and every `--json` and HTTP answer are the same.
 
 ## Compressed files
 
