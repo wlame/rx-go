@@ -43,7 +43,10 @@ guidance from it.
 3. **The wire contract lives here.** `pkg/rxtypes/` plus the golden OpenAPI
    document `internal/webapi/testdata/openapi.golden.json` are the source of
    truth, published to `docs/api/openapi.json` (kept in step by
-   `just spec-sync`; `just ci` fails when they differ).
+   `just spec-sync`; `just ci` fails when they differ). `just spec-check`
+   also compares the golden with `../rx-rust/crates/rx-contract/openapi.golden.json`
+   as parsed JSON when that sibling checkout exists, and says it skipped
+   when it does not.
 
    Adding a field: update `pkg/rxtypes`, run
    `go test ./internal/webapi/ -update-golden`, `just spec-sync`, then

@@ -120,7 +120,7 @@ real-data-check:
 spec-sync:
     cp internal/webapi/testdata/openapi.golden.json docs/api/openapi.json
 
-# Fail when the published spec is not the golden one (CI gate)
+# Fail when the published spec is not the golden one, or not rx-rust's golden as parsed JSON (CI gate)
 spec-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -128,6 +128,47 @@ spec-check:
         echo "docs/api/openapi.json is stale — run \`just spec-sync\` and commit the result" >&2
         exit 1
     fi
+    # rx-rust's golden is the source of truth for the wire contract. It is
+    # compared only when a sibling checkout holds it (GitHub CI has none).
+    rust_golden=../rx-rust/crates/rx-contract/openapi.golden.json
+    if [ ! -f "$rust_golden" ]; then
+        echo "spec-check: $rust_golden not found; skipped the comparison with rx-rust's golden"
+        exit 0
+    fi
+    uv run --no-project python - internal/webapi/testdata/openapi.golden.json "$rust_golden" <<'PY'
+    import json
+    import sys
+
+    def first_difference(a, b, path="$"):
+        """Return the JSON path of the first place where a and b differ, or None."""
+        if type(a) is not type(b):
+            return path
+        if isinstance(a, dict):
+            for key in sorted(set(a) | set(b)):
+                if key not in a or key not in b:
+                    return f"{path}.{key}"
+                found = first_difference(a[key], b[key], f"{path}.{key}")
+                if found:
+                    return found
+            return None
+        if isinstance(a, list):
+            if len(a) != len(b):
+                return f"{path} (length {len(a)} against {len(b)})"
+            for i, (x, y) in enumerate(zip(a, b)):
+                found = first_difference(x, y, f"{path}[{i}]")
+                if found:
+                    return found
+            return None
+        return None if a == b else path
+
+    go_path, rust_path = sys.argv[1], sys.argv[2]
+    with open(go_path, encoding="utf-8") as go_file, open(rust_path, encoding="utf-8") as rust_file:
+        difference = first_difference(json.load(go_file), json.load(rust_file))
+    if difference:
+        print(f"{go_path} differs from {rust_path} at {difference}; take rx-rust's words", file=sys.stderr)
+        sys.exit(1)
+    print(f"spec-check: {go_path} equals {rust_path} as parsed JSON")
+    PY
 
 # Reachable-CVE scan. Needs network access to vuln.go.dev.
 vuln:
