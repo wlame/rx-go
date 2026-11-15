@@ -172,6 +172,7 @@ nav:
       - Configuration: configuration.md
       - Performance: performance.md
       - Troubleshooting: troubleshooting.md
+      - Known differences from rx-rust: known-differences.md
   - CLI:
       - cli/index.md
       - trace: cli/trace.md
