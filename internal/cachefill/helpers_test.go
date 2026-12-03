@@ -67,7 +67,7 @@ func loadTestCatalogue(t *testing.T) *signatures.Catalogue {
 // cache directory.
 func scanSettings(t *testing.T, cat *signatures.Catalogue, selection string) ScanSettings {
 	t.Helper()
-	sel, err := cat.Resolve(selection)
+	sel, err := cat.Resolve(selection, signatures.TimesWanted)
 	if err != nil {
 		t.Fatal(err)
 	}

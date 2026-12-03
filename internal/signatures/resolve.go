@@ -61,18 +61,23 @@ const (
 //
 //   - a word adds what it names: an id first, else a group, else a tag;
 //     group:x and tag:x name only a group or a tag;
-//   - all adds every active signature, default the default set;
+//   - all adds every active signature, default the run's default set;
 //   - -word removes what word names;
-//   - an empty selection (no words at all) is the default set.
+//   - an empty selection (no words at all) is the run's default set.
+//
+// The run's default set is DefaultSet for a run that wants times, and
+// DefaultSet without the signatures that need every line's time for one
+// that does not (Times.RunsByDefault). Every other word names the same
+// signatures whatever times is.
 //
 // It returns a *SelectionError for an unknown word (with close names),
 // a word naming a refused signature (with its load errors) or a
 // disabled one, a selection of more than maxSelectionWords words, and a
 // selection that ends up naming nothing.
-func (c *Catalogue) Resolve(expr string) ([]*Signature, error) {
+func (c *Catalogue) Resolve(expr string, times Times) ([]*Signature, error) {
 	words := selectionWords(expr)
 	if len(words) == 0 {
-		return c.DefaultSet(), nil
+		return c.runDefaultSet(times), nil
 	}
 	if len(words) > maxSelectionWords {
 		return nil, &SelectionError{Word: expr, Reason: fmt.Sprintf(
@@ -81,7 +86,7 @@ func (c *Catalogue) Resolve(expr string) ([]*Signature, error) {
 	chosen := map[string]bool{}
 	for _, word := range words {
 		name, removing := strings.CutPrefix(word, "-")
-		sigs, err := c.wordSignatures(name, removing)
+		sigs, err := c.wordSignatures(name, removing, times)
 		if err != nil {
 			return nil, err
 		}
@@ -105,6 +110,12 @@ func (c *Catalogue) Resolve(expr string) ([]*Signature, error) {
 	return out, nil
 }
 
+// runDefaultSet is what the word default and an empty selection name in
+// a run with the given choice of times, in catalogue order.
+func (c *Catalogue) runDefaultSet(times Times) []*Signature {
+	return slices.DeleteFunc(c.DefaultSet(), func(s *Signature) bool { return !times.RunsByDefault(s) })
+}
+
 // selectionWords splits a selection at commas, trims each word, lowers
 // its ASCII letters (asciiLower: the one rule the keyword gate and the
 // declared keywords follow; ids, groups and tags are kebab-case ASCII,
@@ -122,15 +133,16 @@ func selectionWords(expr string) []string {
 
 // wordSignatures returns the active signatures one word names. removing
 // is true for a word after "-": removing a disabled signature is no
-// error, since it is not there to remove.
-func (c *Catalogue) wordSignatures(name string, removing bool) ([]*Signature, error) {
+// error, since it is not there to remove. times is the run's choice of
+// times, which only the word default looks at.
+func (c *Catalogue) wordSignatures(name string, removing bool, times Times) ([]*Signature, error) {
 	switch {
 	case name == "" || name == groupPrefix || name == tagPrefix:
 		return nil, &SelectionError{Word: name, Reason: "the selection has an empty word"}
 	case name == wordAll:
 		return c.signatures, nil
 	case name == wordDefault:
-		return c.DefaultSet(), nil
+		return c.runDefaultSet(times), nil
 	case strings.HasPrefix(name, groupPrefix):
 		return c.groupSignatures(strings.TrimPrefix(name, groupPrefix))
 	case strings.HasPrefix(name, tagPrefix):

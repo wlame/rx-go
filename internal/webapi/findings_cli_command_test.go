@@ -3,6 +3,8 @@ package webapi
 import (
 	"strings"
 	"testing"
+
+	"github.com/wlame/rx-go/internal/signatures"
 )
 
 // cli_command names the selection the answer's findings come from: the
@@ -53,7 +55,7 @@ func TestFindingsRoute_CLICommandCarriesTheFilters(t *testing.T) {
 	// findings and no other: resolving it gives exactly those ids.
 	got := f.getFindings(t, "group", "severity")
 	selection := strings.TrimPrefix(got.CLICommand, base)
-	resolved, err := f.cat.Resolve(selection)
+	resolved, err := f.cat.Resolve(selection, signatures.TimesWanted)
 	if err != nil {
 		t.Fatalf("resolve %q: %v", selection, err)
 	}

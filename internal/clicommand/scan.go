@@ -210,7 +210,7 @@ func runScan(ctx context.Context, out io.Writer, p scanParams) error {
 			return exitWithError(os.Stderr, ExitAccessDenied, "%s", err.Error())
 		}
 	}
-	sel, err := loadSignatureSelection(p.selection)
+	sel, err := loadSignatureSelection(p.selection, signatures.TimesWanted)
 	if err != nil {
 		return err
 	}

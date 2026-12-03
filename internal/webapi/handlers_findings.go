@@ -640,7 +640,9 @@ func (s *Server) selectionOf(expr string) ([]*signatures.Signature, error) {
 	if len(expr) > maxSelectionBytes {
 		return nil, ErrBadRequest(fmt.Sprintf("signatures: at most %d bytes", maxSelectionBytes))
 	}
-	sel, err := s.cfg.Signatures.Resolve(selectionText(expr))
+	// The server reads the times of its findings, so default is the
+	// whole default set.
+	sel, err := s.cfg.Signatures.Resolve(selectionText(expr), signatures.TimesWanted)
 	if err != nil {
 		return nil, ErrBadRequest(fmt.Sprintf("signatures=%s: %s", quotedPrefix(expr), err.Error()))
 	}

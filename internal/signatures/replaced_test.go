@@ -28,7 +28,7 @@ func TestLoad_RefusedOverrideMarksTheBuiltinReplaced(t *testing.T) {
 	if _, ok := cat.LookupDisabled("blank-run"); ok {
 		t.Error("the replaced built-in is in the disabled set")
 	}
-	_, err := cat.Resolve("blank-run")
+	_, err := cat.Resolve("blank-run", TimesWanted)
 	if err == nil || !strings.Contains(err.Error(), "was not loaded") {
 		t.Errorf("Resolve(blank-run) = %v, want \"was not loaded\" with the load errors", err)
 	}
@@ -76,11 +76,11 @@ signatures:
 // is echoed as the user wrote it.
 func TestResolve_LowersASCIIOnly(t *testing.T) {
 	cat := Load(LoadOptions{Paths: []string{}})
-	sel, err := cat.Resolve("TRACEBACK")
+	sel, err := cat.Resolve("TRACEBACK", TimesWanted)
 	if err != nil || len(sel) == 0 {
 		t.Fatalf("Resolve(TRACEBACK) = %v, %v; want the traceback group", sel, err)
 	}
-	_, err = cat.Resolve("\u0130d")
+	_, err = cat.Resolve("\u0130d", TimesWanted)
 	if err == nil || !strings.Contains(err.Error(), "\u0130d") {
 		t.Errorf("Resolve(İd) = %v, want a refusal that echoes the word as written", err)
 	}

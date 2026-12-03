@@ -71,13 +71,15 @@ func (s *signatureSelection) order() []string {
 // loads them) and resolves expr. An empty expr is the default set, as
 // a bare flag is. A selection that names an unknown or refused
 // signature is a usage error (exit 2) with the selection's message: the
-// word, the close names, the load errors.
-func loadSignatureSelection(expr string) (*signatureSelection, error) {
+// word, the close names, the load errors. times says whether the run
+// wants the times of its findings, which decides what the word default
+// names.
+func loadSignatureSelection(expr string, times signatures.Times) (*signatureSelection, error) {
 	if expr == "" {
 		expr = defaultSelection
 	}
 	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
-	sigs, err := cat.Resolve(expr)
+	sigs, err := cat.Resolve(expr, times)
 	if err != nil {
 		var selErr *signatures.SelectionError
 		if errors.As(err, &selErr) {
@@ -197,7 +199,9 @@ func selectionHint(cat *signatures.Catalogue, word string) string {
 	if cat == nil || word == "" {
 		return ""
 	}
-	if _, err := cat.Resolve(word); err != nil {
+	// Only whether the word is a selection matters here, and that does
+	// not depend on the run's choice of times.
+	if _, err := cat.Resolve(word, signatures.TimesWanted); err != nil {
 		return ""
 	}
 	return fmt.Sprintf("Hint: %s is a signature selection, not a path; write --signatures=%s", word, word)

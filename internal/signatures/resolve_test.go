@@ -83,7 +83,7 @@ func TestResolve(t *testing.T) {
 		{"-sql,sql", []string{"slow-query"}},
 	}
 	for _, tc := range cases {
-		got, err := cat.Resolve(tc.expr)
+		got, err := cat.Resolve(tc.expr, TimesWanted)
 		if err != nil {
 			t.Errorf("%q: %v", tc.expr, err)
 			continue
@@ -114,7 +114,7 @@ func TestResolve_Errors(t *testing.T) {
 		{strings.Repeat("sql,", 1001), "at most 1000", nil},
 	}
 	for _, tc := range cases {
-		_, err := cat.Resolve(tc.expr)
+		_, err := cat.Resolve(tc.expr, TimesWanted)
 		var sel *SelectionError
 		if !errors.As(err, &sel) {
 			t.Errorf("%q: error %v, want a *SelectionError", tc.expr, err)
@@ -137,7 +137,7 @@ func TestResolve_Errors(t *testing.T) {
 // A word that names a refused signature repeats the load error.
 func TestResolve_RefusedSignature(t *testing.T) {
 	cat, path := selectionCatalogue(t)
-	_, err := cat.Resolve("my-check,broken")
+	_, err := cat.Resolve("my-check,broken", TimesWanted)
 	var sel *SelectionError
 	if !errors.As(err, &sel) {
 		t.Fatalf("error %v", err)
@@ -155,16 +155,16 @@ func TestResolve_RefusedSignature(t *testing.T) {
 func TestResolve_DisabledBuiltin(t *testing.T) {
 	path := writeSignatureFile(t, t.TempDir(), "d.yml", disableBuiltinsExcept(t, "python-traceback", "aws-access-key"))
 	cat := loadFiles(path)
-	_, err := cat.Resolve("blank-run")
+	_, err := cat.Resolve("blank-run", TimesWanted)
 	var sel *SelectionError
 	if !errors.As(err, &sel) || !strings.Contains(sel.Error(), "disabled by "+path+":1") {
 		t.Fatalf("error %v", err)
 	}
-	got, err := cat.Resolve("all,-blank-run")
+	got, err := cat.Resolve("all,-blank-run", TimesWanted)
 	if err != nil || !slices.Equal(ids(got), []string{"python-traceback", "aws-access-key"}) {
 		t.Errorf("all,-blank-run: %v %v", ids(got), err)
 	}
-	if _, err := cat.Resolve("structure"); err == nil {
+	if _, err := cat.Resolve("structure", TimesWanted); err == nil {
 		t.Error("a group whose only signature is disabled selects something")
 	}
 }
@@ -192,7 +192,7 @@ func FuzzResolve(f *testing.F) {
 	}
 	cat := Load(LoadOptions{Paths: []string{}})
 	f.Fuzz(func(t *testing.T, expr string) {
-		got, err := cat.Resolve(expr)
+		got, err := cat.Resolve(expr, TimesWanted)
 		if err != nil {
 			var sel *SelectionError
 			if !errors.As(err, &sel) {

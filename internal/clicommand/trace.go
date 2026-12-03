@@ -17,6 +17,7 @@ import (
 	"github.com/wlame/rx-go/internal/hooks"
 	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/paths"
+	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/trace"
 	"github.com/wlame/rx-go/pkg/rxtypes"
 )
@@ -313,7 +314,7 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	// checked or read, so a selection error is the whole answer (exit 2).
 	var selection *signatureSelection
 	if p.signatures != nil {
-		if selection, err = loadSignatureSelection(*p.signatures); err != nil {
+		if selection, err = loadSignatureSelection(*p.signatures, signatures.TimesWanted); err != nil {
 			return err
 		}
 	}

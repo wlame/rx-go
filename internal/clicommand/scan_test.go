@@ -64,7 +64,7 @@ func exitCodeOf(t *testing.T, err error) int {
 func cachedAnswer(t *testing.T, path, selection string, mask bool) *findings.Answer {
 	t.Helper()
 	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
-	sel, err := cat.Resolve(selection)
+	sel, err := cat.Resolve(selection, signatures.TimesWanted)
 	if err != nil {
 		t.Fatal(err)
 	}
