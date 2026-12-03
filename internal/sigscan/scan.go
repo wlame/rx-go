@@ -58,6 +58,9 @@ type tuning struct {
 	// rewalkLine, when set, is called for each line the merge walks
 	// again (tests).
 	rewalkLine func()
+	// stampParsed, when set, is called with the bytes of each line whose
+	// timestamp is parsed (tests); see timeSource.onParse.
+	stampParsed func(window []byte)
 }
 
 // defaultTuning is what Scan uses.
@@ -121,7 +124,7 @@ func scanFile(ctx context.Context, file trace.SearchFile, sigs []*signatures.Sig
 	}
 	if len(e.sigs) == 0 {
 		// Nothing to look for: the file is not read.
-		return &Result{BySignature: map[string]*SignatureResult{}, MaskedRanges: [][2]int64{}}, nil
+		return &Result{BySignature: map[string]*SignatureResult{}, MaskedRanges: [][2]int64{}, TimeMode: e.timeMode}, nil
 	}
 	open := tune.open
 	if open == nil {
@@ -136,10 +139,17 @@ func scanFile(ctx context.Context, file trace.SearchFile, sigs []*signatures.Sig
 	defer func() { _ = fr.Close() }()
 	r := &countingReaderAt{r: fr}
 	// The timestamp format is read from the head of the text through
-	// the same counting reader, so BytesRead includes the head read.
-	e.times, err = detectTimes(r, size, kind, mtimeOf(file.Pinned()), opts.LookbackBytes)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+	// the same counting reader, so BytesRead includes the head read. A
+	// scan with times off reads no head: e.times stays nil, as for a file
+	// without a timestamp format.
+	if e.timeMode != TimesOff {
+		e.times, err = detectTimes(r, size, kind, mtimeOf(file.Pinned()), opts.LookbackBytes)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	if e.times != nil {
+		e.times.onParse = tune.stampParsed
 	}
 	if tune.gapLimit > 0 {
 		e.gapLimit = tune.gapLimit
@@ -168,7 +178,8 @@ func scanFile(ctx context.Context, file trace.SearchFile, sigs []*signatures.Sig
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	s.progress.finish()
-	return &Result{BySignature: m.result(), MaskedRanges: m.ranges, TextLines: m.base, TextBytes: m.textEnd, BytesRead: r.n.Load()}, nil
+	return &Result{BySignature: m.result(), MaskedRanges: m.ranges, TextLines: m.base, TextBytes: m.textEnd, BytesRead: r.n.Load(),
+		TimeMode: e.timeMode}, nil
 }
 
 // mtimeOf is the modification time of a pinned file, in nanoseconds
@@ -198,7 +209,7 @@ func scanBytes(ctx context.Context, text []byte, sigs []*signatures.Signature, o
 	if err != nil {
 		return nil, err
 	}
-	return &Result{BySignature: m.result(), MaskedRanges: m.ranges, TextLines: m.base, TextBytes: m.textEnd}, nil
+	return &Result{BySignature: m.result(), MaskedRanges: m.ranges, TextLines: m.base, TextBytes: m.textEnd, TimeMode: e.timeMode}, nil
 }
 
 // countingReaderAt counts the bytes read through it, from any number of

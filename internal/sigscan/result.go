@@ -51,6 +51,13 @@ type Options struct {
 	// the finding's first line. 0 or less keeps only a line's own
 	// timestamp, as the setting's 0 does.
 	LookbackBytes int
+	// TimeMode is when the lines' timestamps are read: for each finding as
+	// it is made (TimesOnDemand, the zero value), never (TimesOff: every
+	// finding's time is nil), or for every line. A selection with a
+	// signature that needs every line's time is scanned in TimesEveryLine
+	// whatever is asked (TimeMode.ForSelection). The times a scan gives are
+	// the same in TimesOnDemand and TimesEveryLine.
+	TimeMode TimeMode
 	// Redactors are the scan's redacting set: with masking on, the
 	// loaded signatures with `redact: true`, selected or not
 	// (signatures.Catalogue.Redactors); with masking off, none. Every
@@ -98,7 +105,8 @@ type Finding struct {
 	// wall clock read as UTC for one whose timestamps carry none): the
 	// line's own timestamp, or that of the nearest earlier stamped line
 	// when it starts at most Options.LookbackBytes before. Nil when
-	// there is none, and in a file without timestamps.
+	// there is none, in a file without timestamps, and for a scan that
+	// read no time (Result.TimeMode is TimesOff).
 	TimeMS *int64
 	// TimeOffsetMinutes is the zone offset, in minutes east of UTC, that
 	// the stamped line TimeMS comes from writes: 0 for a line that
@@ -174,8 +182,13 @@ type Result struct {
 	TextLines, TextBytes int64
 	// BytesRead is how many bytes of the file the scan read, as stored
 	// on disk: the whole file, plus what was read twice at chunk edges,
-	// plus the head of the file read for its timestamp format.
+	// plus the head of the file read for its timestamp format (not read
+	// when TimeMode is TimesOff).
 	BytesRead int64
+	// TimeMode is the mode the scan ran in: Options.TimeMode, or
+	// TimesEveryLine when the selection needs every line's time. Every
+	// finding carries its time unless it is TimesOff.
+	TimeMode TimeMode
 }
 
 // MaskedLineText is what every output shows in place of a line that

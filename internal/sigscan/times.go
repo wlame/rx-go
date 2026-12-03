@@ -40,6 +40,15 @@ import (
 // carries the last stamp of the text so far and settles the pending
 // findings by the same distance rule. A stamped line seen in the chunk
 // but too far back decides "none" at once: any earlier one is farther.
+//
+// When the timestamps are read is the scan's TimeMode: never, for every
+// line as the walk passes it, or on demand. On demand, the walk keeps the
+// first bytes of the lines it passed that start within the lookback, and
+// reads a finding's time by walking back over them from the finding's
+// first line to the nearest stamped one (timeTracker). A line once parsed
+// remembers what it gave, so the next finding's walk stops there: no line
+// is parsed twice by one walk. The value is the one a reading of every
+// line gives; only when it is computed differs.
 
 // timeSource reads the own timestamp of one line of a scanned file. It
 // is built once per scan and only read afterwards, so every goroutine
@@ -49,6 +58,10 @@ type timeSource struct {
 	// lookback is how far back, in bytes of text, a line without a
 	// timestamp of its own takes one from an earlier line.
 	lookback int64
+	// onParse, when set, is called with the bytes of each line parsed
+	// (tests count the parser's work with it). Several goroutines call it
+	// at once.
+	onParse func(window []byte)
 }
 
 // detectTimes decides the timestamp format of the text in r (size bytes
@@ -71,10 +84,10 @@ func detectTimes(r io.ReaderAt, size int64, kind filekind.Kind, mtimeNs int64, l
 	return &timeSource{parser: parser, lookback: int64(max(lookback, 0))}, nil
 }
 
-// stampOf returns the own timestamp of line l (milliseconds in the
-// file's frame), the zone offset the line writes (minutes east of UTC:
-// 0 for a line that writes none, Z, UTC, GMT or an epoch value) and
-// whether it has one.
+// stampOf returns the own timestamp of the line whose view is view
+// (milliseconds in the file's frame), the zone offset the line writes
+// (minutes east of UTC: 0 for a line that writes none, Z, UTC, GMT or an
+// epoch value) and whether it has one.
 //
 // The index parses each line as it is in the text, its line ending
 // stripped. The view differs from that in one place only: a byte-order
@@ -85,8 +98,17 @@ func detectTimes(r io.ReaderAt, size int64, kind filekind.Kind, mtimeNs int64, l
 // 1 KiB) always holds what it reads.
 //
 // It allocates nothing: every line is parsed in place.
-func (t *timeSource) stampOf(l *line) (int64, int, bool) {
-	s, ok := index.LineStamp(t.parser, l.view)
+func (t *timeSource) stampOf(view []byte) (int64, int, bool) {
+	return t.stampOfWindow(index.StampWindow(view))
+}
+
+// stampOfWindow is stampOf for a line of which only the bytes the parser
+// reads were kept (index.StampWindow of its view).
+func (t *timeSource) stampOfWindow(window []byte) (int64, int, bool) {
+	if t.onParse != nil {
+		t.onParse(window)
+	}
+	s, ok := t.parser.Own(window)
 	return s.Ms, s.OffsetMinutes, ok
 }
 
@@ -122,51 +144,6 @@ type timeRef struct {
 	// shows (an answer read in another zone needs it).
 	off   int
 	state timeState
-}
-
-// timeTracker follows the stamped lines of one walk, in order, and
-// gives each finding the time of its first line. One goroutine owns a
-// tracker.
-type timeTracker struct {
-	// src is the file's timeSource; nil when the file has no timestamp
-	// format, and then every finding's time is none.
-	src *timeSource
-	// last is the last stamped line at or before the current line.
-	last stampRef
-	// settled says last is the true nearest stamped line before the
-	// walk's lines, as in the merge's replay, which starts from the
-	// stamps of the whole text before the chunk. A chunk's own walk is
-	// not settled: before its first stamped line, a finding is pending.
-	settled bool
-}
-
-// observe reads the own timestamp of line l, records it on the line for
-// the measures (l.stamped, l.ms), and makes l the last stamped line
-// when it has one. It is called for every line, in order, before any
-// finding of the line is made, in a file with a timestamp format: a
-// line comes from the splitter with stamped false, which is the answer
-// in a file without one.
-func (t *timeTracker) observe(l *line) {
-	if ms, off, ok := t.src.stampOf(l); ok {
-		l.stamped, l.ms, l.off = true, ms, off
-		t.last = stampRef{ms: ms, start: l.start, off: off, ok: true}
-	}
-}
-
-// at returns the time of a finding whose first line starts at start:
-// the last stamped line's time when it starts at most the lookback
-// before (the line itself, at distance 0, when it is stamped).
-func (t *timeTracker) at(start int64) timeRef {
-	if t == nil || t.src == nil {
-		return timeRef{}
-	}
-	if !t.last.ok {
-		if t.settled {
-			return timeRef{}
-		}
-		return timeRef{state: timePending}
-	}
-	return within(t.last, start, t.src.lookback)
 }
 
 // within returns the time a stamped line gives a finding whose first

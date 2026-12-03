@@ -52,9 +52,12 @@ type engine struct {
 	// compacts: max(Cap, maxGapCandidates), which compile sets, or a
 	// test's tuning.
 	gapLimit int
+	// timeMode is when the scan reads the lines' timestamps: the mode
+	// asked for, raised to every line when a selected signature needs it.
+	timeMode TimeMode
 	// times reads the lines' timestamps; nil when the file has no
-	// timestamp format. Scan sets it once it has read the head of the
-	// file, before any walk starts.
+	// timestamp format or the mode is TimesOff. Scan sets it once it has
+	// read the head of the file, before any walk starts.
 	times *timeSource
 }
 
@@ -134,6 +137,9 @@ func compile(sigs []*signatures.Signature, opts Options) (*engine, error) {
 	e.gapLimit = max(e.cap, maxGapCandidates)
 	unique := uniqueByID(sigs)
 	e.selected = len(unique)
+	// The body recorders below are blocks and `match` runs, which never
+	// need every line's time.
+	e.timeMode = opts.TimeMode.ForSelection(unique)
 	all := unique
 	if len(unique) > 0 {
 		all = slices.Concat(unique, bodyRecorders(opts.Redactors))

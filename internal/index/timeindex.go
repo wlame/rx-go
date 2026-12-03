@@ -62,6 +62,17 @@ func LineStamp(p *timestamps.Parser, line []byte) (timestamps.Stamp, bool) {
 	return p.Own(stripLineEnd(line))
 }
 
+// StampWindow returns the bytes of line that LineStamp's answer depends
+// on: the line without its trailing \r and \n bytes, cut at
+// timestamps.WindowBytes, since the parser reads no byte past that. So
+// p.Own(StampWindow(line)) is LineStamp(p, line). A caller that may need a
+// line's timestamp later keeps these bytes instead of the line. The
+// result shares line's memory.
+func StampWindow(line []byte) []byte {
+	line = stripLineEnd(line)
+	return line[:min(len(line), timestamps.WindowBytes)]
+}
+
 // timeIndexer collects the time section of an index while a walk reads
 // the file's text. The walk calls markBefore when it is about to read a
 // line that a checkpoint names, and observe for every line, in order.

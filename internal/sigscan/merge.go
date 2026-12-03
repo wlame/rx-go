@@ -81,7 +81,9 @@ type merger struct {
 	// ex builds the excerpts of the blocks a replay finds.
 	ex *excerpter
 	// lastStamp is the last stamped line of the text before the next
-	// chunk.
+	// chunk. On demand it may be an earlier one when the last lies too far
+	// back for any later line to take its time (timeTracker.lastStamp);
+	// the lookback rule then gives none either way.
 	lastStamp stampRef
 	// stamped is how many lines merged so far have a timestamp of their
 	// own.
@@ -503,7 +505,7 @@ type replay struct {
 func (m *merger) replayBlocks(res *chunkResult, sigs []int32) error {
 	// The replay's tracker starts from the stamps of the whole text
 	// before the chunk, so nothing it finds is pending.
-	times := &timeTracker{src: m.e.times, last: m.lastStamp, settled: true}
+	times := newReplayTracker(m.e.times, m.e.timeMode, m.lastStamp)
 	reps := make([]*replay, len(sigs))
 	for i, si := range sigs {
 		cs := m.e.sigs[si]
@@ -528,9 +530,7 @@ func (m *merger) replayBlocks(res *chunkResult, sigs []int32) error {
 		if m.onRewalkLine != nil {
 			m.onRewalkLine()
 		}
-		if times.src != nil {
-			times.observe(l)
-		}
+		times.observe(l)
 		m.e.gate.evaluate(l.view, m.scratch)
 		for _, rp := range reps {
 			if rp.done {

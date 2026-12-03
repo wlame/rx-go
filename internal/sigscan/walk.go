@@ -23,8 +23,8 @@ type line struct {
 	shift int
 	// stamped and ms are the line's own timestamp, in the file's frame,
 	// and off the zone offset the line writes (timeTracker.observe fills
-	// them before the line is matched; stamped is false in a file
-	// without timestamps).
+	// them before the line is matched when every line is read; stamped is
+	// false in a file without timestamps, and in the other time modes).
 	stamped bool
 	ms      int64
 	off     int
@@ -125,11 +125,12 @@ type chunkResult struct {
 	// again.
 	span chunkSpan
 	// lastStamp is the chunk's last stamped line (ok false when it has
-	// none): the merge carries it to settle the pending times of the
-	// chunks after it.
+	// none near enough to matter, timeTracker.lastStamp): the merge
+	// carries it to settle the pending times of the chunks after it.
 	lastStamp stampRef
 	// stamped is how many of the chunk's lines have a timestamp of
-	// their own (the unprefixed measure's share).
+	// their own (the unprefixed measure's share); counted only when every
+	// line's timestamp is read.
 	stamped int64
 	// lastLine is the chunk's last line, as the start of a time-gap
 	// finding (ok false without a time-gap measure).
@@ -205,7 +206,7 @@ type walk struct {
 func newWalk(e *engine, gs *gateScratch) *walk {
 	n := len(e.sigs)
 	w := &walk{e: e, gs: gs, blockOf: make([]*blockWalker, n), runOf: make([]*runWalker, n), sinks: make([]chunkSink, n),
-		res: &chunkResult{sigs: make([]sigChunk, n)}, ex: newExcerpter(e), times: timeTracker{src: e.times}}
+		res: &chunkResult{sigs: make([]sigChunk, n)}, ex: newExcerpter(e), times: newTimeTracker(e.times, e.timeMode)}
 	for i := range w.sinks {
 		w.sinks[i] = chunkSink{cap: e.capOf(int32(i)), full: &e.full[i]} // #nosec G115 -- at most the loaded signatures, twice
 	}
@@ -245,13 +246,12 @@ func (w *walk) newTimeWalkers(n int) {
 	}
 }
 
-// line handles one line. It is the per-line path of a scan: the line's
-// timestamp, the gate, then only the signatures the line can concern.
+// line handles one line. It is the per-line path of a scan: the line is
+// handed to the time tracker, then to the gate, then only to the
+// signatures it can concern.
 func (w *walk) line(l *line) bool {
 	e := w.e
-	if e.times != nil {
-		w.times.observe(l)
-	}
+	w.times.observe(l)
 	e.gate.evaluate(l.view, w.gs)
 	idx := w.idx
 	// An open block takes the line first; only a line it refused may
@@ -274,7 +274,7 @@ func (w *walk) line(l *line) bool {
 		w.anchorLine(si, l, idx)
 	}
 	for _, si := range e.valueSigs {
-		addValueFinding(e.sigs[si], l, idx, &w.sinks[si], &w.exBuf, w.ex, w.times.at(l.start))
+		addValueFinding(e.sigs[si], l, idx, &w.sinks[si], &w.exBuf, w.ex, &w.times)
 	}
 	for _, si := range e.longLines {
 		w.longOf[si].line(l, idx, &w.times, &w.sinks[si])
@@ -354,20 +354,21 @@ func matchesRun(p *runProgram, view []byte) bool {
 
 // confirmRegex runs a regex signature on a line.
 func (w *walk) confirmRegex(cs *compiledSig, l *line, idx int64) {
-	addRegexFinding(cs, l, idx, &w.sinks[cs.idx], &w.exBuf, w.ex, w.times.at(l.start))
+	addRegexFinding(cs, l, idx, &w.sinks[cs.idx], &w.exBuf, w.ex, &w.times)
 }
 
 // addRegexFinding confirms a regex signature on line l and adds the
-// finding to out, with the time tm. The excerpt and value span are
-// built only when out stores the finding.
-func addRegexFinding(cs *compiledSig, l *line, idx int64, out sink, exBuf *[]byte, ex *excerpter, tm timeRef) {
+// finding to out. The excerpt and value span are built, and the line's
+// time is read from times, only when out stores the finding.
+func addRegexFinding(cs *compiledSig, l *line, idx int64, out sink, exBuf *[]byte, ex *excerpter, times *timeTracker) {
 	store := out.storing()
 	ok, vs, ve := cs.regex.confirm(l.view, store)
 	if !ok {
 		return
 	}
-	f := rawFinding{startIdx: idx, endIdx: idx, startOff: l.start, endOff: l.next, firstLen: l.length, vs: -1, ve: -1, tm: tm}
+	f := rawFinding{startIdx: idx, endIdx: idx, startOff: l.start, endOff: l.next, firstLen: l.length, vs: -1, ve: -1}
 	if store {
+		f.tm = times.at(l.start)
 		if vs >= 0 {
 			f.vs, f.ve = vs+l.shift, ve+l.shift
 		}
@@ -401,16 +402,18 @@ func (w *walk) finishTimeMeasures(res *chunkResult) {
 }
 
 // addValueFinding runs a value measure on line l and adds a finding of
-// its first value to out, with the time tm; the value span is the
-// value, and the excerpt is built only when out stores the finding.
-func addValueFinding(cs *compiledSig, l *line, idx int64, out sink, exBuf *[]byte, ex *excerpter, tm timeRef) {
+// its first value to out; the value span is the value. The excerpt is
+// built, and the line's time is read from times, only when out stores the
+// finding.
+func addValueFinding(cs *compiledSig, l *line, idx int64, out sink, exBuf *[]byte, ex *excerpter, times *timeTracker) {
 	v, ok := cs.value.next(l.view, 0)
 	if !ok {
 		return
 	}
 	f := rawFinding{startIdx: idx, endIdx: idx, startOff: l.start, endOff: l.next, firstLen: l.length,
-		vs: v[0] + l.shift, ve: v[1] + l.shift, tm: tm}
+		vs: v[0] + l.shift, ve: v[1] + l.shift}
 	if out.storing() {
+		f.tm = times.at(l.start)
 		var masked bool
 		*exBuf, masked = ex.build((*exBuf)[:0], l.view)
 		f.excerpt, f.hasEx, f.masked = *exBuf, true, masked || cs.masks
@@ -424,7 +427,7 @@ func addValueFinding(cs *compiledSig, l *line, idx int64, out sink, exBuf *[]byt
 func (w *walk) finish(final bool) *chunkResult {
 	res := w.res
 	res.lines, res.end, res.final = w.idx, w.end, final
-	res.lastStamp = w.times.last
+	res.lastStamp = w.times.lastStamp()
 	if w.e.hasSame && w.idx > 0 {
 		res.lastView, res.lastLen = bytes.Clone(w.prevView), w.prevLen
 	}

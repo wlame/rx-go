@@ -82,6 +82,12 @@ type runWalker struct {
 	times *timeTracker
 	open  bool
 	cur   runPiece
+	// timed says the open run's time (cur.tm) was read. It is read when
+	// the run gets its second line, or, for a run of one line, when it
+	// ends and is kept or when the chunk ends: a line that only begins a
+	// run that ends at once reads no timestamp, and a `same` run begins on
+	// almost every line.
+	timed bool
 	// qualifiedAt is the index of the last line a `match` run's regex
 	// confirmed; the walk sets it before step.
 	qualifiedAt int64
@@ -135,10 +141,11 @@ func (r *runWalker) step(l *line, idx int64, sameAsPrevious bool, out sink) {
 
 // begin opens a run on line l. A `match` or `blank` run builds its
 // excerpt now, from its first line; a `same` run when it has a second.
+// Its time is read later (timed).
 func (r *runWalker) begin(l *line, idx int64, out sink) {
-	r.open = true
+	r.open, r.timed = true, false
 	r.cur = runPiece{startIdx: idx, endIdx: idx, startOff: l.start, endOff: l.next, firstLen: l.length, excerpt: r.cur.excerpt[:0],
-		vs: -1, ve: -1, tm: r.times.at(l.start)}
+		vs: -1, ve: -1}
 	if r.prog.mode != runSame {
 		r.buildExcerpt(l.view, l, out)
 	}
@@ -161,19 +168,28 @@ func (r *runWalker) buildExcerpt(view []byte, l *line, out sink) {
 	r.cur.excerpt, r.cur.masked = r.ex.build(r.cur.excerpt, view)
 }
 
-// extend adds line l to the open run.
+// extend adds line l, the current line, to the open run. On the run's
+// second line its first line is the previous line, and its time is read.
 func (r *runWalker) extend(l *line, idx int64) {
+	if !r.timed {
+		r.cur.tm, r.timed = r.times.atPrevious(r.cur.startOff), true
+	}
 	r.cur.endIdx = idx
 	r.cur.endOff = l.next
 }
 
-// end closes the open run, if any: a leading run is kept for the merge,
-// any other is a finding when it is at least min lines long.
+// end closes the open run, if any, on the line after its last: a leading
+// run is kept for the merge, any other is a finding when it is at least
+// min lines long. A kept run of one line has not read its time yet: its
+// line is the previous line.
 func (r *runWalker) end(out sink) {
 	if !r.open {
 		return
 	}
 	r.open = false
+	if kept := r.cur.startIdx == 0 || r.cur.lines() >= r.prog.min; kept && !r.timed {
+		r.cur.tm, r.timed = r.times.atPrevious(r.cur.startOff), true
+	}
 	if r.cur.startIdx == 0 {
 		r.leading = clonePiece(r.cur)
 		r.hasLeading = true
@@ -214,11 +230,15 @@ type runEdges struct {
 
 // edges reports the walker's edge runs after the chunk's last line.
 // lastView is that line's view: a `same` run still open has not built
-// its excerpt when it has one line, and its lines equal the last.
+// its excerpt when it has one line, and its lines equal the last. An
+// open run of one line is on the current line, and reads its time now.
 func (r *runWalker) edges(lastView []byte, out sink) runEdges {
 	e := runEdges{leading: r.leading, hasLeading: r.hasLeading}
 	if !r.open {
 		return e
+	}
+	if !r.timed {
+		r.cur.tm, r.timed = r.times.at(r.cur.startOff), true
 	}
 	if r.prog.mode == runSame {
 		r.buildExcerpt(lastView, nil, out)
