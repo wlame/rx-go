@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -51,6 +52,11 @@ type scheduler struct {
 	openCache func(root *os.Root, name string) (io.ReadCloser, error)
 	// now is the clock of scanned_at (time.Now).
 	now func() time.Time
+	// afterFill, when set, runs after the times of entries without them
+	// were read from the file.
+	afterFill func()
+	// filledBytes counts the bytes of files read for such times.
+	filledBytes atomic.Int64
 }
 
 // newScheduler returns a scheduler that runs at most maxScans scans at
@@ -107,6 +113,11 @@ func (s *scheduler) setReadCache(files int, bytes int64) {
 // what is still missing. A call that has something to scan waits for a
 // place in the queue first (SetMaxScans).
 //
+// With opts.Times TimesWanted, an entry written without times is not
+// scanned again: the time of each of its findings is read from the file,
+// and the entry written back with them, as a scan with times writes it.
+// That read takes no place in the queue.
+//
 // The file's identity is taken before the cache is read and again after
 // the scan. When the file changed meanwhile, the answer is given and
 // nothing is written; when the file is shorter than it was, or its path
@@ -127,7 +138,10 @@ func Scan(ctx context.Context, file trace.SearchFile, cat *signatures.Catalogue,
 // Missing. With opts.NoCache or opts.Spooled every one is missing. It
 // reads meta.json, the selected entries, and the file's identity
 // (through its pin: a stat and the two 64 KiB windows of the
-// fingerprint), and does not wait for a scan that runs.
+// fingerprint), and does not wait for a scan that runs. With opts.Times
+// TimesWanted, an entry written without times gets them from the file
+// first, as for Scan, and is written back; a file that changes meanwhile
+// is a miss.
 func Read(file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
 	return defaultScheduler.read(file, cat, sel, opts)
 }
@@ -144,6 +158,16 @@ func Summary(file paths.Pinned, cat *signatures.Catalogue, opts ScanOptions) (*F
 
 // scan is Scan on this scheduler.
 func (s *scheduler) scan(ctx context.Context, file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
+	ans, err := s.scanAllTimes(ctx, file, cat, sel, opts)
+	if err != nil {
+		return nil, err
+	}
+	return ans.forTimes(opts.Times), nil
+}
+
+// scanAllTimes is scan before the times of a request without them are
+// left out of the answer.
+func (s *scheduler) scanAllTimes(ctx context.Context, file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
 	sel = uniqueSignatures(sel)
 	scanOpts := s.scanOptions(cat, opts)
 	if !opts.usesCache() {
@@ -174,22 +198,34 @@ func (s *scheduler) scan(ctx context.Context, file trace.SearchFile, cat *signat
 	}
 	scope := newKeyScope(cat, opts)
 	view := s.loadView(opts.Dir, dirName, start, scope, cat, sel, opts.Scan.Cap)
-	missing := sel
+	missing, unfilled := sel, []*signatures.Signature(nil)
 	if !opts.Force {
-		missing = view.missing(sel)
+		missing, unfilled = view.missing(sel), view.withoutTimes(sel, opts.Times)
 	}
-	if len(missing) == 0 {
+	if len(missing) == 0 && len(unfilled) == 0 {
 		ans := newAnswer(cat, sel, view.entries, view.current, view.text)
 		ans.Cached = len(sel)
 		return ans, nil
 	}
 
-	res, err := s.scanQueued(ctx, file, missing, scanOpts)
+	// written are the entries this call writes: those filled with times,
+	// then those it scans.
+	written, err := s.fillTimes(ctx, file, view.entries, unfilled, opts)
 	if err != nil {
 		return nil, err
 	}
-	if s.afterScan != nil {
-		s.afterScan()
+	// Without a scan, the filled entries describe the text the cache's
+	// ranges file records.
+	text, fresh := view.text, map[string]cachedEntry{}
+	if len(missing) > 0 {
+		var res *sigscan.Result
+		if res, err = s.scanQueued(ctx, file, missing, scanOpts); err != nil {
+			return nil, err
+		}
+		if s.afterScan != nil {
+			s.afterScan()
+		}
+		text, fresh = textOf(res), freshEntries(missing, res, s.scannedAt())
 	}
 	unchanged, err := s.unchangedSince(file, start)
 	if err != nil {
@@ -204,30 +240,38 @@ func (s *scheduler) scan(ctx context.Context, file trace.SearchFile, cat *signat
 	if opts.MayWrite != nil && !opts.MayWrite() {
 		return nil, context.Canceled
 	}
-	fresh := freshEntries(missing, res, s.scannedAt())
-	if unchanged {
-		// An unsafe directory or lock file was logged where it was
-		// found; any other failure is logged here, once per process.
-		if err := s.commit(ctx, opts.Dir, dirName, file.Path(), start, scope, missing, fresh, textOf(res)); err != nil && !errors.Is(err, errUnsafeEntry) {
-			warnWriteFailed(file.Path(), err)
-		}
-	}
 	entries, current := view.entries, view.current
+	if written == nil {
+		written = fresh
+	}
 	for id, e := range fresh {
-		entries[id] = e
+		written[id], entries[id] = e, e
 		current[id] = true
 	}
-	// The scan read the whole file, so its ranges and its end are the
+	if unchanged {
+		s.commitLogged(ctx, opts.Dir, dirName, file.Path(), start, scope, slices.Concat(unfilled, missing), written, text)
+	}
+	// A scan read the whole file, so its ranges and its end are the
 	// file's; the entries taken from the cache were masked with the same
 	// ranges, since their keys hold the same redacting set and line view,
 	// and describe the same text (the identity matched).
-	ans := newAnswer(cat, sel, entries, current, textOf(res))
+	ans := newAnswer(cat, sel, entries, current, text)
 	ans.Cached = len(sel) - len(missing)
 	return ans, nil
 }
 
 // read is Read on this scheduler.
 func (s *scheduler) read(file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
+	ans, err := s.readAllTimes(file, cat, sel, opts)
+	if err != nil {
+		return nil, err
+	}
+	return ans.forTimes(opts.Times), nil
+}
+
+// readAllTimes is read before the times of a request without them are
+// left out of the answer.
+func (s *scheduler) readAllTimes(file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
 	sel = uniqueSignatures(sel)
 	if !opts.usesCache() {
 		return newAnswer(cat, sel, nil, nil, scannedText{}), nil
@@ -262,6 +306,24 @@ func (s *scheduler) read(file trace.SearchFile, cat *signatures.Catalogue, sel [
 	}
 	if !meta.identity().Equal(now) {
 		return newAnswer(cat, sel, nil, nil, scannedText{}), nil
+	}
+	if unfilled := view.withoutTimes(sel, opts.Times); len(unfilled) > 0 {
+		// A read has no context of its own, and reads only around the
+		// findings (a stream once, up to the last one).
+		ctx := context.Background()
+		filled, fillErr := s.fillTimes(ctx, file, view.entries, unfilled, opts)
+		// The times were read from the file as it is now: when it changed
+		// meanwhile, the read is a miss, as it is for a change before it.
+		if unchanged, err := s.unchangedSince(file, now); err != nil || !unchanged {
+			return newAnswer(cat, sel, nil, nil, scannedText{}), nil
+		}
+		if fillErr != nil {
+			return nil, fillErr
+		}
+		for id, e := range filled {
+			reuse.fresh[id] = decodedEntryOf(meta.Signatures[id].Key, e)
+		}
+		s.commitLogged(ctx, opts.Dir, dirOf(file), file.Path(), now, scope, unfilled, filled, view.text)
 	}
 	cache.store(dirOf(file), now, reuse.freshRanges, reuse.fresh)
 	ans := newAnswer(cat, sel, view.entries, view.current, view.text)
@@ -307,11 +369,12 @@ func (s *scheduler) summary(file paths.Pinned, cat *signatures.Catalogue, opts S
 }
 
 // scanOptions are the sigscan options of a call: opts.Scan with the
-// redacting set of the mode (redactorsOf, the set every key hashes)
-// and, when set, opts.Progress.
+// redacting set of the mode (redactorsOf, the set every key hashes), the
+// time mode of the choice of times and, when set, opts.Progress.
 func (s *scheduler) scanOptions(cat *signatures.Catalogue, opts ScanOptions) sigscan.Options {
 	scanOpts := opts.Scan
 	scanOpts.Redactors = redactorsOf(cat, opts)
+	scanOpts.TimeMode = sigscan.TimeModeFor(opts.Times)
 	if opts.Progress != nil {
 		scanOpts.Progress = opts.Progress
 	}
@@ -387,10 +450,13 @@ func (s *scheduler) unchangedSince(file trace.SearchFile, start index.SourceIden
 }
 
 // cachedEntry is one signature's findings in an answer, with when they
-// were scanned.
+// were scanned and whether they carry their times: each finding's time is
+// then the one a scan that reads times gives it. Without times, every
+// finding has none.
 type cachedEntry struct {
 	result    *sigscan.SignatureResult
 	scannedAt time.Time
+	times     bool
 }
 
 // cacheView is what the cache holds for a file: the selected entries it
@@ -440,8 +506,9 @@ func (s *scheduler) loadView(base, dirName string, start index.SourceIdentity, s
 
 // viewOf is the view of a meta.json already read: the file's masked
 // ranges, the current ids, and the entry file of each selected signature
-// that is current, checked against meta.json (its key, and as many
-// findings as meta.json says it stores). An entry file that is missing,
+// that is current, checked against meta.json (its key, as many findings
+// as meta.json says it stores, and the same mark of times). An entry file
+// that is missing,
 // cannot be parsed or does not agree counts as missing, never as an
 // error: a writer may be replacing it, and a scan writes it again.
 //
@@ -467,7 +534,8 @@ type readReuse struct {
 
 // viewOfReusing is viewOf that takes the ranges and the entries reuse
 // holds when they are the ones meta.json names now (the same key and
-// count, the same number of stored findings), and records what it
+// count, the same number of stored findings and mark of times), and
+// records what it
 // decodes from the files in reuse. A nil reuse decodes every file.
 func (s *scheduler) viewOfReusing(root *os.Root, meta *metaFile, scope keyScope, cat *signatures.Catalogue,
 	sel []*signatures.Signature, capSetting int, reuse *readReuse) cacheView {
@@ -490,35 +558,37 @@ func (s *scheduler) viewOfReusing(root *os.Root, meta *metaFile, scope keyScope,
 		}
 		if held, ok := reuse.entry(sig.ID, summary); ok && held.lastLine <= view.text.lines {
 			result := &sigscan.SignatureResult{Findings: held.findings, Count: summary.Count, Series: held.series}
-			view.entries[sig.ID] = cachedEntry{result: result, scannedAt: summary.ScannedAt}
+			view.entries[sig.ID] = cachedEntry{result: result, scannedAt: summary.ScannedAt, times: held.times}
 			view.current[sig.ID] = true
 			continue
 		}
 		var entry entryFile
 		err := readJSON(s.openCache, root, name, maxEntryBytes(capSetting), &entry)
 		if err != nil || entry.Key != summary.Key || len(entry.Findings) != summary.Stored || int64(summary.Stored) > summary.Count ||
-			entry.endsPast(view.text.lines) {
+			entry.TimesComputed != summary.TimesComputed || entry.endsPast(view.text.lines) {
 			delete(view.current, sig.ID)
 			continue
 		}
-		result := entry.result(summary.Count)
-		view.entries[sig.ID] = cachedEntry{result: result, scannedAt: summary.ScannedAt}
+		cached := cachedEntry{result: entry.result(summary.Count), scannedAt: summary.ScannedAt, times: entry.TimesComputed}
+		view.entries[sig.ID] = cached
 		view.current[sig.ID] = true
 		if reuse != nil {
-			reuse.fresh[sig.ID] = decodedEntryOf(&entry, result)
+			reuse.fresh[sig.ID] = decodedEntryOf(entry.Key, cached)
 		}
 	}
 	return view
 }
 
 // entry returns the entry the read cache holds for id when it is the
-// one meta.json names now: the same key and stored count.
+// one meta.json names now: the same key, stored count and mark of times.
+// So an entry held without times is never given where the file has them.
 func (r *readReuse) entry(id string, summary metaEntry) (decodedEntry, bool) {
 	if r == nil || r.held == nil {
 		return decodedEntry{}, false
 	}
 	e, ok := r.held.entries[id]
-	if !ok || e.key != summary.Key || len(e.findings) != summary.Stored || int64(summary.Stored) > summary.Count {
+	if !ok || e.key != summary.Key || len(e.findings) != summary.Stored || int64(summary.Stored) > summary.Count ||
+		e.times != summary.TimesComputed {
 		return decodedEntry{}, false
 	}
 	return e, true
@@ -609,9 +679,21 @@ func isQuietMiss(err error) bool {
 	return errors.Is(err, errAbsent) || errors.Is(err, errUnsafeEntry) || errors.Is(err, errReplaced)
 }
 
-// commit writes the entries of a scan of the file at sourcePath, whose
-// identity was start, and the masked ranges and the end of the text the
-// scan read, into dir.
+// commitLogged is commit for a caller that answers whether or not the
+// cache could be written: an unsafe directory or lock file was logged
+// where it was found, and any other failure is logged here, once per
+// process.
+func (s *scheduler) commitLogged(ctx context.Context, base, dirName, sourcePath string, start index.SourceIdentity, scope keyScope,
+	written []*signatures.Signature, entries map[string]cachedEntry, text scannedText) {
+	if err := s.commit(ctx, base, dirName, sourcePath, start, scope, written, entries, text); err != nil && !errors.Is(err, errUnsafeEntry) {
+		warnWriteFailed(sourcePath, err)
+	}
+}
+
+// commit writes the entries of the signatures written (scanned, or given
+// the times they lacked) of the file at sourcePath, whose identity was
+// start, and the masked ranges and the end of the text the scan read, into
+// dir.
 //
 // The order is what keeps the cache consistent:
 //
@@ -628,12 +710,12 @@ func isQuietMiss(err error) bool {
 //
 // A crash before 4 leaves the old meta.json, which names only entry
 // files that agree with it (an entry file rewritten in 2 has the same
-// key and findings, or a key meta.json does not name, which a reader
-// counts as missing). Entries of another process that this process sees
+// key, findings and mark of times, or a key or mark meta.json does not
+// name, which a reader counts as missing). Entries of another process that this process sees
 // as stale (other settings) are kept as they are: they are overwritten
 // when this process scans that signature.
 func (s *scheduler) commit(ctx context.Context, base, dirName, sourcePath string, start index.SourceIdentity, scope keyScope,
-	scanned []*signatures.Signature, fresh map[string]cachedEntry, text scannedText) error {
+	written []*signatures.Signature, entries map[string]cachedEntry, text scannedText) error {
 	// Every operation below goes through root, the file's directory,
 	// checked to be a plain directory and not a link (openEntryDir).
 	root, err := openEntryDir(base, dirName, true)
@@ -648,17 +730,18 @@ func (s *scheduler) commit(ctx context.Context, base, dirName, sourcePath string
 	defer lock.release()
 
 	meta := newMeta(sourcePath, start)
-	for _, sig := range scanned {
+	for _, sig := range written {
 		name, cacheable := entryName(sig.ID)
 		if !cacheable {
 			continue // an id no loader gives; its findings are answered, not cached
 		}
-		e := fresh[sig.ID]
+		e := entries[sig.ID]
 		key := scope.key(sig)
-		if err := writeJSONAtomic(root, name, entryOf(key, e.result)); err != nil {
+		if err := writeJSONAtomic(root, name, entryOf(key, e)); err != nil {
 			return err
 		}
-		meta.Signatures[sig.ID] = metaEntry{Key: key, Count: e.result.Count, Stored: len(e.result.Findings), ScannedAt: e.scannedAt}
+		meta.Signatures[sig.ID] = metaEntry{Key: key, Count: e.result.Count, Stored: len(e.result.Findings), ScannedAt: e.scannedAt,
+			TimesComputed: e.times}
 	}
 	file := text.fileOf(scope.rangesKey)
 	if err := writeJSONAtomic(root, rangesName, file); err != nil {
@@ -698,11 +781,13 @@ func warnWriteFailed(path string, err error) {
 	}
 }
 
-// freshEntries are the entries of the signatures a scan just read.
+// freshEntries are the entries of the signatures a scan just read. They
+// carry their times unless the scan read none: a scan without times that
+// a signature raised to every line gives every entry its times.
 func freshEntries(sigs []*signatures.Signature, res *sigscan.Result, at time.Time) map[string]cachedEntry {
 	out := make(map[string]cachedEntry, len(sigs))
 	for _, sig := range sigs {
-		out[sig.ID] = cachedEntry{result: res.BySignature[sig.ID], scannedAt: at}
+		out[sig.ID] = cachedEntry{result: res.BySignature[sig.ID], scannedAt: at, times: res.TimeMode != sigscan.TimesOff}
 	}
 	return out
 }

@@ -14,7 +14,11 @@ import (
 // signature's anchor, only the ones its author declared, so two
 // implementations of rx that factor a regex differently share the
 // cache. Every entry of version 1 is scanned again once.
-const CacheVersion = 2
+//
+// 3: each entry file and its summary in meta.json say whether the
+// entry's findings carry their times (times_computed), since a scan may
+// read none. Every entry of version 2 is scanned again once.
+const CacheVersion = 3
 
 // State says how much of the default set of signatures a file has
 // current entries for.
@@ -59,10 +63,20 @@ type ScanOptions struct {
 	// The mode enters every key through the redacting set it hashes, so
 	// masked and unmasked entries are never taken for each other.
 	MaskSecrets bool
+	// Times says whether the answer's findings carry their times. With
+	// TimesNotWanted a scan reads no timestamp (unless a selected signature
+	// needs every line's), and every finding of the answer has a nil
+	// TimeMS, whatever the scan or the cache holds. With TimesWanted, the
+	// zero value, an entry written without times gets them from the file
+	// first. It is in no key: a finding's time is a function of the file,
+	// the finding's place and LookbackBytes, and each entry records
+	// whether it holds the times.
+	Times signatures.Times
 	// Scan holds the scan's settings. LineBytes, Cap and LookbackBytes
 	// enter every key; Workers does not change an answer and is not in
 	// the key. Redactors is replaced by the redacting set MaskSecrets
-	// gives (redactorsOf), the set every key hashes.
+	// gives (redactorsOf), the set every key hashes, and TimeMode by the
+	// mode Times asks for.
 	Scan sigscan.Options
 	// LogZone is the canonical value of RX_LOG_TZ (config.LogTZ().Name),
 	// the zone the answers read a zone-less file's times in. The scan
@@ -72,13 +86,15 @@ type ScanOptions struct {
 	// Dir is the findings cache directory, config.GetFindingsCacheDir()
 	// in production. Required unless NoCache or Spooled is set.
 	Dir string
-	// MayWrite, when set, is asked once a scan has read the file and
-	// before it writes anything to the cache: false writes nothing, and
+	// MayWrite, when set, is asked once a scan (or the read of the times of
+	// entries without them) has read the file and before anything is
+	// written to the cache: false writes nothing, and
 	// Scan returns context.Canceled. It is the scan's point of no
 	// return: a caller that can cancel the scan (a findings task) settles
 	// there, so a cancel either comes before it and nothing is written,
 	// or comes after it and is refused. It is not asked when the cache
-	// answers every selected signature, nor with NoCache or Spooled.
+	// answers every selected signature as it is, nor with NoCache or
+	// Spooled.
 	MayWrite func() bool
 }
 

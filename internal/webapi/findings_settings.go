@@ -4,6 +4,7 @@ import (
 	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/findings"
 	"github.com/wlame/rx-go/internal/samples"
+	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/sigscan"
 )
 
@@ -38,6 +39,8 @@ func FindingsOptionsFromEnv() findings.TraceOptions {
 			LogZone:     zone.Name,
 			Dir:         config.GetFindingsCacheDir(),
 			MaskSecrets: config.MaskSecrets(),
+			// The server and the commands answer with the times of findings.
+			Times: signatures.TimesWanted,
 		},
 		LineTextBytes: config.MaxLineTextBytes(),
 		TextBudget:    config.FindingsTextMaxBytes(),

@@ -68,6 +68,14 @@ func (t *TextReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// SkipToFrame makes the next Read give the text of frame (an index of
+// the table's Frames) from its first byte, dropping what is left of the
+// frame decoded last. The frames passed over are neither read nor
+// decoded; frame may be the number of frames, the end of the text.
+func (t *TextReader) SkipToFrame(frame int) {
+	t.next, t.text = frame, nil
+}
+
 // Close returns the decoder to the pool. It always returns nil.
 func (t *TextReader) Close() error {
 	compression.ReleaseDecoder(t.zd)

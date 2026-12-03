@@ -124,10 +124,7 @@ type compiledSig struct {
 // `redact: true` masks only when it is among them, so a scan given no
 // redactors masks nothing.
 func compile(sigs []*signatures.Signature, opts Options) (*engine, error) {
-	e := &engine{lineBytes: opts.LineBytes, cap: opts.Cap, bodyCap: MaxBodiesPerSignature}
-	if e.lineBytes <= 0 {
-		e.lineBytes = DefaultLineBytes
-	}
+	e := &engine{lineBytes: lineBytesOf(opts), cap: opts.Cap, bodyCap: MaxBodiesPerSignature}
 	if e.cap <= 0 {
 		e.cap = DefaultCap
 	}
@@ -194,6 +191,14 @@ func compile(sigs []*signatures.Signature, opts Options) (*engine, error) {
 	}
 	e.redact = redact
 	return e, nil
+}
+
+// lineBytesOf is the line view of a scan with options opts.
+func lineBytesOf(opts Options) int {
+	if opts.LineBytes <= 0 {
+		return DefaultLineBytes
+	}
+	return opts.LineBytes
 }
 
 // uniqueByID returns sigs with each id once, in first-seen order.

@@ -89,6 +89,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frame is not the frame of its offset is not used
   (`trace_cache_inconsistent`); a stored line number a text could have
   is still counted again from the file.
+- The findings cache is format 3, as rx-rust writes it. Each entry file,
+  and its summary in `meta.json`, says whether its findings carry their
+  times (`times_computed`). An entry written by a scan that read no times
+  answers a request without times; a request with times reads the time of
+  each of its findings from the file, reading only around the findings of
+  a plain or seekable zstd file and decoding another compressed file or a
+  journal once, without matching any signature again, and writes the entry
+  back with its times, as a scan with times writes it. rx-go and rx-rust
+  answer from each other's entries. A format 2 directory (written by rx-go
+  v0.9.1) counts as absent: its file is scanned again on the next request
+  and the directory rewritten as format 3. Every command and route of
+  rx-go reads times today, so no answer changes.
+- A signature scan reads a line's timestamp only where a finding needs
+  it: the finding's first line, and the lines before it back to the
+  nearest stamped one within `RX_TIMESTAMP_LOOKBACK_KB`. Before, it read
+  every line's. A selection with `log-burst`, `time-gap`,
+  `time-backwards`, `unprefixed-run` or a signature on their measures (the
+  default set holds them) still reads every line's timestamp, since those
+  measures look at every line. Every finding's time is the same as before.
 - The trace cache weighs a hit against its scan. A search answers from
   an entry only when reading its matches back (about 0.25 µs each) costs
   less than the scan, or, for a capped search, than the share of the

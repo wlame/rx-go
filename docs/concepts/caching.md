@@ -219,9 +219,10 @@ It holds:
 - `meta.json` — the file's absolute path, `source_path`, and its
   identity (the fields the line index records: `source_size_bytes`, `source_mtime_ns`, `source_inode`,
   `source_device`, `source_ctime_ns`, `source_fingerprint`), the cache
-  format `version` (1) and, per signature, its `key`, its `count` (the
-  findings in the file, past the cap too), how many are `stored`, and
-  when it was scanned (`scanned_at`, UTC); and `masked_ranges`, the
+  format `version` (3) and, per signature, its `key`, its `count` (the
+  findings in the file, past the cap too), how many are `stored`, when
+  it was scanned (`scanned_at`, UTC) and `times_computed` (the same value
+  as in its entry file); and `masked_ranges`, the
   `key` and `count` of the file's masked ranges;
 - `meta.ranges.json` — the file's masked ranges: its `key` and the
   `ranges`, `[first, last]` line numbers of the body lines of every
@@ -234,13 +235,36 @@ It holds:
 - `<signature-id>.json` — one entry: its `key`, its `findings` (lines,
   text offsets, `time_ms` and `time_offset_minutes`, the zone offset
   the stamped line of that time writes, the excerpt (with every secret
-  masked when masking is on), the value span, `masked`) and, for a
-  `density` measure, its
-  bucket `series`; a signature whose id is `meta` gets
-  `meta.signature.json`;
+  masked when masking is on), the value span, `masked`), for a
+  `density` measure its
+  bucket `series`, and `times_computed`: whether each finding's
+  `time_ms` and `time_offset_minutes` are its time (see below); a
+  signature whose id is `meta` gets `meta.signature.json`;
 - `.lock` — the file a writing process locks.
 
 A signature checked with no findings is an entry with `count: 0`.
+
+**Times in an entry.** A scan that does not read times (a run that does
+not ask for the findings' times) writes its entries with
+`times_computed: false`: every finding holds `time_ms: null` and
+`time_offset_minutes: 0`. Such an entry answers a request without times
+as it is. A request with times does not scan the file again for it: rx
+reads the time of each stored finding from the file, by the rule a scan
+reads it by (the first line's own timestamp, else that of the nearest
+earlier stamped line that starts at most `RX_TIMESTAMP_LOOKBACK_KB`
+before), reading only around the findings of a plain or seekable zstd
+file and decoding a gzip, bzip2, xz, zstd or journal file once, and
+writes the entry back with `times_computed: true`, byte for byte the
+entry a scan with times writes. An entry with times answers a request
+without times too, its times left out of the answer. A scan that reads
+every line's time (a selection with `log-burst`, `time-gap`,
+`time-backwards`, `unprefixed-run` or a signature on their measures)
+writes every entry it makes with times. The choice of times is not in
+the key: a finding's time is a function of the file and the finding's
+place, and `RX_TIMESTAMP_LOOKBACK_KB`, which decides it, is in the key.
+The entry file holds the mark itself, so a reader never takes an entry
+another process rewrote without times for one with them; `meta.json`'s
+summary must carry the same mark, as it must carry the same key.
 [Masking](signatures.md#masking) is off by default, and the cache then
 holds every excerpt as the file holds it, secrets included. With
 masking on (`--mask-secrets`, `RX_MASK_SECRETS=1`) no unmasked value of
@@ -267,7 +291,8 @@ it.
 | `RX_SIGNATURES_LINE_BYTES`, `RX_FINDINGS_MAX_PER_SIGNATURE`, `RX_TIMESTAMP_LOOKBACK_KB`, `RX_LOG_TZ` | every entry is stale |
 | a signature's name, description, group, tags, level, links, metadata, examples, `default` | nothing: read from the catalogue when the answer is made |
 | `RX_WORKERS`, the chunk sizes | nothing: they never change a finding |
-| the cache format version | the directory counts as absent |
+| the cache format version | the directory counts as absent: a format 2 directory (written by rx-go v0.9.1 or an earlier rx-rust) is scanned again and rewritten as format 3 |
+| a request with or without times | nothing: an entry without times gets them from the file when a request wants them, and is written back |
 
 The masked ranges have a key of their own: the engine's version,
 `RX_SIGNATURES_LINE_BYTES` (the line view decides whether a line opens

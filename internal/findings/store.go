@@ -385,6 +385,9 @@ type metaEntry struct {
 	Count     int64     `json:"count"`
 	Stored    int       `json:"stored"`
 	ScannedAt time.Time `json:"scanned_at"`
+	// TimesComputed is the entry file's mark (entryFile.TimesComputed).
+	// The two must agree, as the key and Stored must.
+	TimesComputed bool `json:"times_computed"`
 }
 
 // newMeta starts a meta.json for the file at sourcePath as id describes
@@ -421,6 +424,12 @@ type entryFile struct {
 	Key      string        `json:"key"`
 	Findings []findingJSON `json:"findings"`
 	Series   *seriesJSON   `json:"series"`
+	// TimesComputed says each finding's TimeMS and TimeOffsetMinutes are
+	// its time, null and 0 for one that has none. False for the entry of a
+	// scan that read no times: every finding then holds null and 0. The
+	// mark is written with the findings it describes, so a reader that
+	// meets an entry another process replaced is not misled by meta.json.
+	TimesComputed bool `json:"times_computed"`
 }
 
 // findingJSON is one finding as the cache stores it.
@@ -446,9 +455,10 @@ type seriesJSON struct {
 	Counts   []int64 `json:"counts"`
 }
 
-// entryOf is the entry file of one scanned signature.
-func entryOf(key string, r *sigscan.SignatureResult) *entryFile {
-	e := &entryFile{Key: key}
+// entryOf is the entry file of one signature's findings e under key.
+func entryOf(key string, cached cachedEntry) *entryFile {
+	r := cached.result
+	e := &entryFile{Key: key, TimesComputed: cached.times}
 	if r.Findings != nil {
 		e.Findings = make([]findingJSON, len(r.Findings))
 		for i, f := range r.Findings {

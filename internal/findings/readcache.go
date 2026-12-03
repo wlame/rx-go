@@ -15,10 +15,11 @@ import (
 //
 // It is never stale. A file's record holds the file's identity
 // (index.SourceIdentity, fingerprint included) and each entry's key
-// and stored count, and Read uses a record only for the same identity,
-// the same key and count meta.json names now: an entry is a pure
-// function of the file's text and its key (the same answer on every
-// path), so a match holds what the entry file holds. meta.json and the
+// and stored count and whether it holds its findings' times, and Read
+// uses a record only for the same identity, the same key, count and mark
+// of times meta.json names now: an entry is a pure function of the file's
+// text, its key and that mark (the same answer on every path), so a match
+// holds what the entry file holds. meta.json and the
 // file's identity are read on every Read, as without the cache.
 //
 // It is bounded: at most maxFiles files and maxBytes bytes of decoded
@@ -54,12 +55,14 @@ type decodedRanges struct {
 }
 
 // decodedEntry is an entry file as Read decoded it: its key, how many
-// findings it stores, its findings and its series, and the last line of
-// its findings (the check against the scanned end).
+// findings it stores, its findings and its series, whether the findings
+// carry their times, and the last line of its findings (the check against
+// the scanned end).
 type decodedEntry struct {
 	key      string
 	findings []sigscan.Finding
 	series   *sigscan.Series
+	times    bool
 	lastLine int64
 }
 
@@ -181,10 +184,11 @@ func rangesBytes(r *decodedRanges) int64 {
 	return int64(len(r.key)) + int64(len(r.text.ranges))*16
 }
 
-// decodedEntryOf keeps an entry file's findings for the read cache.
-func decodedEntryOf(entry *entryFile, result *sigscan.SignatureResult) decodedEntry {
-	e := decodedEntry{key: entry.Key, findings: result.Findings, series: result.Series}
-	for _, f := range result.Findings {
+// decodedEntryOf keeps the findings of an entry under key for the read
+// cache.
+func decodedEntryOf(key string, cached cachedEntry) decodedEntry {
+	e := decodedEntry{key: key, findings: cached.result.Findings, series: cached.result.Series, times: cached.times}
+	for _, f := range cached.result.Findings {
 		e.lastLine = max(e.lastLine, f.EndLine)
 	}
 	return e

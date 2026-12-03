@@ -505,9 +505,10 @@ starts at most `RX_TIMESTAMP_LOOKBACK_KB` KiB before the finding's first
 line (the rule of [effective timestamps](timestamps.md#effective-timestamps));
 otherwise none, and none in a file without timestamps. A traceback two
 lines after a stamped line takes that line's time. The scan reads the
-file's timestamp format from the head of its text, and each line's
-timestamp, with the functions an index build uses, but it never reads a
-stored index: a finding's time is the time the index records for the
+file's timestamp format from the head of its text, and the timestamps of
+the lines a finding's time needs (of every line for a selection with a
+`density`, `time-gap`, `time-backwards` or `unprefixed` measure), with
+the functions an index build uses, but it never reads a stored index: a finding's time is the time the index records for the
 same line, whether the file has an index or not. A time is milliseconds
 since the Unix epoch in the file's own frame, as the index keeps it:
 the UTC instant for a file whose timestamps carry zones, the wall clock
