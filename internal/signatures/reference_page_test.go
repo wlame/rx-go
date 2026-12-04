@@ -100,6 +100,11 @@ func renderReferencePage(cat *Catalogue) string {
 	b.WriteString("A signature marked \"values masked\" has `redact: true`: with masking on (`--mask-secrets`\n")
 	b.WriteString("or `RX_MASK_SECRETS`), what it finds is masked in the text of every finding and in the\n")
 	b.WriteString("findings cache ([Masking](../concepts/signatures.md#masking)). Masking is off by default.\n\n")
+	b.WriteString("A signature marked \"needs `--time`\" reads the timestamp of every line. The default set\n")
+	b.WriteString("runs it only when the run reads [times](../concepts/signatures.md#times-on-request)\n")
+	b.WriteString("(`--time` or `RX_TIME=1`; `rx serve` always reads them). Named on its own or by its group,\n")
+	b.WriteString("as in `--signatures=log-burst`, it runs without the flag: the scan reads every line's time\n")
+	b.WriteString("for it, and the findings show their times only when the run asked for them.\n\n")
 	b.WriteString("| Group | Signatures | In the default set | What it finds |\n|---|---|---|---|\n")
 	for _, g := range groups {
 		members := byGroup[g.Name]
@@ -126,6 +131,9 @@ func writeReferenceSignature(b *strings.Builder, s *Signature) {
 	marks := []string{"level `" + string(s.Level) + "`", referenceDefault(s), referenceKind(s)}
 	if s.Redact {
 		marks = append(marks, "values masked")
+	}
+	if s.NeedsEveryLineTime() {
+		marks = append(marks, "needs `--time`")
 	}
 	fmt.Fprintf(b, "**%s** · %s\n\n", markdownText(s.Name), strings.Join(marks, " · "))
 	fmt.Fprintf(b, "%s\n\n", markdownText(s.Description))

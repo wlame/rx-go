@@ -81,7 +81,8 @@ func SignatureView(s *signatures.Signature) rxtypes.SignatureInfo {
 		Tags: nonNil(s.Tags), Level: string(s.Level), Links: nonNil(s.Links), Metadata: s.Metadata,
 		Default: s.Default, Redact: s.Redact, Kind: string(s.Kind),
 		Keywords: s.Clauses, KeywordsDeclared: s.KeywordsDeclared, LinePass: s.LinePass(),
-		Source: sourceView(s.Source), Overrides: s.Overrides,
+		NeedsEveryLineTime: s.NeedsEveryLineTime(),
+		Source:             sourceView(s.Source), Overrides: s.Overrides,
 		Examples: rxtypes.SignatureExamples{Match: nonNil(s.Examples.Match), NoMatch: nonNil(s.Examples.NoMatch)},
 	}
 	if view.Metadata == nil {

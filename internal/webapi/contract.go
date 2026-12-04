@@ -32,4 +32,7 @@ package webapi
 // 2.2 capped the frame_size of POST /v1/compress at 128 MiB (a larger
 // size answers 422 where it started a task) and reads it by its
 // documented grammar only (another spelling answers 400).
-const ContractVersion = "2.2"
+//
+// 2.3 added needs_every_line_time to each signature of
+// GET /v1/signatures.
+const ContractVersion = "2.3"

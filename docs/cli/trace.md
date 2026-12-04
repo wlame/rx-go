@@ -236,10 +236,10 @@ them off either way). The whole rule is on the signatures page,
   `default`, `-default`) leaves out the signatures that need every
   line's time: the built-ins `log-burst`, `time-gap`, `time-backwards`
   and `unprefixed-run`, and a signature of your own on the `density`,
-  `time-gap`, `time-backwards` or `unprefixed` measure. A selection that
-  names one (its id, its group such as `time`, a tag, `all`) still runs
-  it, and every finding's `time_ms` stays `null`, that signature's and
-  the others'.
+  `time-gap`, `time-backwards` or `unprefixed` measure. `rx signatures`
+  marks them `needs --time`. A selection that names one (its id, its
+  group such as `time`, a tag, `all`) still runs it, and every finding's
+  `time_ms` stays `null`, that signature's and the others'.
 - A file scanned without times is `partial` in `finding_summary`: the
   default set is measured whole. A later run with `--time` scans only
   the signatures the file lacks, and gives the cached findings their

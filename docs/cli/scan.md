@@ -52,7 +52,8 @@ Times are read only on request, as for `rx trace --signatures`
 and scans the whole default set. Without it the entries are stored
 without times, and the default set leaves out the signatures that need
 every line's time (`log-burst`, `time-gap`, `time-backwards`,
-`unprefixed-run`, and any of your own on those measures), so the file
+`unprefixed-run`, and any of your own on those measures; `rx signatures`
+marks them `needs --time`), so the file
 is `partial` against the default set. A selection that names one of
 them runs it; that scan reads every line's time, so it stores all its
 entries with their times. `rx scan --time` later scans only the

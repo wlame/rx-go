@@ -96,7 +96,7 @@ type listColumns struct{ id, level, kind, source int }
 // writeSignatureList prints the human list: per group in order, a line
 // with its count (and "opt-in" when every active signature of it is),
 // then a row per signature; the errors; the search path; the masking
-// mode (maskingLine).
+// mode (maskingLine); whether times are read (timesLine).
 //
 //	traceback  1 signature
 //	  python-traceback  high  block  built-in
@@ -131,6 +131,22 @@ func writeSignatureList(out io.Writer, cat *signatures.Catalogue, listed []*sign
 	}
 	_, _ = fmt.Fprintf(out, "\nSearch path: %s (%s)\n", searchPathText(cat.Paths()), countNoun(len(cat.Files()), "file"))
 	_, _ = fmt.Fprintln(out, maskingLine(config.MaskSecrets()))
+	_, _ = fmt.Fprintln(out, timesLine(config.ReadTimes()))
+}
+
+// needsTimeMark is the mark of a signature that needs every line's time:
+// it runs in the default set only when the run reads times.
+const needsTimeMark = "needs --time"
+
+// timesLine says what the needs --time mark means now: whether RX_TIME
+// makes `rx trace` and `rx scan` read times when they run without
+// --time, and how to read them when it does not.
+func timesLine(readTimes bool) string {
+	if readTimes {
+		return "Times: read (" + config.TimesEnv + "); the default set runs the signatures marked " + needsTimeMark
+	}
+	return "Times: not read; --time or " + config.TimesEnv + "=1 reads them and runs the signatures marked " +
+		needsTimeMark + " in the default set"
 }
 
 // maskingLine says what the masked mark means now: whether
@@ -189,8 +205,8 @@ func signatureRow(s *signatures.Signature, cols listColumns) string {
 }
 
 // signatureMarks are the marks of a row: overrides, masked (redact:
-// true, which masks only when masking is on), opt-in, disabled by
-// file:line.
+// true, which masks only when masking is on), opt-in, needs --time,
+// disabled by file:line, replaced.
 func signatureMarks(s *signatures.Signature) []string {
 	var marks []string
 	if s.Overrides {
@@ -201,6 +217,9 @@ func signatureMarks(s *signatures.Signature) []string {
 	}
 	if !s.Default {
 		marks = append(marks, "opt-in")
+	}
+	if s.NeedsEveryLineTime() {
+		marks = append(marks, needsTimeMark)
 	}
 	if s.DisabledBy != nil {
 		marks = append(marks, "disabled by "+output.Printable(s.DisabledBy.String()))
@@ -273,9 +292,18 @@ func showHeader(cat *signatures.Catalogue, sig *signatures.Signature) []string {
 	if sig.DisabledBy != nil {
 		lines = append(lines, "disabled by "+sig.DisabledBy.String())
 	}
-	lines = append(lines, keywordsLine(sig), "line pass: "+yesNo(sig.LinePass()),
+	lines = append(lines, keywordsLine(sig), "line pass: "+yesNo(sig.LinePass()), needsTimeLine(sig),
 		"cache key: "+findings.Key(sig, cat, findingsScanOptions()), examplesLine(cat, sig))
 	return lines
+}
+
+// needsTimeLine says whether the signature needs every line's time, and
+// what follows when it does.
+func needsTimeLine(sig *signatures.Signature) string {
+	if sig.NeedsEveryLineTime() {
+		return "needs every line's time: yes (in the default set only with --time or " + config.TimesEnv + "=1)"
+	}
+	return "needs every line's time: no"
 }
 
 // keywordsLine describes the keyword clauses: "keywords (derived):

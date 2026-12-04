@@ -39,6 +39,7 @@ marks:
 | `overrides` | a user signature that replaces the built-in of the same id |
 | `masked` | `redact: true`: with masking on (`--mask-secrets` on `rx trace` and `rx serve`, or `RX_MASK_SECRETS=1`), what it matches is masked in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)); masking is off by default |
 | `opt-in` | `default: false`: it runs only when a selection names it |
+| `needs --time` | its measure (`density`, `time-gap`, `time-backwards`, `unprefixed`) reads every line's timestamp: in the default set it runs only when the run reads times (`--time` on `rx trace` and `rx scan`, or `RX_TIME=1`; `rx serve` always does); a selection that names it runs it in any run ([Times on request](../concepts/signatures.md#times-on-request)) |
 | `disabled by file:line` | a built-in a user file switched off with `disable` |
 | `replaced by a refused definition (file:line)` | a built-in whose id a user definition took and was refused: neither runs |
 
@@ -46,8 +47,11 @@ A group's line counts its active signatures and, after them, how many
 of the rows under it are disabled or replaced built-ins (`structure  8
 signatures, 1 disabled`), so the number reads with the rows below it.
 Then come the errors, the search path with the number of files found
-on it, and a `Secrets:` line: whether `RX_MASK_SECRETS` turns masking
-on for `rx trace` and `rx serve` run without `--mask-secrets`.
+on it, a `Secrets:` line: whether `RX_MASK_SECRETS` turns masking
+on for `rx trace` and `rx serve` run without `--mask-secrets`, and a
+`Times:` line: whether `RX_TIME` makes `rx trace` and `rx scan` read
+times, and so run the signatures marked `needs --time` in the default
+set, when they run without `--time`.
 
 ```bash
 rx signatures
@@ -63,6 +67,7 @@ secret  16 signatures
   …
 structure  8 signatures, 1 disabled
   long-line                low       measure  built-in
+  unprefixed-run           info      measure  built-in                                    needs --time
   …
   blank-run                info      run      built-in                                    disabled by /home/me/.config/rx/signatures/team.yml:1
 billing  2 signatures
@@ -74,7 +79,11 @@ Errors (1)
 
 Search path: /home/me/.config/rx/signatures (2 files)
 Secrets: shown; --mask-secrets or RX_MASK_SECRETS=1 masks what the signatures marked masked find
+Times: not read; --time or RX_TIME=1 reads them and runs the signatures marked needs --time in the default set
 ```
+
+With `RX_TIME=1` the last line reads `Times: read (RX_TIME); the
+default set runs the signatures marked needs --time`.
 
 A group without a signature to list is left out. The example is
 shortened at each `…`: the built-in signatures are 70, listed with their
@@ -90,7 +99,8 @@ definitions in [Built-in signatures](../reference/signatures.md).
 
 In `--json`, each signature carries every field of its definition with
 the defaults applied, `kind`, `keywords` (the keyword clauses, a list of
-lists), `keywords_declared`, `line_pass`, `source` (`{"builtin": true}`
+lists), `keywords_declared`, `line_pass`, `needs_every_line_time`
+(true for a signature marked `needs --time`), `source` (`{"builtin": true}`
 or `{"file": …, "line": …}`), `overrides`, `disabled_by` (`null` or
 `{"file": …, "line": …}`), and one of `regex`, `block`, `run` and
 `measure` (the others `null`). A block always lists its rules under
@@ -120,6 +130,7 @@ rx signatures --group=billing --json
       "keywords": [["invoice "], [" failed"]],
       "keywords_declared": false,
       "line_pass": false,
+      "needs_every_line_time": false,
       "source": {"file": "/home/me/.config/rx/signatures/team.yml", "line": 8},
       "overrides": false,
       "disabled_by": null,
@@ -145,8 +156,10 @@ puts each list item on its own line.)
 
 Prints one signature: comment lines with its source, its marks, its
 keyword clauses (derived from the anchor or declared), whether it runs
-in the [line pass](../concepts/signatures.md#keywords-and-the-gate), the
-key its findings are cached under, and whether its examples ran; then
+in the [line pass](../concepts/signatures.md#keywords-and-the-gate),
+whether it needs every line's time (and so runs in the default set only
+with `--time` or `RX_TIME=1`), the key its findings are cached under,
+and whether its examples ran; then
 its definition as YAML with every
 default filled in. The output is a valid definition: placed under
 `signatures:` in a file of your own, it loads into the same signature.
@@ -159,6 +172,7 @@ rx signatures show invoice-failed
 # source: /home/me/.config/rx/signatures/team.yml:8
 # keywords (derived): [invoice ] AND [ failed]
 # line pass: no
+# needs every line's time: no
 # cache key: 3b8e5f0c9a1d47e2b6c0f9a8d7e6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8
 # examples: 1 match, 1 no_match, all pass
 id: invoice-failed

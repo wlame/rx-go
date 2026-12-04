@@ -16,6 +16,12 @@ A signature marked "values masked" has `redact: true`: with masking on (`--mask-
 or `RX_MASK_SECRETS`), what it finds is masked in the text of every finding and in the
 findings cache ([Masking](../concepts/signatures.md#masking)). Masking is off by default.
 
+A signature marked "needs `--time`" reads the timestamp of every line. The default set
+runs it only when the run reads [times](../concepts/signatures.md#times-on-request)
+(`--time` or `RX_TIME=1`; `rx serve` always reads them). Named on its own or by its group,
+as in `--signatures=log-burst`, it runs without the flag: the scan reads every line's time
+for it, and the findings show their times only when the run asked for them.
+
 | Group | Signatures | In the default set | What it finds |
 |---|---|---|---|
 | [traceback](#traceback) | 8 | 8 | Stack traces and uncaught exceptions of programs in many languages. |
@@ -780,7 +786,7 @@ Two or more consecutive lines of a hex dump: an offset, then eight to sixteen tw
 
 ### unprefixed-run
 
-**Lines without a timestamp** · level `info` · default · measure `unprefixed` (min 5, min_share 0.5)
+**Lines without a timestamp** · level `info` · default · measure `unprefixed` (min 5, min_share 0.5) · needs `--time`
 
 Five or more consecutive lines without a timestamp at their start in a log whose lines mostly have one: a multi-line message, a dump or a stack trace written without the log's prefix. Not looked for when fewer than half of the lines are stamped.
 
@@ -794,7 +800,7 @@ The timing of the log, such as bursts of lines, silences and timestamps that go 
 
 ### log-burst
 
-**Burst of log lines** · level `medium` · default · measure `density` (bucket auto, factor 5, z 3.5, min_count 100)
+**Burst of log lines** · level `medium` · default · measure `density` (bucket auto, factor 5, z 3.5, min_count 100) · needs `--time`
 
 A burst of lines: consecutive time buckets that each hold at least five times the median number of lines per bucket, a modified z-score over 3.5 and at least 100 lines. The median and the MAD of the z-score are taken over the buckets that hold a line, each the lower middle value of an even count. The bucket size is chosen for about 1,000 buckets over the file's time span. The counts per bucket are kept with the findings, for a density chart.
 
@@ -805,7 +811,7 @@ A burst of lines: consecutive time buckets that each hold at least five times th
 
 ### time-gap
 
-**Silence in the log** · level `low` · default · measure `time-gap` (min_gap 1m, factor 50)
+**Silence in the log** · level `low` · default · measure `time-gap` (min_gap 1m, factor 50) · needs `--time`
 
 A silence: at least a minute, and at least 50 times the median interval between stamped lines (the lower middle value of an even count), with no stamped line. The finding is the line before the silence and the first stamped line after it. A log that only writes when something happens has many.
 
@@ -815,7 +821,7 @@ A silence: at least a minute, and at least 50 times the median interval between 
 
 ### time-backwards
 
-**Timestamp going backwards** · level `low` · default · measure `time-backwards` (tolerance 1s)
+**Timestamp going backwards** · level `low` · default · measure `time-backwards` (tolerance 1s) · needs `--time`
 
 A line stamped more than a second earlier than the stamped line before it: a clock step, two writers with different clocks, or records merged out of order. Small steps back from concurrent writers are within the tolerance.
 

@@ -527,7 +527,8 @@ default set is whole.
   signatures whose measure needs every line's timestamp: the built-ins
   `log-burst`, `time-gap`, `time-backwards` and `unprefixed-run`, and a
   signature of your own on the `density`, `time-gap`, `time-backwards`
-  or `unprefixed` measure ([Selection](#selection)).
+  or `unprefixed` measure. `rx signatures` marks them `needs --time`
+  ([Selection](#selection)).
 - A selection that names one of them (its id, its group such as
   `time`, a tag, `all`) runs it. The scan then reads every line's
   timestamp, as that measure needs, but the answer still gives every
@@ -536,7 +537,7 @@ default set is whole.
   whole default set.
 
 Such a run's cache entries say that they hold no times (except when it
-named one of those signatures: that scan read every line's time and
+named one of the signatures marked `needs --time`: that scan read every line's time and
 stores every entry it writes with times). A later run with times scans
 only the signatures the file lacks, and reads the time of each stored
 finding around it in the file, without scanning again
@@ -556,7 +557,8 @@ same line, whether the file has an index or not. A chunk that holds no
 stamped line before a finding takes the last stamped line of the chunks
 before it, by the same distance rule, so every chunking gives the same
 time. A scan reads a line's timestamp only where a finding needs it,
-except for the signatures above whose measures look at every line.
+except for the signatures marked `needs --time`, whose measures look at
+every line.
 
 **The instant and the clock.** The cache stores a time as milliseconds
 since the Unix epoch in the file's own frame, as the index keeps it:

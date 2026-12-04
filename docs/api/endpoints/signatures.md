@@ -49,6 +49,7 @@ Shortened to one signature and four of the groups:
       "keywords": [["invoice "], [" failed"]],
       "keywords_declared": false,
       "line_pass": false,
+      "needs_every_line_time": false,
       "source": {"file": "/home/you/.config/rx/signatures/team.yml", "line": 8},
       "overrides": false,
       "disabled_by": null,
@@ -110,6 +111,7 @@ Shortened to one signature and four of the groups:
 | `keywords` | string[][] | The keyword clauses of the anchor, lowered; `[]` when the signature runs on every line |
 | `keywords_declared` | bool | The clauses come from the signature's own `keywords` |
 | `line_pass` | bool | No keyword gate: tested on every line |
+| `needs_every_line_time` | bool | Its measure reads every line's timestamp (`density`, `time-gap`, `time-backwards`, `unprefixed`; the built-ins `log-burst`, `time-gap`, `time-backwards`, `unprefixed-run`). `rx trace` and `rx scan` without `--time` or `RX_TIME` leave it out of the default set and run it only when a selection names it; the server reads times and runs the whole default set. Since contract 2.3 |
 | `source` | object | `{"builtin": true}`, or `{"file", "line"}` of a user file |
 | `overrides` | bool | A user signature that replaced the built-in of the same id |
 | `disabled_by` | object \| null | `{"file", "line"}` of the `disable` entry that switched a built-in off |

@@ -101,9 +101,10 @@ func TestSignaturesList_Human(t *testing.T) {
 	}
 }
 
-// The list ends with the masking mode: the signatures marked masked
-// mask what they find only when masking is on, and RX_MASK_SECRETS says
-// whether it is, for `rx trace` and `rx serve` run without the flag.
+// After the search path the list gives the masking mode: the signatures
+// marked masked mask what they find only when masking is on, and
+// RX_MASK_SECRETS says whether it is, for `rx trace` and `rx serve` run
+// without the flag.
 func TestSignaturesList_SaysWhetherMaskedSignaturesMask(t *testing.T) {
 	for env, want := range map[string]string{
 		"":  "Secrets: shown; --mask-secrets or RX_MASK_SECRETS=1 masks what the signatures marked masked find",
@@ -114,9 +115,92 @@ func TestSignaturesList_SaysWhetherMaskedSignaturesMask(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasSuffix(out, "\n"+want+"\n") {
-			t.Errorf("RX_MASK_SECRETS=%q: the list does not end with %q:\n%s", env, want, out)
+		if !strings.Contains(out, "\n"+want+"\nTimes: ") {
+			t.Errorf("RX_MASK_SECRETS=%q: no %q before the last line:\n%s", env, want, out)
 		}
+	}
+}
+
+// The list ends with the choice of times: whether RX_TIME makes
+// `rx trace` and `rx scan` read them, and so run the signatures marked
+// needs --time in the default set, when they run without the flag. The
+// mark is on the four built-ins that need every line's time, and on no
+// other row.
+func TestSignaturesList_MarksAndExplainsTheSignaturesThatNeedTime(t *testing.T) {
+	for env, want := range map[string]string{
+		"":  "Times: not read; --time or RX_TIME=1 reads them and runs the signatures marked needs --time in the default set",
+		"1": "Times: read (RX_TIME); the default set runs the signatures marked needs --time",
+	} {
+		t.Setenv("RX_TIME", env)
+		out, err := runSignatures(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(out, "\n"+want+"\n") {
+			t.Errorf("RX_TIME=%q: the list does not end with %q:\n%s", env, want, out)
+		}
+		var marked []string
+		for line := range strings.Lines(out) {
+			if strings.HasPrefix(line, "  ") && strings.HasSuffix(line, "  needs --time\n") {
+				marked = append(marked, strings.Fields(line)[0])
+			}
+		}
+		slices.Sort(marked)
+		if !slices.Equal(marked, everyLineSignatures) {
+			t.Errorf("RX_TIME=%q: marked needs --time: %v, want %v", env, marked, everyLineSignatures)
+		}
+	}
+}
+
+// show says in a comment line whether the signature needs every line's
+// time, and --json of the list and of show gives every signature the
+// member, true for the four built-ins only.
+func TestSignatures_ShowAndJSONSayWhoNeedsEveryLinesTime(t *testing.T) {
+	for id, want := range map[string]string{
+		"time-gap":         "# needs every line's time: yes (in the default set only with --time or RX_TIME=1)\n# cache key: ",
+		"python-traceback": "# needs every line's time: no\n# cache key: ",
+	} {
+		out, err := runSignatures(t, "show", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, want) {
+			t.Errorf("show %s lacks %q:\n%s", id, want, out)
+		}
+	}
+
+	type signature struct {
+		ID    string `json:"id"`
+		Needs *bool  `json:"needs_every_line_time"`
+	}
+	out, err := runSignatures(t, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ Signatures []signature }
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var marked []string
+	for _, s := range doc.Signatures {
+		if s.Needs == nil {
+			t.Fatalf("%s has no needs_every_line_time", s.ID)
+		}
+		if *s.Needs {
+			marked = append(marked, s.ID)
+		}
+	}
+	slices.Sort(marked)
+	if !slices.Equal(marked, everyLineSignatures) {
+		t.Errorf("needs_every_line_time is true for %v, want %v", marked, everyLineSignatures)
+	}
+
+	if out, err = runSignatures(t, "show", "log-burst", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	var one signature
+	if err := json.Unmarshal([]byte(out), &one); err != nil || one.Needs == nil || !*one.Needs {
+		t.Errorf("show log-burst --json: needs_every_line_time is not true (%v):\n%s", err, out)
 	}
 }
 
@@ -256,8 +340,8 @@ func TestSignaturesShow_CacheKey(t *testing.T) {
 	if want := findings.Key(sig, cat, findingsScanOptions()); m[1] != want {
 		t.Errorf("printed key %s, want %s", m[1], want)
 	}
-	if !strings.Contains(out, "# line pass: no\n# cache key: ") {
-		t.Errorf("the cache key does not follow the line pass:\n%s", out)
+	if !strings.Contains(out, "# line pass: no\n# needs every line's time: no\n# cache key: ") {
+		t.Errorf("the cache key does not follow the line pass and the need of times:\n%s", out)
 	}
 	t.Setenv("RX_FINDINGS_MAX_PER_SIGNATURE", "500")
 	capped, err := runSignatures(t, "show", "invoice-failed")

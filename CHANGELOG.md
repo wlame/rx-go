@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `.250` after the seconds only when the milliseconds are not zero.
   A finding without a time prints its place line as before, and so does
   every finding of a run without `--time`.
+- `rx signatures` marks the signatures that need every line's time
+  `needs --time` (in the default set they run only when times are read)
+  and ends with a `Times:` line that says whether `RX_TIME` reads times;
+  `rx signatures show ID` adds the comment line `needs every line's time:
+  yes` or `no`. Every signature of `rx signatures --json`,
+  `rx signatures show ID --json` and `GET /v1/signatures` has a new
+  boolean member `needs_every_line_time`. The wire contract is 2.3
+  (`contract_version` of `GET /health`); the member is an addition.
 - `RX_TRACE_PENDING_MB` (default 64, from 1 to 65536 MiB), read by
   `rx trace`, `rx logs trace` and `rx serve` with the integer rule's
   `invalid_setting` warnings; `rx serve` checks it at start with the

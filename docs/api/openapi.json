@@ -2679,6 +2679,10 @@
             "description": "Short title for lists.",
             "type": "string"
           },
+          "needs_every_line_time": {
+            "description": "Its measure reads every line's timestamp (density, time-gap, time-backwards, unprefixed). A run without times (rx trace and rx scan without --time or RX_TIME) leaves it out of the default set and runs it only when a selection names it; rx serve reads times.",
+            "type": "boolean"
+          },
           "overrides": {
             "description": "A user signature that replaced the built-in of the same id.",
             "type": "boolean"
@@ -2726,6 +2730,7 @@
           "keywords",
           "keywords_declared",
           "line_pass",
+          "needs_every_line_time",
           "source",
           "overrides",
           "disabled_by",

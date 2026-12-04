@@ -63,8 +63,8 @@ func TestContractVersion_IsTheDeclaredConstant(t *testing.T) {
 // /health reports major 2: a viewer that knows only major 1 refuses
 // this server rather than reading fields it no longer sends. Contract
 // 2.1 added the journal section of the index answers and the tree's
-// not_text_reason; 2.2 capped the frame size at 128 MiB, so the minor
-// is 2.
+// not_text_reason; 2.2 capped the frame size at 128 MiB; 2.3 added
+// needs_every_line_time of a signature, so the minor is 3.
 func TestHealth_ReportsContract2(t *testing.T) {
 	ts := newTestServer(t)
 
@@ -78,7 +78,7 @@ func TestHealth_ReportsContract2(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 
-	if got := body["contract_version"]; got != "2.2" {
-		t.Errorf("contract_version %v, want 2.2", got)
+	if got := body["contract_version"]; got != "2.3" {
+		t.Errorf("contract_version %v, want 2.3", got)
 	}
 }

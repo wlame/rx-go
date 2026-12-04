@@ -20,29 +20,32 @@ type SignaturesResponse struct {
 // it was defined, its keyword clauses and whether it replaced a
 // built-in.
 type SignatureInfo struct {
-	ID               string             `json:"id" doc:"Unique kebab-case id."`
-	Name             string             `json:"name" doc:"Short title for lists."`
-	Group            string             `json:"group" doc:"The signature's one group."`
-	Description      string             `json:"description" doc:"Free text, possibly several lines."`
-	Tags             []string           `json:"tags" nullable:"false" doc:"Extra words for selection."`
-	Level            string             `json:"level" enum:"info,low,medium,high,critical" doc:"How much a finding matters."`
-	Links            []string           `json:"links" nullable:"false" doc:"URLs about the signature, shown, never fetched."`
-	Metadata         map[string]string  `json:"metadata" doc:"Free key-value pairs, shown, never interpreted."`
-	Default          bool               `json:"default" doc:"In the default set: false for an opt-in signature, which runs only when a selection names it."`
-	Redact           bool               `json:"redact" doc:"When the server masks secrets (rx serve --mask-secrets or RX_MASK_SECRETS; off by default), the values it finds are masked in every output and in the cache."`
-	Kind             string             `json:"kind" enum:"regex,block,run,measure" doc:"Which of regex, block, run and measure defines it; the member of that name holds the definition."`
-	Keywords         [][]string         `json:"keywords" nullable:"false" doc:"The keyword clauses of its anchor, lowered: a line is tested only when every clause has a member on it. Empty when the signature runs on every line (line_pass)."`
-	KeywordsDeclared bool               `json:"keywords_declared" doc:"The clauses come from the signature's own keywords field rather than from its anchor."`
-	LinePass         bool               `json:"line_pass" doc:"No keyword gate: the signature is tested on every line of a scan."`
-	Source           SignatureSource    `json:"source" doc:"Where the signature was defined: {\"builtin\": true}, or the user file and the line."`
-	Overrides        bool               `json:"overrides" doc:"A user signature that replaced the built-in of the same id."`
-	DisabledBy       *DisabledBy        `json:"disabled_by" doc:"For a built-in a user file switched off: where. Null otherwise."`
-	ReplacedBy       *DisabledBy        `json:"replaced_by" doc:"For a built-in whose id a refused user definition took: the file and line of that definition. Neither runs; a selection that names the id is refused with the load errors. Null otherwise."`
-	Examples         SignatureExamples  `json:"examples" doc:"Texts the signature must find and must not find."`
-	Regex            *RegexDefinition   `json:"regex" doc:"The definition of a regex signature; null for another kind."`
-	Block            *BlockDefinition   `json:"block" doc:"The definition of a block signature; null for another kind."`
-	Run              *RunDefinition     `json:"run" doc:"The definition of a run signature; null for another kind."`
-	Measure          *MeasureDefinition `json:"measure" doc:"The definition of a measure signature; null for another kind."`
+	ID               string            `json:"id" doc:"Unique kebab-case id."`
+	Name             string            `json:"name" doc:"Short title for lists."`
+	Group            string            `json:"group" doc:"The signature's one group."`
+	Description      string            `json:"description" doc:"Free text, possibly several lines."`
+	Tags             []string          `json:"tags" nullable:"false" doc:"Extra words for selection."`
+	Level            string            `json:"level" enum:"info,low,medium,high,critical" doc:"How much a finding matters."`
+	Links            []string          `json:"links" nullable:"false" doc:"URLs about the signature, shown, never fetched."`
+	Metadata         map[string]string `json:"metadata" doc:"Free key-value pairs, shown, never interpreted."`
+	Default          bool              `json:"default" doc:"In the default set: false for an opt-in signature, which runs only when a selection names it."`
+	Redact           bool              `json:"redact" doc:"When the server masks secrets (rx serve --mask-secrets or RX_MASK_SECRETS; off by default), the values it finds are masked in every output and in the cache."`
+	Kind             string            `json:"kind" enum:"regex,block,run,measure" doc:"Which of regex, block, run and measure defines it; the member of that name holds the definition."`
+	Keywords         [][]string        `json:"keywords" nullable:"false" doc:"The keyword clauses of its anchor, lowered: a line is tested only when every clause has a member on it. Empty when the signature runs on every line (line_pass)."`
+	KeywordsDeclared bool              `json:"keywords_declared" doc:"The clauses come from the signature's own keywords field rather than from its anchor."`
+	LinePass         bool              `json:"line_pass" doc:"No keyword gate: the signature is tested on every line of a scan."`
+	// NeedsEveryLineTime is true for a signature whose measure reads
+	// every line's timestamp.
+	NeedsEveryLineTime bool               `json:"needs_every_line_time" doc:"Its measure reads every line's timestamp (density, time-gap, time-backwards, unprefixed). A run without times (rx trace and rx scan without --time or RX_TIME) leaves it out of the default set and runs it only when a selection names it; rx serve reads times."`
+	Source             SignatureSource    `json:"source" doc:"Where the signature was defined: {\"builtin\": true}, or the user file and the line."`
+	Overrides          bool               `json:"overrides" doc:"A user signature that replaced the built-in of the same id."`
+	DisabledBy         *DisabledBy        `json:"disabled_by" doc:"For a built-in a user file switched off: where. Null otherwise."`
+	ReplacedBy         *DisabledBy        `json:"replaced_by" doc:"For a built-in whose id a refused user definition took: the file and line of that definition. Neither runs; a selection that names the id is refused with the load errors. Null otherwise."`
+	Examples           SignatureExamples  `json:"examples" doc:"Texts the signature must find and must not find."`
+	Regex              *RegexDefinition   `json:"regex" doc:"The definition of a regex signature; null for another kind."`
+	Block              *BlockDefinition   `json:"block" doc:"The definition of a block signature; null for another kind."`
+	Run                *RunDefinition     `json:"run" doc:"The definition of a run signature; null for another kind."`
+	Measure            *MeasureDefinition `json:"measure" doc:"The definition of a measure signature; null for another kind."`
 }
 
 // SignatureSource says where a signature was defined: {"builtin":
