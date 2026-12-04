@@ -1,7 +1,10 @@
 package clicommand
 
 import (
+	"encoding/json"
 	"maps"
+	"net/url"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -243,5 +246,38 @@ func TestTraceTime_HumanOutputPrintsTheTimeAfterThePlace(t *testing.T) {
 	}
 	if got := places(); !slices.Equal(got, []string{"app.log:2" + level, "app.log:5" + level, "zoned.log:1" + level}) {
 		t.Errorf("without --time: %q", got)
+	}
+}
+
+// A server answers with the times of findings and scans the whole
+// default set whatever RX_TIME says: the variable and --time are the
+// choice of a command's run.
+func TestServerTimes_AreReadWhateverTheVariableSays(t *testing.T) {
+	rg, err := exec.LookPath("rg")
+	if err != nil {
+		t.Fatalf("ripgrep is required: %v", err)
+	}
+	for _, env := range []string{"", "0", "1"} {
+		t.Run("RX_TIME="+env, func(t *testing.T) {
+			withBuiltinSignatures(t)
+			t.Setenv("RX_TIME", env)
+			dir := t.TempDir()
+			log := writeText(t, dir, "app.log", stampedLog)
+			server := newHTTPSurface(t, rg, dir)
+			var resp rxtypes.TraceResponse
+			body := server.get(t, "/v1/trace", url.Values{"path": {log}, "signatures": {"default"}})
+			if err := json.Unmarshal(body, &resp); err != nil {
+				t.Fatal(err)
+			}
+			if !findingsHaveTimes(t, resp) {
+				t.Errorf("findings without times: %+v", resp.Findings)
+			}
+			ids := selectedIDs(resp)
+			for _, id := range everyLineSignatures {
+				if !slices.Contains(ids, id) {
+					t.Errorf("the default selection lacks %s: %v", id, ids)
+				}
+			}
+		})
 	}
 }
