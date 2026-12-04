@@ -206,7 +206,9 @@ func TestWalk_AJournalGivesTheTimesOfItsText(t *testing.T) {
 }
 
 // A line without a timestamp takes the one before it only when that line
-// starts at most the lookback before: exactly at the bound it counts.
+// starts at most the lookback before: exactly at the bound it counts. So
+// when every line is asked for, and when the line is asked for alone and
+// the walk reads back to the stamped one itself.
 func TestWalk_TheLookbackBound(t *testing.T) {
 	text := []byte("2026-03-02 09:00:01 ERROR failed\n    at one\n    at two\n2026-03-02 09:00:07.250 INFO next\n")
 	p := parserOf(t, text)
@@ -216,6 +218,17 @@ func TestWalk_TheLookbackBound(t *testing.T) {
 		got, _ := timesInRounds(t, path, readingOf(p, lookback), starts)
 		if got[0] == "-" || got[1] != got[0] || (got[2] == got[0]) != want {
 			t.Errorf("lookback %d: times %v", lookback, got)
+		}
+		if alone, _ := timesInRounds(t, path, readingOf(p, lookback), starts[2:3]); (alone[0] == got[0]) != want {
+			t.Errorf("lookback %d, the line asked for alone: time %s", lookback, alone[0])
+		}
+		// The same lines after others, so the stamped line does not start
+		// at the text's first byte.
+		shifted := append([]byte("2026-03-02 08:59:00 INFO before\n"), text...)
+		at := lineStarts(shifted)[3]
+		alone, _ := timesInRounds(t, writeFile(t, "app.log", shifted), readingOf(p, lookback), []int64{at})
+		if (alone[0] == got[0]) != want {
+			t.Errorf("lookback %d, the line asked for alone after other lines: time %s", lookback, alone[0])
 		}
 	}
 }
