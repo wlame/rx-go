@@ -57,7 +57,8 @@ func TestTraceSignatures_HTTPAnswerIsTheCLIAnswer(t *testing.T) {
 	}
 
 	fromServer := httpTrace(nil) // the server scans and caches
-	fromCLI := traceSignaturesJSON(t, "--signatures=traceback,error-line", path)
+	// The server reads times, so the command asks for them too.
+	fromCLI := traceSignaturesJSON(t, "--signatures=traceback,error-line", "--time", path)
 	if len(fromCLI.Findings) != 3 || len(fromCLI.Findings[0].Lines) == 0 {
 		t.Fatalf("CLI findings %+v", fromCLI.Findings)
 	}
@@ -68,6 +69,6 @@ func TestTraceSignatures_HTTPAnswerIsTheCLIAnswer(t *testing.T) {
 	}
 
 	withPattern := httpTrace(url.Values{"regexp": {"timeout"}, "context": {"1"}})
-	cliPattern := traceSignaturesJSON(t, "--signatures=traceback,error-line", "-e", "timeout", "--context=1", path)
+	cliPattern := traceSignaturesJSON(t, "--signatures=traceback,error-line", "--time", "-e", "timeout", "--context=1", path)
 	traceanswer.RequireSame(t, "a pattern and signatures, with context", withPattern, cliPattern)
 }

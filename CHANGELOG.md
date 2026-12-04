@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--time` on `rx`, `rx trace` and `rx scan`, and the setting `RX_TIME`
+  (a boolean, off by default, read as every `RX_*` switch is). With
+  either, `rx trace --signatures` gives every finding its time, as it did
+  before, scans the whole default set, and its `cli_command` ends with
+  `--time`; `rx scan` stores every finding with its time and scans the
+  whole default set. The flag wins over the setting either way:
+  `--time=false` turns times off with `RX_TIME=1`.
 - `RX_TRACE_PENDING_MB` (default 64, from 1 to 65536 MiB), read by
   `rx trace`, `rx logs trace` and `rx serve` with the integer rule's
   `invalid_setting` warnings; `rx serve` checks it at start with the
@@ -99,8 +106,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   back with its times, as a scan with times writes it. rx-go and rx-rust
   answer from each other's entries. A format 2 directory (written by rx-go
   v0.9.1) counts as absent: its file is scanned again on the next request
-  and the directory rewritten as format 3. Every command and route of
-  rx-go reads times today, so no answer changes.
+  and the directory rewritten as format 3.
+- `rx trace --signatures` and `rx scan` read no timestamp unless `--time`
+  or `RX_TIME` asks for times. Without them every finding's `time_ms` is
+  `null` in `--json`, and the default set (`--signatures` alone,
+  `--signatures=default`, `rx scan` without `--signatures`) leaves out the
+  four signatures that need every line's time: `log-burst`, `time-gap`,
+  `time-backwards` and `unprefixed-run`, and any signature of your own on
+  the `density`, `time-gap`, `time-backwards` or `unprefixed` measure. A
+  selection that names one of them (its id, its group such as `time`, a
+  tag, `all`) still runs it. A file scanned without times is therefore
+  `partial` against the default set; `rx scan --time` scans the rest.
+  `rx serve` is unchanged: it reads times and scans the whole default
+  set.
 - A signature scan reads a line's timestamp only where a finding needs
   it: the finding's first line, and the lines before it back to the
   nearest stamped one within `RX_TIMESTAMP_LOOKBACK_KB`. Before, it read

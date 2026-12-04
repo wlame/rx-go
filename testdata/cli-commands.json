@@ -119,6 +119,23 @@
       "expected": "rx trace /var/log/app.log --regexp=timeout --signatures=traceback,-tag:noisy"
     },
     {
+      "name": "trace with signatures that read times, secrets masked",
+      "endpoint": "trace",
+      "params": {
+        "path": ["/var/log/app.log"],
+        "signatures": "default",
+        "mask_secrets": true,
+        "time": true
+      },
+      "expected": "rx trace /var/log/app.log --signatures=default --mask-secrets --time"
+    },
+    {
+      "name": "trace with signatures that read no times",
+      "endpoint": "trace",
+      "params": { "path": ["/var/log/app.log"], "signatures": "default", "time": false },
+      "expected": "rx trace /var/log/app.log --signatures=default"
+    },
+    {
       "name": "samples by line",
       "endpoint": "samples",
       "params": { "path": "/var/log/app.log", "lines": "100" },
@@ -257,6 +274,12 @@
       "endpoint": "scan",
       "params": { "path": "/var/log/app", "recursive": true, "hidden": true, "signatures": "default" },
       "expected": "rx scan /var/log/app --recursive --hidden --signatures=default"
+    },
+    {
+      "name": "scan of a file that reads times, secrets masked",
+      "endpoint": "scan",
+      "params": { "path": "/var/log/app.log", "signatures": "default", "mask_secrets": true, "time": true },
+      "expected": "rx scan /var/log/app.log --signatures=default --mask-secrets --time"
     },
     {
       "name": "compress with every option",

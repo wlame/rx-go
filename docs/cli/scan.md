@@ -46,6 +46,21 @@ take them for its own (the two modes never share an entry; see
 same directory, so a server started over the same cache and in the same
 masking mode answers from what `rx scan` cached.
 
+Times are read only on request, as for `rx trace --signatures`
+([Times on request](../concepts/signatures.md#times-on-request)). With
+`--time` (or `RX_TIME=1`) the scan stores every finding with its time
+and scans the whole default set. Without it the entries are stored
+without times, and the default set leaves out the signatures that need
+every line's time (`log-burst`, `time-gap`, `time-backwards`,
+`unprefixed-run`, and any of your own on those measures), so the file
+is `partial` against the default set. A selection that names one of
+them runs it; that scan reads every line's time, so it stores all its
+entries with their times. `rx scan --time` later scans only the
+signatures the file lacks, and gives the stored findings their times
+without scanning them again. `rx serve` reads times: a server over the
+same cache answers `partial` for such a file, and its viewer offers to
+scan the missing signatures.
+
 ## Flags
 
 | Flag | Type | Default | Description |
@@ -55,6 +70,7 @@ masking mode answers from what `rx scan` cached.
 | `-r`, `--recursive` | `bool` | `false` | Scan every file below a directory, in its subdirectories too; without it, the files directly inside it |
 | `--json` | `bool` | `false` | Emit machine-readable JSON |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS` or `false` | Mask what the signatures with `redact: true` find, in the findings cache |
+| `--time` | `bool` | `RX_TIME` or `false` | Store every finding with its time, and scan the signatures of the default set that need every line's time; `--time=false` turns it off when `RX_TIME` is on |
 
 The global flags `--hidden` and `--search-root` apply as on every
 command (see the [CLI reference](index.md#global-flags)).
@@ -80,7 +96,8 @@ One line per file whose findings are known, with its state against the
 default set (`full`, `partial` or `none`), its findings and their count
 by signature, and `current` when every selected signature was current
 and the file was not read; then the skipped files with their reasons,
-and a total line. Errors go to stderr.
+and a total line. Errors go to stderr. The examples ran with `--time`;
+without it each file reads `partial`.
 
 ```text
   logs/app.log: full, 3 findings (error-line 2, python-traceback 1)

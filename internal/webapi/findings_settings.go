@@ -39,7 +39,9 @@ func FindingsOptionsFromEnv() findings.TraceOptions {
 			LogZone:     zone.Name,
 			Dir:         config.GetFindingsCacheDir(),
 			MaskSecrets: config.MaskSecrets(),
-			// The server and the commands answer with the times of findings.
+			// The server answers with the times of findings whatever
+			// RX_TIME says; rx trace and rx scan set their own choice
+			// over this one.
 			Times: signatures.TimesWanted,
 		},
 		LineTextBytes: config.MaxLineTextBytes(),

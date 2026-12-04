@@ -293,7 +293,7 @@ func TestScan_HumanOutputOneLinePerFileAndATotal(t *testing.T) {
 // --signatures is the default set; -f, -r and --json are there.
 func TestScan_Flags(t *testing.T) {
 	cmd := NewScanCommand(os.Stdout)
-	for _, name := range []string{"signatures", "force", "recursive", "json", "mask-secrets"} {
+	for _, name := range []string{"signatures", "force", "recursive", "json", "mask-secrets", "time"} {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("no --%s", name)
 		}

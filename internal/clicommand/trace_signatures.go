@@ -113,8 +113,9 @@ type signatureTrace struct {
 // RX_WORKERS, RX_SIGNATURES_LINE_BYTES, RX_FINDINGS_MAX_PER_SIGNATURE,
 // RX_TIMESTAMP_LOOKBACK_KB and RX_LOG_TZ (findingsScanOptions),
 // RX_MAX_LINE_TEXT_BYTES, RX_FINDINGS_TEXT_MAX_BYTES and
-// RX_MAX_SIGNATURE_SCANS here, and the masking mode (--mask-secrets,
-// else RX_MASK_SECRETS). --no-cache also skips the findings
+// RX_MAX_SIGNATURE_SCANS here, the masking mode (--mask-secrets, else
+// RX_MASK_SECRETS) and whether times are read (--time, else RX_TIME).
+// --no-cache also skips the findings
 // cache, --no-index the line index the text reads may use,
 // --max-results caps the matches only, and the context window
 // (-B, -A, --context) adds lines around each finding too.
@@ -142,6 +143,7 @@ func signatureTraceOptions(p traceParams) findings.TraceOptions {
 	opts := webapi.FindingsOptionsFromEnv()
 	opts.Scan.NoCache = p.noCache
 	opts.Scan.MaskSecrets = p.maskSecrets
+	opts.Scan.Times = findingTimes(p.readTimes)
 	opts.IndexLoader = samples.StoredIndex
 	if p.noIndex {
 		opts.IndexLoader = samples.NoIndex
@@ -155,9 +157,10 @@ func signatureTraceOptions(p traceParams) findings.TraceOptions {
 // with signatures is written from (cli_command): the paths (piped stdin
 // as "-"), the patterns with --regexp, the context window as the run
 // resolved it, the flags the user gave, and the selection spelled out
-// (a bare flag as --signatures=default), and --mask-secrets when the run
-// masks, whether the flag or RX_MASK_SECRETS turned it on, so the
-// command gives the same answer. A generated request id and the
+// (a bare flag as --signatures=default), --mask-secrets when the run
+// masks, whether the flag or RX_MASK_SECRETS turned it on, and --time
+// when the run read times, from the flag or from RX_TIME, so the command
+// gives the same answer. A generated request id and the
 // RX_HOOK_* fallbacks are left out, as the HTTP API leaves them out.
 func signatureCLIParams(run signatureTrace) map[string]any {
 	p := run.params
@@ -185,6 +188,7 @@ func signatureCLIParams(run signatureTrace) map[string]any {
 		"hook_on_complete": p.hookOnComplete,
 		"signatures":       run.selection.expr,
 		"mask_secrets":     p.maskSecrets,
+		"time":             p.readTimes,
 	}
 }
 

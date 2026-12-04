@@ -64,6 +64,7 @@ func NewScanCommand(out io.Writer) *cobra.Command {
 				recursive:   recursive,
 				jsonOutput:  jsonOutput,
 				maskSecrets: maskSecretsMode(cmd),
+				times:       findingTimes(timesWanted(cmd)),
 			})
 		},
 	}
@@ -78,6 +79,7 @@ func NewScanCommand(out io.Writer) *cobra.Command {
 		"Scan every file below a directory, in its subdirectories too; without it, the files directly inside it")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output in JSON format")
 	bindMaskSecretsFlag(cmd)
+	bindTimeFlag(cmd, scanTimeUsage)
 	return cmd
 }
 
@@ -91,6 +93,10 @@ type scanParams struct {
 	// maskSecrets is the masking mode: --mask-secrets, else
 	// RX_MASK_SECRETS (maskSecretsMode).
 	maskSecrets bool
+	// times says whether the run stores its findings with their times:
+	// --time, else RX_TIME (timesWanted). Without them the default set
+	// leaves out the signatures that need every line's time.
+	times signatures.Times
 }
 
 // scanResult is the --json answer of `rx scan`. Every list is [] rather
@@ -202,7 +208,8 @@ func (r *scanResult) failureCodes() []int {
 // The scan's settings are those `rx trace --signatures` honors:
 // RX_WORKERS, RX_SIGNATURES_LINE_BYTES, RX_FINDINGS_MAX_PER_SIGNATURE,
 // RX_TIMESTAMP_LOOKBACK_KB, RX_LOG_TZ and the cache directory
-// (findingsScanOptions), RX_MAX_SIGNATURE_SCANS, and the masking mode.
+// (findingsScanOptions), RX_MAX_SIGNATURE_SCANS, the masking mode, and
+// whether times are read.
 func runScan(ctx context.Context, out io.Writer, p scanParams) error {
 	start := time.Now()
 	for _, path := range p.paths {
@@ -210,7 +217,7 @@ func runScan(ctx context.Context, out io.Writer, p scanParams) error {
 			return exitWithError(os.Stderr, ExitAccessDenied, "%s", err.Error())
 		}
 	}
-	sel, err := loadSignatureSelection(p.selection, signatures.TimesWanted)
+	sel, err := loadSignatureSelection(p.selection, p.times)
 	if err != nil {
 		return err
 	}
@@ -223,6 +230,7 @@ func runScan(ctx context.Context, out io.Writer, p scanParams) error {
 	opts := findingsScanOptions()
 	opts.MaskSecrets = p.maskSecrets
 	opts.Force = p.force
+	opts.Times = p.times
 	settings := cachefill.ScanSettings{Catalogue: sel.catalog, Selection: sel.sigs, Options: opts}
 	err = cachefill.Each(ctx, entries, &cachefill.Progress{}, func(ctx context.Context, e cachefill.Entry) cachefill.FileResult {
 		return cachefill.ScanFile(ctx, e, settings)

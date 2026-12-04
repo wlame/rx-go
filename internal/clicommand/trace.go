@@ -17,7 +17,6 @@ import (
 	"github.com/wlame/rx-go/internal/hooks"
 	"github.com/wlame/rx-go/internal/output"
 	"github.com/wlame/rx-go/internal/paths"
-	"github.com/wlame/rx-go/internal/signatures"
 	"github.com/wlame/rx-go/internal/trace"
 	"github.com/wlame/rx-go/pkg/rxtypes"
 )
@@ -53,12 +52,14 @@ func NewTraceCommand(out io.Writer) *cobra.Command {
 				p.signatures = &signatureSelection
 			}
 			p.maskSecrets = maskSecretsMode(cmd)
+			p.readTimes = timesWanted(cmd)
 			return runTrace(commandContext(cmd), out, p)
 		},
 	}
 	bindTraceFlags(cmd, &flags)
 	bindSignaturesFlag(cmd, &signatureSelection)
 	bindMaskSecretsFlag(cmd)
+	bindTimeFlag(cmd, traceTimeUsage)
 	return cmd
 }
 
@@ -254,6 +255,10 @@ type traceParams struct {
 	// else RX_MASK_SECRETS (maskSecretsMode). It changes nothing
 	// without --signatures.
 	maskSecrets bool
+	// readTimes says whether the run reads the log's timestamps for its
+	// findings: --time, else RX_TIME (timesWanted). It changes nothing
+	// without --signatures.
+	readTimes bool
 }
 
 // runTrace resolves positionals → [pattern, paths...], then dispatches
@@ -314,7 +319,7 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	// checked or read, so a selection error is the whole answer (exit 2).
 	var selection *signatureSelection
 	if p.signatures != nil {
-		if selection, err = loadSignatureSelection(*p.signatures, signatures.TimesWanted); err != nil {
+		if selection, err = loadSignatureSelection(*p.signatures, findingTimes(p.readTimes)); err != nil {
 			return err
 		}
 	}

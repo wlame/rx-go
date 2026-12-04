@@ -73,8 +73,8 @@ func disableOtherBuiltins(keep ...string) string {
 // withTraceSignatures points the signature search path at
 // traceSignatureFile, with every built-in but traceTestBuiltins
 // switched off, and the cache at a fresh directory, and returns the
-// cache directory. RX_MASK_SECRETS is cleared, so masking is off
-// unless a test turns it on.
+// cache directory. RX_MASK_SECRETS and RX_TIME are cleared, so masking
+// is off and no times are read unless a test turns them on.
 func withTraceSignatures(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -84,6 +84,7 @@ func withTraceSignatures(t *testing.T) string {
 	}
 	t.Setenv("RX_SIGNATURES_PATH", path)
 	t.Setenv("RX_MASK_SECRETS", "")
+	t.Setenv("RX_TIME", "")
 	cache := t.TempDir()
 	t.Setenv("RX_CACHE_DIR", cache)
 	return cache
@@ -261,7 +262,7 @@ func TestTraceSignatures_JSONFieldsTypesAndOrder(t *testing.T) {
 	dir := t.TempDir()
 	b := writeText(t, dir, "b.log", "ERROR first\nLINE 2\n")
 	a := writeText(t, dir, "a.log", tracebackLog)
-	out, err := runTraceCmd(t, "--signatures=error-line,python-traceback", "--json", b, a)
+	out, err := runTraceCmd(t, "--signatures=error-line,python-traceback", "--time", "--json", b, a)
 	if err != nil {
 		t.Fatal(err)
 	}

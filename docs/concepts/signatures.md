@@ -289,14 +289,14 @@ How each measure decides, in detail:
   with a NUL byte in its first 8 KiB is not text and is not scanned at
   all, so this measure finds NUL bytes only after them.
 - **`unprefixed`** counts a line that has no timestamp of its own, as the
-  file's timestamp format reads it (see Times below); `min` or more
+  file's timestamp format reads it (see [Times on request](#times-on-request)); `min` or more
   consecutive such lines are one finding. When fewer than `min_share` of
   the file's lines have a timestamp, or the file has no timestamp
   format, the measure finds nothing: there, lines without one are the
   rule.
 
 The three time measures read the file's timestamps as the scan does
-for a finding's time (see Times below); in a file without a timestamp
+for a finding's time (see [Times on request](#times-on-request)); in a file without a timestamp
 format they find nothing.
 
 - **`time-backwards`** compares each stamped line with the stamped line
@@ -499,27 +499,71 @@ cut, so a `binary` finding's excerpt shows replacement characters, and
 every output and the cache hold the same text. The file itself stays
 readable byte for byte through `rx samples`.
 
-**Times.** Every finding has a time: the timestamp of its first line,
+**The cap.** A scan keeps the first `RX_FINDINGS_MAX_PER_SIGNATURE`
+findings of each signature (10,000 by default), by line; their count
+stays exact past it.
+
+## Times on request
+
+A run reads the log's timestamps for its findings only when it asks for
+times:
+
+- `rx trace` (and bare `rx`) with `--signatures`, and `rx scan`, ask
+  with [`--time`](../cli/trace.md#flags), or with `RX_TIME=1` when the
+  command line does not give the flag. The flag wins either way:
+  `--time=false` turns times off with `RX_TIME=1`.
+- `rx serve` always reads times, whatever `RX_TIME` says
+  ([Signatures over HTTP](#signatures-over-http)).
+
+**With times**, every finding has a time (the rule is below), and the
+default set is whole.
+
+**Without times**, no timestamp is parsed for the answer:
+
+- Every finding's `time_ms` is `null`.
+- `default`, `-default` and the empty selection leave out the
+  signatures whose measure needs every line's timestamp: the built-ins
+  `log-burst`, `time-gap`, `time-backwards` and `unprefixed-run`, and a
+  signature of your own on the `density`, `time-gap`, `time-backwards`
+  or `unprefixed` measure ([Selection](#selection)).
+- A selection that names one of them (its id, its group such as
+  `time`, a tag, `all`) runs it. The scan then reads every line's
+  timestamp, as that measure needs, but the answer still gives every
+  finding of every signature `time_ms: null`.
+- A file scanned so is `partial`: its state is measured against the
+  whole default set.
+
+Such a run's cache entries say that they hold no times (except when it
+named one of those signatures: that scan read every line's time and
+stores every entry it writes with times). A later run with times scans
+only the signatures the file lacks, and reads the time of each stored
+finding around it in the file, without scanning again
+([the findings cache](caching.md#findings)). An entry written with
+times answers a run without times too, its times left out.
+
+**The rule.** A finding's time is the timestamp of its first line,
 or else that of the nearest earlier line with one, when that line
 starts at most `RX_TIMESTAMP_LOOKBACK_KB` KiB before the finding's first
 line (the rule of [effective timestamps](timestamps.md#effective-timestamps));
 otherwise none, and none in a file without timestamps. A traceback two
 lines after a stamped line takes that line's time. The scan reads the
-file's timestamp format from the head of its text, and the timestamps of
-the lines a finding's time needs (of every line for a selection with a
-`density`, `time-gap`, `time-backwards` or `unprefixed` measure), with
-the functions an index build uses, but it never reads a stored index: a finding's time is the time the index records for the
-same line, whether the file has an index or not. A time is milliseconds
-since the Unix epoch in the file's own frame, as the index keeps it:
-the UTC instant for a file whose timestamps carry zones, the wall clock
-as written for one whose timestamps carry none. A chunk that holds no
+file's timestamp format from the head of its text, and each line's
+timestamp, with the functions an index build uses, but it never reads a
+stored index: a finding's time is the time the index records for the
+same line, whether the file has an index or not. A chunk that holds no
 stamped line before a finding takes the last stamped line of the chunks
 before it, by the same distance rule, so every chunking gives the same
-time.
+time. A scan reads a line's timestamp only where a finding needs it,
+except for the signatures above whose measures look at every line.
 
-**The cap.** A scan keeps the first `RX_FINDINGS_MAX_PER_SIGNATURE`
-findings of each signature (10,000 by default), by line; their count
-stays exact past it.
+**The instant and the clock.** The cache stores a time as milliseconds
+since the Unix epoch in the file's own frame, as the index keeps it:
+the UTC instant for a file whose timestamps carry zones, the wall clock
+as written for one whose timestamps carry none. The answer's `time_ms`
+is an instant, read as `rx samples` reads `line_timestamps`: a file
+whose timestamps carry no zone has its wall clock read in `RX_LOG_TZ`
+(with the default `UTC`, the wall clock as written). See
+[Zones](timestamps.md#zones).
 
 ## Masking
 
@@ -763,6 +807,16 @@ applied left to right:
 - `-word` removes what the word names;
 - an empty selection is the default set.
 
+In a run without times (`rx trace` and `rx scan` without `--time` or
+`RX_TIME`), `default`, `-default` and the empty selection leave out the
+signatures that need every line's time (`log-burst`, `time-gap`,
+`time-backwards`, `unprefixed-run`, and a signature of your own on the
+`density`, `time-gap`, `time-backwards` or `unprefixed` measure). Every
+other word names what it always names: `time`, `all` or an id runs
+them. A file's state is still measured against the whole default set,
+so a file scanned without times is `partial`
+([Times on request](#times-on-request)).
+
 ```text
 traceback,sql,my-check      a group, another group and one signature
 all,-pii                    everything but the pii group
@@ -805,6 +859,8 @@ rx --signatures=all,-pii -e timeout app.log          # with a pattern
   it.
 - `--json` adds `signatures`, `findings` and `finding_summary` to the
   trace answer; a trace without `--signatures` answers as before.
+- A finding has its time, and the default set is whole, only with
+  `--time` or `RX_TIME=1` ([Times on request](#times-on-request)).
 
 The output, the JSON fields and the flags are on the
 [`rx trace`](../cli/trace.md#signatures) page.

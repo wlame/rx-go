@@ -689,9 +689,10 @@ func (cliSurface) trace(t *testing.T, path, pattern string, maxResults int) map[
 
 func (cliSurface) findings(t *testing.T, path string) map[string]any {
 	t.Helper()
-	out, err := runTraceCmd(t, "--signatures=default", path, "--json")
+	// With times, so each finding's time is compared too.
+	out, err := runTraceCmd(t, "--signatures=default", "--time", path, "--json")
 	if err != nil {
-		t.Fatalf("rx trace --signatures=default %s: %v", path, err)
+		t.Fatalf("rx trace --signatures=default --time %s: %v", path, err)
 	}
 	return decodeAnswer(t, "rx trace --signatures", []byte(out))
 }

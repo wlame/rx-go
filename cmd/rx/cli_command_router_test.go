@@ -77,6 +77,9 @@ func startRouterFixture(t *testing.T) routerFixture {
 	// masking off.
 	t.Setenv("RX_SIGNATURES_PATH", t.TempDir())
 	t.Setenv("RX_MASK_SECRETS", "")
+	// The server reads times whatever RX_TIME says; with it on, each rx
+	// the test runs reads them too and scans the same default set.
+	t.Setenv("RX_TIME", "1")
 	if err := paths.SetSearchRoots([]string{root}); err != nil {
 		t.Fatalf("set search roots: %v", err)
 	}

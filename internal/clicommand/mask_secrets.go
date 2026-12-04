@@ -29,14 +29,5 @@ func bindMaskSecretsFlag(cmd *cobra.Command) {
 // RX_MASK_SECRETS (config.MaskSecrets). cmd must have the flag
 // (bindMaskSecretsFlag).
 func maskSecretsMode(cmd *cobra.Command) bool {
-	// Go note: Changed tells a flag the user wrote from one left at its
-	// default, which the value alone cannot: an absent --mask-secrets
-	// and --mask-secrets=false both read false.
-	if cmd.Flags().Changed(maskSecretsFlag) {
-		// GetBool fails only for a flag that is not a registered bool;
-		// bindMaskSecretsFlag registered it, so the error is nil here.
-		on, _ := cmd.Flags().GetBool(maskSecretsFlag)
-		return on
-	}
-	return config.MaskSecrets()
+	return flagOrSetting(cmd, maskSecretsFlag, config.MaskSecrets)
 }

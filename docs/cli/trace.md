@@ -63,6 +63,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `-P`, `--pcre2` | `bool` | `false` | Use the PCRE2 engine, for look-around and backreferences (ripgrep `-P`) |
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
+| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. With `--signatures`: every finding gets its time, and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read for findings. `--time=false` turns it off when `RX_TIME` is on. Without `--signatures` it changes nothing |
 
 The spellings of one list flag may be mixed, and every value is kept in
 the order given: `-e A --regex B` searches `A` and `B`
@@ -191,6 +192,7 @@ rx --signatures app.log                              # the default set, no patte
 rx trace --signatures=traceback,sql app.log /var/log/
 rx --signatures=all,-pii -e timeout app.log          # matches and findings
 rx --signatures --mask-secrets app.log               # secrets masked in the findings
+rx --signatures --time app.log                       # every finding with its time
 ```
 
 - The value is a [selection](../concepts/signatures.md#selection): ids,
@@ -216,7 +218,38 @@ rx --signatures --mask-secrets app.log               # secrets masked in the fin
   `--mask-secrets`, or `RX_MASK_SECRETS=1` without the flag
   ([Masking](../concepts/signatures.md#masking)). A masked run and a
   shown run never share a cache entry: switching scans the file again.
+- Times are read only on request; see [Times](#times).
 - Log chains are not scanned: `rx logs trace` has no `--signatures`.
+
+### Times
+
+A run reads the log's timestamps for its findings only when it asks for
+times: `--time`, or `RX_TIME=1` without the flag (`--time=false` turns
+them off either way). The whole rule is on the signatures page,
+[Times on request](../concepts/signatures.md#times-on-request).
+
+- **With times**, every finding has its time (`time_ms`). The default
+  set is whole.
+- **Without times**, no timestamp is read for the findings: every
+  `time_ms` is `null`. The default set (a bare `--signatures`,
+  `default`, `-default`) leaves out the signatures that need every
+  line's time: the built-ins `log-burst`, `time-gap`, `time-backwards`
+  and `unprefixed-run`, and a signature of your own on the `density`,
+  `time-gap`, `time-backwards` or `unprefixed` measure. A selection that
+  names one (its id, its group such as `time`, a tag, `all`) still runs
+  it, and every finding's `time_ms` stays `null`, that signature's and
+  the others'.
+- A file scanned without times is `partial` in `finding_summary`: the
+  default set is measured whole. A later run with `--time` scans only
+  the signatures the file lacks, and gives the cached findings their
+  times by reading around each of them, without scanning again.
+
+```bash
+rx --signatures app.log                    # default set without the four, no times
+rx --signatures --time app.log             # the whole default set, every finding timed
+RX_TIME=1 rx --signatures app.log          # the same as --time
+rx --signatures=time app.log               # the time group runs; time_ms is null
+```
 
 ### Human output
 
@@ -274,7 +307,7 @@ A finding:
 | `file` | string | the file's id in `files` (`f1`) |
 | `start_line`, `end_line` | int | 1-based, inclusive |
 | `start_offset`, `end_offset` | int | byte offsets in the text (decompressed for a compressed file), end exclusive |
-| `time_ms` | int or null | the time of the first line, or of the nearest earlier stamped line within `RX_TIMESTAMP_LOOKBACK_KB`, in milliseconds since the Unix epoch; a file whose timestamps carry no zone is read in `RX_LOG_TZ`, as `rx samples` reads it |
+| `time_ms` | int or null | with times (`--time` or `RX_TIME`): the time of the first line, or of the nearest earlier stamped line within `RX_TIMESTAMP_LOOKBACK_KB`, in milliseconds since the Unix epoch; a file whose timestamps carry no zone is read in `RX_LOG_TZ`, as `rx samples` reads it. `null` when there is none, and always `null` in a run without times ([Times](#times)) |
 | `excerpt` | string | the first line, masked when masking is on, cut to 200 bytes |
 | `value_start`, `value_end` | int, optional | the value's bytes in the first line |
 | `masked` | bool, optional | true when anything in the excerpt, the lines, or the `before` and `after` lines was masked, or the signature redacts and masking is on; never set with masking off |
@@ -287,8 +320,9 @@ cap included, and `stored` how many the answer lists. `state` is `full`
 when every signature of the default set has an answer for the file
 (cached or just scanned), `partial` otherwise. `cli_command` holds the
 whole command, the selection spelled out (`--signatures=default` for a
-bare flag) and `--mask-secrets` when the run masked, from the flag or
-from `RX_MASK_SECRETS`; without `--signatures` it stays `null` and the answer has
+bare flag), `--mask-secrets` when the run masked, from the flag or
+from `RX_MASK_SECRETS`, and `--time` last when the run read times, from
+the flag or from `RX_TIME`; without `--signatures` it stays `null` and the answer has
 exactly the members it had before.
 
 ### The text of a finding

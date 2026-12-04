@@ -152,6 +152,7 @@ from YAML files by the commands that use them
 | `RX_FINDINGS_MAX_PER_SIGNATURE` | `10000` | The most findings of one signature a scan of one file keeps: the first ones by line. The count of findings stays exact past it. From 100 to 1000000. |
 | `RX_MAX_SIGNATURE_SCANS` | `1` | How many signature scans run at once in `rx serve`, `rx scan` and `rx trace --signatures`. A scan past it waits, in the order it was started, until a running scan ends; a scan whose findings are all in the [findings cache](concepts/caching.md#findings) reads no file and does not wait. From 1 to 64. |
 | `RX_MASK_SECRETS` | `false` | Mask secrets in the text of findings: the signatures with `redact: true` mask what they match in excerpts, `lines`, `before`, `after`, the human output and the [findings cache](concepts/caching.md#findings) ([Masking](concepts/signatures.md#masking)). Off by default: the text of a finding is the file's text. `--mask-secrets` on `rx trace`, `rx scan` and `rx serve` overrides it, either way; for the HTTP API the mode is the one `rx serve` started with. |
+| `RX_TIME` | `false` | Read the log's timestamps for the findings of `rx trace --signatures` and `rx scan`, as `--time` does: every finding gets its time, and the default set includes the signatures that need every line's time ([Times](cli/trace.md#times)). Off by default: no timestamp is read for findings, `time_ms` is `null`, and those signatures run only when a selection names them. `--time` on `rx trace` and `rx scan` overrides it, either way (`--time=false`). `rx serve` always reads times. |
 | `RX_FINDINGS_TEXT_MAX_BYTES` | `67108864` | The most bytes of text one answer gives for its findings: the lines of each finding, and the lines asked for around it (`rx trace --signatures -B`, `-A`, `--context`), summed over the findings in their order, each line counted with one byte more for its line break. The finding at which it runs out, and every finding after it, keep their line numbers and offsets and lose their text (`lines_truncated: true`). Each line is cut at `RX_MAX_LINE_TEXT_BYTES` as well. From 1048576 (1 MiB) to 17179869184 (16 GiB). |
 
 ## Search-root sandbox
@@ -272,7 +273,7 @@ answer `422` for any other word where a variable keeps its default: see
 [query parameter conventions](api/conventions.md#query-parameter-conventions).
 
 Every boolean variable (`RX_HIDDEN`, `RX_NO_INDEX`, `RX_MASK_SECRETS`,
-`RX_ALLOW_INTERNAL_HOOKS`, `RX_HOOK_STRICT_IP_ONLY`,
+`RX_TIME`, `RX_ALLOW_INTERNAL_HOOKS`, `RX_HOOK_STRICT_IP_ONLY`,
 `RX_DISABLE_CUSTOM_HOOKS`, `RX_ZSTD_CHECK_BLOCKS`) follows one rule. These values are true:
 
 ```text
