@@ -208,3 +208,40 @@ func TestTraceTime_WithoutSignaturesTheMatchesAreTheSame(t *testing.T) {
 		t.Errorf("with RX_TIME=1:\n%s\nwithout:\n%s", got, want)
 	}
 }
+
+// The human output with --time prints each finding's time after its
+// group and level, as the log writes its clock whatever RX_LOG_TZ is;
+// without --time the place line is the one it always was.
+func TestTraceTime_HumanOutputPrintsTheTimeAfterThePlace(t *testing.T) {
+	withBuiltinSignatures(t)
+	t.Setenv("RX_LOG_TZ", "Europe/Berlin")
+	dir := t.TempDir()
+	log := writeText(t, dir, "app.log", stampedLog)
+	zoned := writeText(t, dir, "zoned.log", "2026-01-15T10:00:05+01:00 ERROR boom\n")
+	places := func(args ...string) []string {
+		t.Helper()
+		out, err := runTraceCmd(t, append([]string{"--signatures=error-line", "--no-color", log, zoned}, args...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for line := range strings.Lines(out) {
+			if strings.Contains(line, " · ") {
+				got = append(got, strings.TrimPrefix(strings.TrimSuffix(line, "\n"), dir+"/"))
+			}
+		}
+		return got
+	}
+	const level = "  error-line  severity · medium"
+	want := []string{
+		"app.log:2" + level + "  2026-03-02 09:00:01",
+		"app.log:5" + level + "  2026-03-02 09:00:05",
+		"zoned.log:1" + level + "  2026-01-15 10:00:05",
+	}
+	if got := places("--time"); !slices.Equal(got, want) {
+		t.Errorf("with --time: %q\nwant %q", got, want)
+	}
+	if got := places(); !slices.Equal(got, []string{"app.log:2" + level, "app.log:5" + level, "zoned.log:1" + level}) {
+		t.Errorf("without --time: %q", got)
+	}
+}

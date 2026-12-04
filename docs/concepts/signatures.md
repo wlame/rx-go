@@ -515,12 +515,14 @@ times:
 - `rx serve` always reads times, whatever `RX_TIME` says
   ([Signatures over HTTP](#signatures-over-http)).
 
-**With times**, every finding has a time (the rule is below), and the
+**With times**, every finding has a time (the rule is below), the human
+output prints it at the end of the finding's place line, and the
 default set is whole.
 
 **Without times**, no timestamp is parsed for the answer:
 
-- Every finding's `time_ms` is `null`.
+- Every finding's `time_ms` is `null`, and the human output prints no
+  time.
 - `default`, `-default` and the empty selection leave out the
   signatures whose measure needs every line's timestamp: the built-ins
   `log-burst`, `time-gap`, `time-backwards` and `unprefixed-run`, and a
@@ -562,7 +564,12 @@ the UTC instant for a file whose timestamps carry zones, the wall clock
 as written for one whose timestamps carry none. The answer's `time_ms`
 is an instant, read as `rx samples` reads `line_timestamps`: a file
 whose timestamps carry no zone has its wall clock read in `RX_LOG_TZ`
-(with the default `UTC`, the wall clock as written). See
+(with the default `UTC`, the wall clock as written). The human output
+prints the clock the log line writes instead. So the two can differ: a
+line stamped `2026-01-15T10:00:05+01:00` prints `2026-01-15 10:00:05`
+and has `time_ms` `1768467605000` (09:00:05 UTC), and a zone-less line
+read under `RX_LOG_TZ=Europe/Berlin` prints as written while its
+`time_ms` is the instant of that clock in Berlin. See
 [Zones](timestamps.md#zones).
 
 ## Masking

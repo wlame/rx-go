@@ -119,19 +119,19 @@ type signatureTrace struct {
 // cache, --no-index the line index the text reads may use,
 // --max-results caps the matches only, and the context window
 // (-B, -A, --context) adds lines around each finding too.
-func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, map[output.FindingKey]output.CutLines, error) {
+func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, output.FindingMarks, error) {
 	findings.SetMaxScans(config.MaxSignatureScans())
 	sel := run.selection
-	resp, cutLines, err := findings.SearchMarkingCutLines(ctx, engine, findings.SearchRequest{
+	resp, marks, err := findings.SearchWithMarks(ctx, engine, findings.SearchRequest{
 		Paths: run.paths, Patterns: run.patterns, Search: run.opts, Spooled: run.spooled,
 		Catalogue: sel.catalog, Selection: sel.sigs, Findings: signatureTraceOptions(run.params),
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, marks, err
 	}
 	cli := webapi.BuildCLICommand("trace", signatureCLIParams(run))
 	resp.CLICommand = &cli
-	return resp, cutLines, nil
+	return resp, marks, nil
 }
 
 // signatureTraceOptions reads the settings of the findings of a trace

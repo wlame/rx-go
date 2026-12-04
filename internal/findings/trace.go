@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/wlame/rx-go/internal/output"
@@ -66,11 +67,11 @@ type TraceAnswer struct {
 	// Skipped are the files whose scan or text could not be read, each
 	// with the reason, as a search words it (trace.SkipReason).
 	Skipped []rxtypes.SkippedFile
-	// CutLines are the findings with a line the line text limit cut,
-	// and which lines; a finding with none is not here. The wire answer
-	// has no place for it: the human output marks those lines.
+	// Marks is what the human output shows beside the answer: the lines
+	// the line text limit cut, of the findings that have one, and the
+	// time each finding's log writes, of the findings that have a time.
 	// Left out of JSON: it is no part of any wire answer.
-	CutLines map[output.FindingKey]output.CutLines `json:"-"`
+	Marks output.FindingMarks `json:"-"`
 }
 
 // Trace answers the findings of sel in every file of files, for a trace
@@ -105,6 +106,9 @@ func newTracer() *tracer {
 type fileFindings struct {
 	file     TraceFile
 	findings []rxtypes.Finding
+	// fileTimes is the time each finding's log writes
+	// (output.FindingMarks.FileTimes).
+	fileTimes map[output.FindingKey]int64
 	// text is the file's masked ranges (the bodies of redacting blocks
 	// and runs, whose lines no carrier shows) and the end of the text the
 	// scan read, past which no line is shown.
@@ -118,6 +122,7 @@ func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.
 		Signatures:     signatureRefs(sel),
 		Findings:       []rxtypes.Finding{},
 		FindingSummary: map[string]rxtypes.FileFindingSummary{},
+		Marks:          output.FindingMarks{FileTimes: map[output.FindingKey]int64{}},
 	}
 	var scanned []*fileFindings
 	for _, f := range files {
@@ -151,8 +156,9 @@ func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.
 		}
 		ans.Findings = append(ans.Findings, ff.findings...)
 		ans.FindingSummary[ff.file.ID] = ff.summary
+		maps.Copy(ans.Marks.FileTimes, ff.fileTimes)
 	}
-	ans.CutLines = text.cut
+	ans.Marks.CutLines = text.cut
 	return ans, nil
 }
 
@@ -189,7 +195,38 @@ func (tr *tracer) scanFile(ctx context.Context, f TraceFile, cat *signatures.Cat
 	if ff.findings, _, err = WireFindings(answer, f.File, sel, f.ID, opts); err != nil {
 		return nil, err
 	}
+	ff.fileTimes = fileTimesOf(answer, sel, f.ID, ff.findings)
 	return ff, nil
+}
+
+// fileTimesOf is each finding's time as its log writes it, by its key:
+// the stored time plus the zone offset its stamped line writes (0 for a
+// line that writes none), for the findings of wired (the answer's) that
+// carry a time. A time the answer leaves null (outside the years 1 to
+// 9999, or not read) is not here either.
+func fileTimesOf(answer *Answer, sel []*signatures.Signature, fileID string, wired []rxtypes.Finding) map[output.FindingKey]int64 {
+	times := map[output.FindingKey]int64{}
+	for i := range wired {
+		if wired[i].TimeMS != nil {
+			times[output.KeyOf(&wired[i])] = 0
+		}
+	}
+	if len(times) == 0 {
+		return times
+	}
+	for _, sig := range sel {
+		res := answer.BySignature[sig.ID]
+		if res == nil {
+			continue
+		}
+		for _, f := range res.Findings {
+			key := output.FindingKey{File: fileID, StartLine: f.StartLine, EndLine: f.EndLine, Signature: sig.ID}
+			if _, shown := times[key]; shown && f.TimeMS != nil {
+				times[key] = *f.TimeMS + int64(f.TimeOffsetMinutes)*time.Minute.Milliseconds()
+			}
+		}
+	}
+	return times
 }
 
 // wireFinding is a scan's finding as the wire carries it, without its

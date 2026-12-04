@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/wlame/rx-go/pkg/rxtypes"
 )
@@ -23,10 +24,24 @@ type FindingsFormatOptions struct {
 	// Colorize colors each finding's place, its signature id and its
 	// level (levelColors).
 	Colorize bool
+	// Marks is what the output shows of a finding beside the fields of
+	// the answer; the zero value marks nothing.
+	Marks FindingMarks
+}
+
+// FindingMarks is what the human output shows of the findings of a trace
+// answer and the wire answer has no place for, each by the finding's
+// key. A nil map holds none.
+type FindingMarks struct {
 	// CutLines are the lines RX_MAX_LINE_TEXT_BYTES cut, of each
-	// finding that has one: each ends with the cut marker. Nil marks
-	// none.
+	// finding that has one: each ends with the cut marker.
 	CutLines map[FindingKey]CutLines
+	// FileTimes is each finding's time as its log writes it: the wall
+	// clock of its stamped line, in milliseconds read as UTC, whatever
+	// zone the line names and whatever zone the answer's time_ms is read
+	// in. It is printed after the level of a finding whose time_ms is
+	// set.
+	FileTimes map[FindingKey]int64
 }
 
 // FindingKey is a finding's place in a trace answer: its file id, first
@@ -38,7 +53,7 @@ type FindingKey struct {
 	Signature          string
 }
 
-// KeyOf is the key of f in FindingsFormatOptions.CutLines.
+// KeyOf is the key of f in the maps of FindingMarks.
 func KeyOf(f *rxtypes.Finding) FindingKey {
 	return FindingKey{File: f.File, StartLine: f.StartLine, EndLine: f.EndLine, Signature: f.Signature}
 }
@@ -63,8 +78,8 @@ var levelColors = map[string]string{
 // FormatFindingsCLI renders the findings of a trace answer for a
 // terminal, after the matches part: a count line ("Findings: N in M
 // files (id count, …)"), then each finding in the answer's order as
-// `path:start[-end]  id  group · level` and its lines, numbered, with
-// ':' after the number of the finding's own lines and '-' after the
+// `path:start[-end]  id  group · level`, with its time after them when
+// it has one, and its lines, numbered, with ':' after the number of the finding's own lines and '-' after the
 // lines asked for around it (-B, -A, --context), as the context section
 // marks matches and context. A finding longer than maxFindingLines
 // lines prints that many and the `rx samples` command for the rest; a
@@ -85,9 +100,31 @@ func FormatFindingsCLI(resp *rxtypes.TraceResponse, opts FindingsFormatOptions) 
 	for i := range resp.Findings {
 		f := &resp.Findings[i]
 		b.WriteString("\n")
-		writeFinding(&b, resp, f, opts.CutLines[KeyOf(f)], opts.Colorize, c)
+		writeFinding(&b, resp, f, opts.Marks, opts.Colorize, c)
 	}
 	return b.String()
+}
+
+// writtenTimeLayout is how the human output writes a time of a log line,
+// before a fraction of zero milliseconds is dropped (writtenTime).
+const writtenTimeLayout = "2006-01-02 15:04:05.000"
+
+// writtenTime writes a log line's wall clock, given in milliseconds read
+// as UTC: `2026-03-02 09:00:07`, with `.250` after the seconds only when
+// the milliseconds are not zero.
+func writtenTime(ms int64) string {
+	return strings.TrimSuffix(time.UnixMilli(ms).UTC().Format(writtenTimeLayout), ".000")
+}
+
+// timeSuffix is what the place line of f ends with: two spaces and the
+// time its log writes, or "" when the answer gives f no time. The time
+// is plain text, in every color mode.
+func timeSuffix(f *rxtypes.Finding, fileTimes map[FindingKey]int64) string {
+	ms, ok := fileTimes[KeyOf(f)]
+	if f.TimeMS == nil || !ok {
+		return ""
+	}
+	return "  " + writtenTime(ms)
 }
 
 // findingsCountLine is "Findings: N in M files (id count, …)": N every
@@ -130,9 +167,11 @@ func findingsCountLine(resp *rxtypes.TraceResponse, order []string) string {
 	return fmt.Sprintf("Findings: %d in %s (%s)", total, plural(files, "file"), strings.Join(parts, ", "))
 }
 
-// writeFinding writes one finding: its header line, then its lines, a
-// line the line text limit cut (one of cut's) ending with the cut marker.
-func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Finding, cut CutLines, colorize bool, c tracePalette) {
+// writeFinding writes one finding: its header line, its time last when
+// marks has one, then its lines, a line the line text limit cut (one of
+// marks' cut lines) ending with the cut marker.
+func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Finding, marks FindingMarks, colorize bool, c tracePalette) {
+	cut := marks.CutLines[KeyOf(f)]
 	path := resp.Files[f.File]
 	ref := resp.Signatures[f.Signature]
 	level := ""
@@ -147,9 +186,9 @@ func writeFinding(b *strings.Builder, resp *rxtypes.TraceResponse, f *rxtypes.Fi
 	if f.EndLine != f.StartLine {
 		place += "-" + strconv.FormatInt(f.EndLine, 10)
 	}
-	fmt.Fprintf(b, "%s%s%s:%s%s%s  %s%s%s  %s · %s%s%s\n",
+	fmt.Fprintf(b, "%s%s%s:%s%s%s  %s%s%s  %s · %s%s%s%s\n",
 		c.cyan, Printable(path), c.reset, c.yellow, place, c.reset,
-		level, f.Signature, reset, ref.Group, level, ref.Level, reset)
+		level, f.Signature, reset, ref.Group, level, ref.Level, reset, timeSuffix(f, marks.FileTimes))
 	if f.LinesTruncated {
 		fmt.Fprintf(b, "  (text left out: the answer's text budget, RX_FINDINGS_TEXT_MAX_BYTES, ran out; %s)\n",
 			samplesCommand(path, f.StartLine, f.EndLine))

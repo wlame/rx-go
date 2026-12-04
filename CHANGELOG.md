@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--time`; `rx scan` stores every finding with its time and scans the
   whole default set. The flag wins over the setting either way:
   `--time=false` turns times off with `RX_TIME=1`.
+- The human output of `rx trace --signatures --time` prints each
+  finding's time after its level, as the log line writes its clock:
+  `app.log:2  error-line  severity · medium  2026-03-02 09:00:01`,
+  with `.250` after the seconds only when the milliseconds are not zero.
+  A finding without a time prints its place line as before, and so does
+  every finding of a run without `--time`.
 - `RX_TRACE_PENDING_MB` (default 64, from 1 to 65536 MiB), read by
   `rx trace`, `rx logs trace` and `rx serve` with the integer rule's
   `invalid_setting` warnings; `rx serve` checks it at start with the

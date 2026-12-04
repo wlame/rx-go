@@ -49,8 +49,8 @@ func TestFormatFindings_ACutLineEndsWithTheMarker(t *testing.T) {
 	tb := &resp.Findings[1]
 	tb.Before, tb.After = []string{"LINE 3"}, []string{"LINE 7"}
 	got := FormatFindingsCLI(resp, FindingsFormatOptions{
-		Order:    []string{"python-traceback", "error-line"},
-		CutLines: map[FindingKey]CutLines{KeyOf(tb): {Before: []int{0}, Lines: []int{1}}},
+		Order: []string{"python-traceback", "error-line"},
+		Marks: FindingMarks{CutLines: map[FindingKey]CutLines{KeyOf(tb): {Before: []int{0}, Lines: []int{1}}}},
 	})
 	want := "  3- LINE 3 [line truncated]\n" +
 		"  4: Traceback (most recent call last):\n" +

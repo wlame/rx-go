@@ -44,15 +44,17 @@ type SearchRequest struct {
 // read is skipped with its reason, once. The answer's time covers the
 // search and the scans; its cli_command is left to the caller.
 func Search(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxtypes.TraceResponse, error) {
-	resp, _, err := SearchMarkingCutLines(ctx, engine, req)
+	resp, _, err := SearchWithMarks(ctx, engine, req)
 	return resp, err
 }
 
-// SearchMarkingCutLines is Search, and gives beside the answer the lines
-// of its findings the line text limit cut, which the human output of
-// `rx trace --signatures` marks (output.FindingsFormatOptions.CutLines).
-func SearchMarkingCutLines(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxtypes.TraceResponse, map[output.FindingKey]output.CutLines, error) {
+// SearchWithMarks is Search, and gives beside the answer what the human
+// output of `rx trace --signatures` shows of its findings and the answer
+// has no place for: the lines the line text limit cut, and the time each
+// finding's log writes (output.FindingsFormatOptions.Marks).
+func SearchWithMarks(ctx context.Context, engine *trace.Engine, req SearchRequest) (*rxtypes.TraceResponse, output.FindingMarks, error) {
 	start := time.Now()
+	var none output.FindingMarks
 	// The resolver runs inside RunResolved, after the patterns are
 	// checked, as for a search without signatures; the plan it makes is
 	// kept for the scan.
@@ -67,7 +69,7 @@ func SearchMarkingCutLines(ctx context.Context, engine *trace.Engine, req Search
 	}
 	resp, err := engine.RunResolved(ctx, resolve, req.Patterns, req.Search)
 	if err != nil {
-		return nil, nil, err
+		return nil, none, err
 	}
 
 	files := make([]TraceFile, len(plan.Files))
@@ -78,14 +80,14 @@ func SearchMarkingCutLines(ctx context.Context, engine *trace.Engine, req Search
 	}
 	answer, err := Trace(ctx, files, req.Catalogue, req.Selection, req.Findings)
 	if err != nil {
-		return nil, nil, err
+		return nil, none, err
 	}
 	resp.Signatures = answer.Signatures
 	resp.Findings = answer.Findings
 	resp.FindingSummary = answer.FindingSummary
 	addSkips(resp, answer.Skipped)
 	resp.Time = time.Since(start).Seconds()
-	return resp, answer.CutLines, nil
+	return resp, answer.Marks, nil
 }
 
 // addSkips appends to the answer's skipped files the files the scan

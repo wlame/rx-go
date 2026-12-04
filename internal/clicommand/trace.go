@@ -398,15 +398,16 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 
 	opts := traceOptions(p, requestID, webhooks.firer)
 	opts.UncachedPaths = uncached
-	// cutLines are the finding lines the line text limit cut, which the
-	// human output marks; a trace without signatures has none.
-	var cutLines map[output.FindingKey]output.CutLines
+	// marks is what the human output shows beside the findings of the
+	// answer (their cut lines, their times as the log writes them); a
+	// trace without signatures has none.
+	var marks output.FindingMarks
 	// stream writes the --json document while the search runs; nil for
 	// the other outputs.
 	var stream *streamedTraceJSON
 	switch {
 	case selection != nil:
-		resp, cutLines, err = runSignatureTrace(ctx, engine, signatureTrace{
+		resp, marks, err = runSignatureTrace(ctx, engine, signatureTrace{
 			paths: validated, patterns: patterns, opts: opts, params: p,
 			selection: selection, spooled: uncached,
 		})
@@ -436,7 +437,7 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	if p.jsonOutput {
 		return writeTraceJSON(out, resp)
 	}
-	return writeTraceHuman(out, resp, p, findingsFormat{order: selection.order(), cutLines: cutLines})
+	return writeTraceHuman(out, resp, p, findingsFormat{order: selection.order(), marks: marks})
 }
 
 // searchStreamed runs the search of `rx trace --json` without
@@ -827,23 +828,24 @@ func writeTraceJSON(out io.Writer, resp any) error {
 // match list as "file:line:offset [pattern]", and — when context was
 // asked for — the context section built by internal/output. A trace
 // with signatures adds the findings after them (output.FormatFindingsCLI),
-// their counts in the selection's order, each cut line of a finding
-// ending with the cut marker.
+// their counts in the selection's order, each finding with its time when
+// the run read times, each cut line of one ending with the cut marker.
 func writeTraceHuman(out io.Writer, resp *rxtypes.TraceResponse, p traceParams, f findingsFormat) error {
 	colorize, err := shouldColorize(p.colorFlag, out)
 	if err != nil {
 		return exitWithError(os.Stderr, ExitUsageError, "%s", err.Error())
 	}
 	_, _ = fmt.Fprint(out, output.FormatTraceCLI(resp, traceFormatOptions(p, colorize)))
-	_, _ = fmt.Fprint(out, output.FormatFindingsCLI(resp, output.FindingsFormatOptions{Order: f.order, Colorize: colorize, CutLines: f.cutLines}))
+	_, _ = fmt.Fprint(out, output.FormatFindingsCLI(resp, output.FindingsFormatOptions{Order: f.order, Colorize: colorize, Marks: f.marks}))
 	return nil
 }
 
 // findingsFormat is what the findings part of the human output needs
-// beside the answer: the selection's order and the cut lines.
+// beside the answer: the selection's order, and the cut lines and the
+// times of the findings.
 type findingsFormat struct {
-	order    []string
-	cutLines map[output.FindingKey]output.CutLines
+	order []string
+	marks output.FindingMarks
 }
 
 // traceFormatOptions are the human output's settings for a run: the

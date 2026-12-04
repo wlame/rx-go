@@ -63,7 +63,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `-P`, `--pcre2` | `bool` | `false` | Use the PCRE2 engine, for look-around and backreferences (ripgrep `-P`) |
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
-| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. With `--signatures`: every finding gets its time, and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read for findings. `--time=false` turns it off when `RX_TIME` is on. Without `--signatures` it changes nothing |
+| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read for findings. `--time=false` turns it off when `RX_TIME` is on. Without `--signatures` it changes nothing |
 
 The spellings of one list flag may be mixed, and every value is kept in
 the order given: `-e A --regex B` searches `A` and `B`
@@ -228,10 +228,11 @@ times: `--time`, or `RX_TIME=1` without the flag (`--time=false` turns
 them off either way). The whole rule is on the signatures page,
 [Times on request](../concepts/signatures.md#times-on-request).
 
-- **With times**, every finding has its time (`time_ms`). The default
-  set is whole.
+- **With times**, every finding has its time (`time_ms`), and the human
+  output prints it on the finding's place line. The default set is
+  whole.
 - **Without times**, no timestamp is read for the findings: every
-  `time_ms` is `null`. The default set (a bare `--signatures`,
+  `time_ms` is `null` and the place line has no time. The default set (a bare `--signatures`,
   `default`, `-default`) leaves out the signatures that need every
   line's time: the built-ins `log-burst`, `time-gap`, `time-backwards`
   and `unprefixed-run`, and a signature of your own on the `density`,
@@ -275,6 +276,14 @@ app.log:4-6  python-traceback  traceback · high
 - Each finding is `path:start[-end]  id  group · level`, then its lines,
   numbered, `:` after a finding's own line and `-` after a line asked
   for around it.
+- With `--time` (or `RX_TIME=1`), a finding that has a time gets it at
+  the end of its place line, as the log line writes its wall clock,
+  with milliseconds only when they are not zero:
+  `app.log:4-6  python-traceback  traceback · high  2026-03-02 09:00:07`,
+  `… 2026-03-02 09:00:07.250`. A line stamped `2026-01-15T10:00:05+01:00`
+  prints `2026-01-15 10:00:05`, whatever `RX_LOG_TZ` is. A finding
+  without a time, and every finding of a run without times, prints the
+  place line alone. The time is never colored.
 - A line of a finding, or a line asked for around it, longer than
   `RX_MAX_LINE_TEXT_BYTES` (1 MiB by default) shows its first bytes and
   ends with ` [line truncated]`, as a cut match line does. The JSON
