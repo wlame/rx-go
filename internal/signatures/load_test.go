@@ -876,36 +876,6 @@ func TestLoad_SignatureOrder(t *testing.T) {
 	}
 }
 
-// A duration is a whole number of days or Go's syntax, at most
-// maxDurationDays days: a longer one, or one that does not fit a
-// time.Duration, is an error rather than a wrapped-around value.
-func TestParseDuration(t *testing.T) {
-	cases := []struct {
-		text string
-		want time.Duration
-		ok   bool
-	}{
-		{"60s", time.Minute, true},
-		{"500ms", 500 * time.Millisecond, true},
-		{"1d", 24 * time.Hour, true},
-		{"3650d", 3650 * 24 * time.Hour, true},
-		{"3651d", 0, false},
-		{"213504d", 0, false},
-		{"9223372036854775807d", 0, false},
-		{"87601h", 0, false},
-		{"99999999999h", 0, false},
-		{"-1d", 0, false},
-		{"-5s", 0, false},
-		{"d", 0, false},
-	}
-	for _, tc := range cases {
-		got, err := parseDuration(tc.text)
-		if (err == nil) != tc.ok || (tc.ok && got != tc.want) {
-			t.Errorf("%q: %v, %v; want %v, ok=%v", tc.text, got, err, tc.want, tc.ok)
-		}
-	}
-}
-
 // Redactors are every active signature that redacts, opt-in ones too,
 // in catalogue order; a disabled built-in is not one.
 func TestCatalogue_Redactors(t *testing.T) {

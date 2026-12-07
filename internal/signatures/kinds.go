@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/wlame/rx-go/internal/durations"
 )
 
 // validators are the values `validate` accepts.
@@ -388,7 +390,7 @@ func (p *sigParser) paramValue(spec paramSpec, n *yaml.Node) (float64, bool) {
 	if spec.kind == paramBucket && text == "auto" {
 		return 0, true
 	}
-	d, perr := parseDuration(text)
+	d, perr := durations.Parse(text)
 	if perr != nil {
 		p.fail(newFieldError(n, "%s: %s", spec.name, perr.Error()))
 		return 0, false
@@ -402,7 +404,7 @@ func (p *sigParser) paramValue(spec paramSpec, n *yaml.Node) (float64, bool) {
 	seconds := d.Seconds()
 	if seconds < spec.min || seconds > spec.max {
 		p.fail(newFieldError(n, "%s: %s is out of range %s to %s", spec.name, text,
-			formatDuration(secondsDuration(spec.min)), formatDuration(secondsDuration(spec.max))))
+			durations.Format(secondsDuration(spec.min)), durations.Format(secondsDuration(spec.max))))
 		return 0, false
 	}
 	return seconds, true

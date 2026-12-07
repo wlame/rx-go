@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/wlame/rx-go/internal/durations"
 )
 
 // conceptPage is the page, relative to this package's directory.
@@ -96,9 +98,9 @@ func pageDefault(p paramSpec) string {
 		if p.def == 0 {
 			return "auto"
 		}
-		return formatDuration(secondsDuration(p.def))
+		return durations.Format(secondsDuration(p.def))
 	case paramDuration:
-		return formatDuration(secondsDuration(p.def))
+		return durations.Format(secondsDuration(p.def))
 	}
 	return strconv.FormatFloat(p.def, 'f', -1, 64)
 }
@@ -107,9 +109,9 @@ func pageDefault(p paramSpec) string {
 func pageRange(p paramSpec) string {
 	switch p.kind {
 	case paramBucket:
-		return "`auto`, or " + formatDuration(secondsDuration(p.min)) + " to " + formatDuration(secondsDuration(p.max))
+		return "`auto`, or " + durations.Format(secondsDuration(p.min)) + " to " + durations.Format(secondsDuration(p.max))
 	case paramDuration:
-		return formatDuration(secondsDuration(p.min)) + " to " + formatDuration(secondsDuration(p.max))
+		return durations.Format(secondsDuration(p.min)) + " to " + durations.Format(secondsDuration(p.max))
 	}
 	return strconv.FormatFloat(p.min, 'f', -1, 64) + " to " + strconv.FormatFloat(p.max, 'f', -1, 64)
 }

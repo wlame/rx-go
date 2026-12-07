@@ -1,13 +1,14 @@
 package signatures
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/wlame/rx-go/internal/durations"
 )
 
 // MeasureParams holds the parameters of one measure, defaults applied
@@ -131,7 +132,7 @@ func (p DensityParams) Canonical() []byte { return canonical("density", p.Fields
 
 // Fields lists the parameters of time-gap.
 func (p TimeGapParams) Fields() []Param {
-	return []Param{{"min_gap", formatDuration(p.MinGap)}, {"factor", p.Factor}}
+	return []Param{{"min_gap", durations.Format(p.MinGap)}, {"factor", p.Factor}}
 }
 
 // Canonical gives the deterministic bytes of the parameters.
@@ -139,7 +140,7 @@ func (p TimeGapParams) Canonical() []byte { return canonical("time-gap", p.Field
 
 // Fields lists the parameters of time-backwards.
 func (p TimeBackwardsParams) Fields() []Param {
-	return []Param{{"tolerance", formatDuration(p.Tolerance)}}
+	return []Param{{"tolerance", durations.Format(p.Tolerance)}}
 }
 
 // Canonical gives the deterministic bytes of the parameters.
@@ -235,9 +236,6 @@ type measureDef struct {
 	removed map[string]string
 }
 
-// day is the length of the "d" duration unit.
-const day = 24 * time.Hour
-
 // measureDefs is the measure table: every measure name the loader
 // knows, with its parameters, defaults and ranges. Parsing, defaults,
 // range checks and `rx signatures template` all read it.
@@ -294,7 +292,7 @@ var measureDefs = map[string]measureDef{
 	},
 	"density": {
 		params: []paramSpec{
-			{name: "bucket", kind: paramBucket, def: 0, min: 1, max: 7 * day.Seconds()},
+			{name: "bucket", kind: paramBucket, def: 0, min: 1, max: 7 * durations.Day.Seconds()},
 			{name: "factor", kind: paramFloat, def: 5, min: 1, max: 1000},
 			{name: "z", kind: paramFloat, def: 3.5, min: 0, max: 100},
 			{name: "min_count", kind: paramInt, def: 100, min: 1, max: 1e9},
@@ -306,7 +304,7 @@ var measureDefs = map[string]measureDef{
 	},
 	"time-gap": {
 		params: []paramSpec{
-			{name: "min_gap", kind: paramDuration, def: 60, min: 0.001, max: 365 * day.Seconds()},
+			{name: "min_gap", kind: paramDuration, def: 60, min: 0.001, max: 365 * durations.Day.Seconds()},
 			{name: "factor", kind: paramFloat, def: 50, min: 1, max: 10000},
 		},
 		build: func(v paramValues) MeasureParams {
@@ -316,7 +314,7 @@ var measureDefs = map[string]measureDef{
 	},
 	"time-backwards": {
 		params: []paramSpec{
-			{name: "tolerance", kind: paramDuration, def: 1, min: 0, max: day.Seconds()},
+			{name: "tolerance", kind: paramDuration, def: 1, min: 0, max: durations.Day.Seconds()},
 		},
 		build:              func(v paramValues) MeasureParams { return TimeBackwardsParams{Tolerance: v.duration("tolerance")} },
 		needsEveryLineTime: true,
@@ -348,80 +346,11 @@ func defaultMeasureParams(name string) (MeasureParams, bool) {
 	return def.build(values), true
 }
 
-// durationUnits are the units a duration may be written in, largest
-// first: formatDuration writes the largest that divides the value.
-var durationUnits = []struct {
-	suffix string
-	unit   time.Duration
-}{
-	{"d", day},
-	{"h", time.Hour},
-	{"m", time.Minute},
-	{"s", time.Second},
-	{"ms", time.Millisecond},
-}
-
-// maxDurationDays is the longest duration a measure parameter may be
-// written as, in days (about ten years). Every parameter's own range is
-// far shorter; the bound is checked before a day count is multiplied
-// into a time.Duration, so a large count is refused rather than wrapped
-// around to a small value.
-const maxDurationDays = 3650
-
-// parseDuration reads a duration as a measure parameter writes it: a
-// whole number of days ("1d"), or Go's duration syntax ("500ms", "60s",
-// "1h30m"). It refuses a negative duration and one longer than
-// maxDurationDays days.
-func parseDuration(text string) (time.Duration, error) {
-	tooLong := fmt.Errorf("%q is longer than %dd", text, maxDurationDays)
-	if days, ok := strings.CutSuffix(text, "d"); ok {
-		n, err := strconv.ParseInt(days, 10, 64)
-		switch {
-		case err != nil && errors.Is(err, strconv.ErrRange):
-			return 0, tooLong
-		case err != nil || n < 0:
-			return 0, fmt.Errorf("%q is not a duration: write a whole number of days, such as 1d", text)
-		case n > maxDurationDays:
-			return 0, tooLong
-		}
-		return time.Duration(n) * day, nil
-	}
-	// time.ParseDuration refuses a value that does not fit a
-	// time.Duration with the same error as a typo, so one message
-	// covers both.
-	d, err := time.ParseDuration(text)
-	switch {
-	case err != nil:
-		return 0, fmt.Errorf("%q is not a duration of at most %dd: write a number and a unit (ms, s, m, h, d), such as 60s",
-			text, maxDurationDays)
-	case d < 0:
-		return 0, fmt.Errorf("%q is negative: a duration is 0 or more", text)
-	case d > maxDurationDays*day:
-		return 0, tooLong
-	}
-	return d, nil
-}
-
-// formatDuration writes a duration in the largest unit that divides it
-// exactly ("60s" is "1m", "90s" stays "90s"); one under a millisecond
-// is written in Go's syntax.
-func formatDuration(d time.Duration) string {
-	if d == 0 {
-		return "0s"
-	}
-	for _, u := range durationUnits {
-		if d%u.unit == 0 {
-			return strconv.FormatInt(int64(d/u.unit), 10) + u.suffix
-		}
-	}
-	return d.String()
-}
-
 // formatBucket writes a density bucket: "auto" for 0, else the
 // duration.
 func formatBucket(d time.Duration) string {
 	if d == 0 {
 		return "auto"
 	}
-	return formatDuration(d)
+	return durations.Format(d)
 }
