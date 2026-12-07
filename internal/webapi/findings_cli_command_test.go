@@ -40,8 +40,10 @@ func TestFindingsRoute_CLICommandCarriesTheFilters(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := f.getFindings(t, tc.query...)
-		if got.CLICommand != tc.wantCmd {
-			t.Errorf("%s: cli_command %q, want %q", tc.name, got.CLICommand, tc.wantCmd)
+		// The server reads the findings' times: every command ends with
+		// --time.
+		if want := tc.wantCmd + " --time"; got.CLICommand != want {
+			t.Errorf("%s: cli_command %q, want %q", tc.name, got.CLICommand, want)
 		}
 		note := ""
 		if got.CLICommandNote != nil {
@@ -54,7 +56,7 @@ func TestFindingsRoute_CLICommandCarriesTheFilters(t *testing.T) {
 	// The narrowed command selects the signatures of the filtered
 	// findings and no other: resolving it gives exactly those ids.
 	got := f.getFindings(t, "group", "severity")
-	selection := strings.TrimPrefix(got.CLICommand, base)
+	selection := strings.TrimSuffix(strings.TrimPrefix(got.CLICommand, base), " --time")
 	resolved, err := f.cat.Resolve(selection, signatures.TimesWanted)
 	if err != nil {
 		t.Fatalf("resolve %q: %v", selection, err)

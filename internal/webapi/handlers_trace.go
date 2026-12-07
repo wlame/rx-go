@@ -441,6 +441,9 @@ func registerTraceHandlers(s *Server, api huma.API) {
 		if sel != nil {
 			params["signatures"] = in.Signatures
 			params["mask_secrets"] = s.cfg.Findings.Scan.MaskSecrets
+			// The server reads the findings' times and scans the whole
+			// default set, which rx trace does only with --time.
+			params["time"] = true
 		}
 		cli := BuildCLICommand("trace", params)
 		resp.CLICommand = &cli

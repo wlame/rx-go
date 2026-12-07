@@ -250,7 +250,18 @@ set. See [api/webhooks](../api/webhooks.md).
    masking mode (`--mask-secrets`, else `RX_MASK_SECRETS`) and the
    files list refresh (`--tree-refresh`, else `RX_TREE_REFRESH_SECONDS`)
    are read here too; a change to them or to a signature file takes a
-   restart
+   restart. The server always reads its findings' times: it has no
+   `--time` flag and does not read `RX_TIME`. Its scans run the whole
+   default set, the signatures that need every line's time
+   (`log-burst`, `time-gap`, `time-backwards`, `unprefixed-run`)
+   included, every finding carries `time_ms`, and the viewer's
+   timeline places them. Every findings `cli_command` it writes
+   (`GET /v1/findings`, the tasks of `POST /v1/findings`,
+   `GET /v1/trace` with `signatures`) therefore ends with `--time`, so
+   the command gives the same findings from a terminal. A file scanned
+   from a terminal without `--time` is `partial` here until the four
+   are scanned; its other findings get their times on the first read,
+   without a new scan
 9. Register HTTP middleware (security headers, request ID, structured
    logging, panic recovery, Prometheus metrics middleware, and last the
    `RX_API_TOKEN` Bearer check on `/v1`; see

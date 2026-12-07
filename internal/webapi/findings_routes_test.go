@@ -431,7 +431,7 @@ func TestFindingsRoute_BeforeAnyScanAnswersNoneAndNeverScans(t *testing.T) {
 	got := f.getFindings(t)
 	want := []string{f.builtin, "err-line", "py-trace", "pem-key"}
 	if got.State != "none" || len(got.Checked) != 0 || !sameSet(got.Missing, want) || len(got.Findings) != 0 ||
-		got.Total != 0 || got.Ticks != nil || got.CLICommand != "rx trace "+f.log+" --signatures=default" {
+		got.Total != 0 || got.Ticks != nil || got.CLICommand != "rx trace "+f.log+" --signatures=default --time" {
 		t.Fatalf("answer %+v, want none with %v missing", got, want)
 	}
 	if scans != 0 {

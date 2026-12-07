@@ -138,7 +138,10 @@ server masks secrets, within `RX_FINDINGS_TEXT_MAX_BYTES`) and
 `finding_summary` (per file id). Masking is the server's mode
 (`rx serve --mask-secrets` or `RX_MASK_SECRETS=1`; off by default),
 not a request parameter, and `cli_command` carries `--mask-secrets`
-when the server masks. The matches of `regexp` stay unmasked, with
+when the server masks. The server reads the findings' times and scans
+the whole default set, so with `signatures` the `cli_command` always
+ends with `--time`: from a terminal the command scans the same
+signatures and prints the same findings. The matches of `regexp` stay unmasked, with
 `signatures` or without: they are the output of the caller's own
 pattern. With `signatures`, `regexp`
 may be left out: the answer then has no pattern and no match. `no_cache` also skips the findings

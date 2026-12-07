@@ -77,9 +77,10 @@ func startRouterFixture(t *testing.T) routerFixture {
 	// masking off.
 	t.Setenv("RX_SIGNATURES_PATH", t.TempDir())
 	t.Setenv("RX_MASK_SECRETS", "")
-	// The server reads times whatever RX_TIME says; with it on, each rx
-	// the test runs reads them too and scans the same default set.
-	t.Setenv("RX_TIME", "1")
+	// The server reads the times of findings whatever RX_TIME says; with it
+	// off, an rx the test runs reads them only when the command the server
+	// wrote names --time.
+	t.Setenv("RX_TIME", "")
 	if err := paths.SetSearchRoots([]string{root}); err != nil {
 		t.Fatalf("set search roots: %v", err)
 	}
@@ -424,7 +425,7 @@ func TestCLICommand_IndexAndScanTasksRenderCommandsThatDoTheSame(t *testing.T) {
 		status := f.runTaskStatus(t, "/v1/findings", map[string]any{"path": dir})
 		result := status["result"].(map[string]any)
 		rendered, _ := status["cli_command"].(string)
-		want := "rx scan " + dir + " --recursive --signatures=default"
+		want := "rx scan " + dir + " --recursive --signatures=default --time"
 		if rendered != want || result["cli_command"] != want {
 			t.Fatalf("cli_command\n got  %q (result %q)\n want %q", rendered, result["cli_command"], want)
 		}
@@ -451,7 +452,7 @@ func TestCLICommand_IndexAndScanTasksRenderCommandsThatDoTheSame(t *testing.T) {
 		status := f.runTaskStatus(t, "/v1/findings", map[string]any{"path": hiddenDir})
 		result := status["result"].(map[string]any)
 		rendered, _ := status["cli_command"].(string)
-		want := "rx scan " + hiddenDir + " --recursive --hidden --signatures=default"
+		want := "rx scan " + hiddenDir + " --recursive --hidden --signatures=default --time"
 		if rendered != want {
 			t.Fatalf("cli_command\n got  %q\n want %q", rendered, want)
 		}
@@ -465,7 +466,7 @@ func TestCLICommand_IndexAndScanTasksRenderCommandsThatDoTheSame(t *testing.T) {
 		path := filepath.Join(dir, "a.log")
 		status := f.runTaskStatus(t, "/v1/findings", map[string]any{"path": path, "signatures": "traceback,severity", "force": true})
 		rendered, _ := status["cli_command"].(string)
-		want := "rx scan " + path + " --signatures=traceback,severity --force"
+		want := "rx scan " + path + " --signatures=traceback,severity --force --time"
 		if rendered != want {
 			t.Fatalf("cli_command\n got  %q\n want %q", rendered, want)
 		}

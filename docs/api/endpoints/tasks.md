@@ -160,7 +160,7 @@ GET /v1/tasks/{task_id}
 | `bytes_total` | int64 \| null | How far into the file a findings task reads to reach the end of its text: the size of the file as stored on disk, except for a systemd journal, where it is the end of the journal's last object (a live journal is preallocated, and the zeros after its objects are never read); `null` when `bytes_read` is. A findings task's `progress` is `bytes_read / bytes_total` |
 | `files_done` | int64 \| null | A task over a directory: the entries of `files_total` it has ended (indexed or scanned, skipped, or failed). `null` for a task over one file, and while the task lists the directory |
 | `files_total` | int64 \| null | A task over a directory: the entries its walk listed. `null` when `files_done` is |
-| `cli_command` | string | The `rx` command that does what the task does: `rx index PATH` for an index task of `POST /v1/index`, `rx scan PATH --signatures=SEL` for a findings task, with `--recursive` for a directory, `--hidden` when the server serves hidden entries (`rx serve --hidden`, `RX_HIDDEN`), `--force` when the request forced, `--mask-secrets` when the server masks secrets, and `--threshold=N` as the index request gave it; `rx compress PATH` for a compress task (with `--output=…`, `--force`, `--build-index=false`, and a frame size or level that differs from the default, as the request gave them); `rx logs index HANDLE` for a chain_index task (with `--force`). `""` for the index builds `GET /v1/samples` and the log chains start |
+| `cli_command` | string | The `rx` command that does what the task does: `rx index PATH` for an index task of `POST /v1/index`, `rx scan PATH --signatures=SEL` for a findings task, with `--recursive` for a directory, `--hidden` when the server serves hidden entries (`rx serve --hidden`, `RX_HIDDEN`), `--force` when the request forced, `--mask-secrets` when the server masks secrets and always `--time` last for a findings task (the server's scans read times and run the whole default set), and `--threshold=N` as the index request gave it; `rx compress PATH` for a compress task (with `--output=…`, `--force`, `--build-index=false`, and a frame size or level that differs from the default, as the request gave them); `rx logs index HANDLE` for a chain_index task (with `--force`). `""` for the index builds `GET /v1/samples` and the log chains start |
 | `result` | object \| null | Populated only when `status == "completed"`, `null` before; `IndexTaskResult`, `CompressTaskResult`, `ChainIndexTaskResult` or `FindingsResponse` by operation, `FolderTaskResult` for a task over a directory |
 
 ### Result shape by operation
@@ -251,7 +251,7 @@ time, so `RX_MAX_SIGNATURE_SCANS` still bounds the files read at once.
   "bytes_total": 4194304,
   "files_done":  12,
   "files_total": 214,
-  "cli_command": "rx scan /var/log/app --recursive --signatures=default",
+  "cli_command": "rx scan /var/log/app --recursive --signatures=default --time",
   "result":      null
 }
 ```
@@ -273,7 +273,7 @@ The result, `FolderTaskResult`:
   "failed_files":  [
     {"path": "/var/log/app/worker.log.3.gz", "error": "…"}
   ],
-  "cli_command":   "rx scan /var/log/app --recursive --signatures=default"
+  "cli_command":   "rx scan /var/log/app --recursive --signatures=default --time"
 }
 ```
 
@@ -327,7 +327,7 @@ curl -s -X DELETE 'http://127.0.0.1:7777/v1/tasks/440cb10b-c583-42ca-9283-840f51
   "bytes_total": 127926272,
   "files_done":  null,
   "files_total": null,
-  "cli_command": "rx scan /var/log/app.log --signatures=default",
+  "cli_command": "rx scan /var/log/app.log --signatures=default --time",
   "result":      null
 }
 ```

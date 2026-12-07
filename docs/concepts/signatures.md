@@ -888,7 +888,9 @@ rx scan --recursive /var/log/app --signatures=traceback,sql
 
 `rx serve` loads the signatures once when it starts and logs each load
 error; a change to a signature file takes a restart. The routes give
-what the CLI gives, through the same scan, cache and masking:
+what the CLI gives with `--time`, through the same scan, cache and
+masking: the server always reads times and scans the whole default
+set, and every findings `cli_command` it writes ends with `--time`.
 
 - [`GET /v1/signatures`](../api/endpoints/signatures.md): the catalogue,
   as `rx signatures --json` prints it, load errors included.
@@ -899,9 +901,9 @@ what the CLI gives, through the same scan, cache and masking:
   scan of a file, or of every file under a directory one at a time, as a
   background task, at most `RX_MAX_SIGNATURE_SCANS` files read at once,
   cancelled by `DELETE /v1/tasks/{task_id}`; its `cli_command` is the
-  [`rx scan`](../cli/scan.md) command that does the same.
+  [`rx scan … --time`](../cli/scan.md) command that does the same.
 - `signatures` on [`GET /v1/trace`](../api/endpoints/trace.md#signatures):
-  the answer of `rx trace --signatures=… --json`.
+  the answer of `rx trace --signatures=… --time --json`.
 - `findings` on each file of [`GET /v1/tree`](../api/endpoints/tree.md):
   the file's state and findings count, from its `meta.json` alone.
 

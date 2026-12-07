@@ -133,6 +133,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `partial` against the default set; `rx scan --time` scans the rest.
   `rx serve` is unchanged: it reads times and scans the whole default
   set.
+- Every `cli_command` `rx serve` writes for findings ends with `--time`,
+  so the command gives from a terminal the findings the server gave:
+  `GET /v1/findings` (`rx trace app.log --signatures=default --time`),
+  the task of `POST /v1/findings` for a file or a directory
+  (`rx scan app.log --signatures=default --time`) and the task's result,
+  and `GET /v1/trace` with `signatures`. `--time` comes last, after
+  `--mask-secrets` on a server that masks. Nothing else in the server's
+  answers changes.
 - A signature scan reads a line's timestamp only where a finding needs
   it: the finding's first line, and the lines before it back to the
   nearest stamped one within `RX_TIMESTAMP_LOOKBACK_KB`. Before, it read

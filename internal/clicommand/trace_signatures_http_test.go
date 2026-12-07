@@ -64,7 +64,7 @@ func TestTraceSignatures_HTTPAnswerIsTheCLIAnswer(t *testing.T) {
 	}
 	traceanswer.RequireSame(t, "server, then CLI from the cache", fromServer, fromCLI)
 	traceanswer.RequireSame(t, "server without the cache", httpTrace(url.Values{"no_cache": {"true"}}), fromCLI)
-	if want := "rx trace " + path + " --signatures=traceback,error-line"; fromServer.CLICommand == nil || *fromServer.CLICommand != want {
+	if want := "rx trace " + path + " --signatures=traceback,error-line --time"; fromServer.CLICommand == nil || *fromServer.CLICommand != want {
 		t.Errorf("cli_command %v, want %q", fromServer.CLICommand, want)
 	}
 

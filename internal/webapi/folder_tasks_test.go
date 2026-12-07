@@ -114,7 +114,7 @@ func TestFindingsFolderTask_ScansEveryListedFileOneAtATime(t *testing.T) {
 	f := fixture
 	root := validated(t, f.root)
 	started := f.startTask(t, "/v1/findings", map[string]any{"path": f.root})
-	wantCLI := "rx scan " + root + " --recursive --signatures=default"
+	wantCLI := "rx scan " + root + " --recursive --signatures=default --time"
 	if started.CLICommand != wantCLI || started.Path != root {
 		t.Errorf("202: %+v, want cli_command %q", started, wantCLI)
 	}
@@ -176,7 +176,7 @@ func TestFindingsFolderTask_SkipsCurrentFilesUnlessForced(t *testing.T) {
 	if scans.Load() != 2 {
 		t.Errorf("forced scan read %d files, want 2", scans.Load())
 	}
-	if !strings.HasSuffix(forced.CLICommand, " --recursive --signatures=default --force") {
+	if !strings.HasSuffix(forced.CLICommand, " --recursive --signatures=default --force --time") {
 		t.Errorf("forced cli_command %q", forced.CLICommand)
 	}
 }
@@ -356,19 +356,26 @@ func TestFolderTasks_ASecondPostForTheDirectory(t *testing.T) {
 }
 
 // A task over one file carries its command too: rx index FILE for an
-// index task, rx scan FILE --signatures=SEL for a findings task, with
-// --mask-secrets when the server masks; files_done and files_total stay
-// null.
+// index task, rx scan FILE --signatures=SEL … --time for a findings task,
+// with --mask-secrets before --time when the server masks, and the
+// result's rx trace … --time; files_done and files_total stay null.
 func TestTasks_AFileTaskCarriesItsCommand(t *testing.T) {
 	for _, mask := range []bool{false, true} {
 		f := newFindingsFixture(t, masking(mask))
 		log := validated(t, f.log)
 		scan := f.startTask(t, "/v1/findings", map[string]any{"path": f.log, "signatures": "err-line", "force": true})
 		wantScan := "rx scan " + log + " --signatures=err-line --force"
+		wantTrace := "rx trace " + log + " --signatures=err-line"
 		if mask {
 			wantScan += " --mask-secrets"
+			wantTrace += " --mask-secrets"
 		}
+		wantScan += " --time"
+		wantTrace += " --time"
 		done, _ := f.finish(t, scan.TaskID)
+		if result, _ := done.Result.(map[string]any); result["cli_command"] != wantTrace {
+			t.Errorf("mask=%v result's cli_command %v, want %q", mask, result["cli_command"], wantTrace)
+		}
 		if scan.CLICommand != wantScan || done.CLICommand != wantScan || done.FilesDone != nil || done.FilesTotal != nil {
 			t.Errorf("mask=%v findings task: 202 %q, status %+v, want %q", mask, scan.CLICommand, done, wantScan)
 		}
@@ -607,7 +614,7 @@ func TestTasks_TheCommandWalksHiddenEntriesWhenTheServerDoes(t *testing.T) {
 	t.Cleanup(func() { paths.SetIncludeHidden(false) })
 
 	scan := f.startTask(t, "/v1/findings", map[string]any{"path": f.root})
-	if want := "rx scan " + root + " --recursive --hidden --signatures=default"; scan.CLICommand != want {
+	if want := "rx scan " + root + " --recursive --hidden --signatures=default --time"; scan.CLICommand != want {
 		t.Errorf("findings task: %q, want %q", scan.CLICommand, want)
 	}
 	if done, _ := f.finish(t, scan.TaskID); folderResult(t, done).FilesTotal != 4 {

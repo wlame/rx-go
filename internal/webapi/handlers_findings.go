@@ -247,10 +247,11 @@ func (s *Server) startFindingsScan(req rxtypes.FindingsScanRequest) (*findingsSc
 		return nil, ErrFileAccess(validated, err)
 	}
 	// The command lists what the task lists: --hidden on a server that
-	// serves hidden entries, --mask-secrets on one that masks.
+	// serves hidden entries, --mask-secrets on one that masks, and --time,
+	// since the server's scans read times and run the whole default set.
 	cliParams := map[string]any{
 		"path": validated, "hidden": paths.IncludeHidden(), "signatures": selectionText(req.Signatures),
-		"force": req.Force, "mask_secrets": s.cfg.Findings.Scan.MaskSecrets,
+		"force": req.Force, "mask_secrets": s.cfg.Findings.Scan.MaskSecrets, "time": true,
 	}
 	if src.Info().IsDir() {
 		cliParams["recursive"] = true
@@ -503,13 +504,15 @@ type findingsView struct {
 }
 
 // findingsCLIParams are the values the equivalent command of a findings
-// request is written from: the path, the selection spelled out, and the
-// server's masking mode, so the command gives the same findings.
+// request is written from: the path, the selection spelled out, the
+// server's masking mode, and --time, since the server always reads the
+// times of findings, so the command gives the same findings.
 func (s *Server) findingsCLIParams(path, selection string) map[string]any {
 	return map[string]any{
 		"path":         []string{path},
 		"signatures":   selectionText(selection),
 		"mask_secrets": s.cfg.Findings.Scan.MaskSecrets,
+		"time":         true,
 	}
 }
 

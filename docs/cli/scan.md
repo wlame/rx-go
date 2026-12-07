@@ -14,7 +14,9 @@ rx scan DIR [--recursive] [--signatures=SEL] [--force] [--json]
 
 ## Description
 
-`rx scan` is the command `POST /v1/findings` is the equivalent of. It
+`rx scan --time` is the command `POST /v1/findings` is the equivalent
+of: the server's scans read times and run the whole default set, so
+its task's `cli_command` ends with `--time`. It
 scans each file for the selected signatures (the default set unless
 `--signatures=` names others) and caches what it finds, one cache entry
 per file and signature. A signature whose entry is current for the file
@@ -193,6 +195,6 @@ rx scan -r /var/log/app --mask-secrets
 - [`rx signatures`](signatures.md) — the signatures and the selections
 - [`POST /v1/findings`](../api/endpoints/findings.md) — the same scan
   over HTTP, for a file or a directory; its task's `cli_command` is the
-  `rx scan` command that does the same
+  `rx scan … --time` command that does the same
 - [Signatures](../concepts/signatures.md) — the model, the cache and
   masking

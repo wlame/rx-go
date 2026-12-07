@@ -127,7 +127,7 @@ set is not.
       {"column": 9, "signatures": {"error-line": {"count": 1, "first_line": 11}}}
     ]
   },
-  "cli_command": "rx trace /var/log/app/app.log --before=1 --signatures=python-traceback,aws-access-key,private-key,error-line,blank-run --mask-secrets",
+  "cli_command": "rx trace /var/log/app/app.log --before=1 --signatures=python-traceback,aws-access-key,private-key,error-line,blank-run --mask-secrets --time",
   "cli_command_note": null
 }
 ```
@@ -142,7 +142,7 @@ set is not.
 | `total` | int | The stored findings of the checked signatures that pass the filters |
 | `findings` | array | The page, in the one order (first line, last line, signature id), or the reverse with `before_line`. The finding shape of [`GET /v1/trace`](trace.md) without `file` |
 | `ticks` | object \| null | With `ticks=W`; `null` without |
-| `cli_command` | string | The rx command that lists this answer's findings: `rx trace PATH --signatures=SELECTION`, where `SELECTION` is the request's selection narrowed by its `signature` and `group` filters — as ids (`err-line,py-trace`) when a filter narrows it, the selection as sent otherwise — with `--before=N` when `text` is set and `before` is above 0, and `--mask-secrets` on a server that masks |
+| `cli_command` | string | The rx command that lists this answer's findings: `rx trace PATH --signatures=SELECTION`, where `SELECTION` is the request's selection narrowed by its `signature` and `group` filters — as ids (`err-line,py-trace`) when a filter narrows it, the selection as sent otherwise — with `--before=N` when `text` is set and `before` is above 0, `--mask-secrets` on a server that masks, and always `--time` last: the server reads its findings' times and scans the whole default set, which a terminal does only with `--time` ([Times](#times)) |
 | `cli_command_note` | string \| null | Why `cli_command` lists more findings than this answer, when it does: a filter the command line has no flag for (`q`, `lines`, `after_line`, `before_line`: `q has no command-line flag: the command lists more findings than this answer`), or `signature`/`group` filters that keep no signature of the selection (the command then names the whole selection). `null` when the command gives exactly this answer's findings |
 
 ### Text
@@ -188,6 +188,20 @@ An epoch value is read as a wall clock in the zone, as samples reads
 it. A `density` series' `start_ms` belongs to no line: it is read the
 same way in the file's own frame, and under `file_tz` the series of a
 file whose timestamps carry zones are left out.
+
+**The server always reads times**, whatever `RX_TIME` says: its scans
+run the whole default set, the signatures that need every line's time
+included, and every finding carries `time_ms`. A terminal does the same
+only with `--time`, which is why every `cli_command` here ends with it.
+A file scanned from a terminal without `--time` shares the cache with
+the server: `GET` answers `partial` with `log-burst`, `time-gap`,
+`time-backwards` and `unprefixed-run` in `missing`, and the findings
+the cache holds get their times from the file on that first read, with
+no new scan (each finding's first line, then back within the lookback;
+the entries are written back with their times), so `ticks` work at
+once. A `POST` then scans the four missing signatures alone. The other
+way round, `rx trace --signatures` without `--time` reads the entries
+the server wrote and prints them without times.
 
 The answer is the same with a line index and without one, `ticks`
 aside: the index only spares the read of the head of the text for the
@@ -278,18 +292,19 @@ it.
   "message": "Scanning /var/log/app/app.log for 64 signatures; follow GET /v1/tasks/440cb10b-c583-42ca-9283-840f514c8bd4",
   "path": "/var/log/app/app.log",
   "started_at": "2026-10-11T08:49:44.199639Z",
-  "cli_command": "rx scan /var/log/app/app.log --signatures=default"
+  "cli_command": "rx scan /var/log/app/app.log --signatures=default --time"
 }
 ```
 
 `cli_command` is the [`rx scan`](../../cli/scan.md) command that does
 what the task does, the same in every status of the task: the
 selection spelled out, `--hidden` when the server serves hidden
-entries, `--force` when the request forced, and `--mask-secrets` when
-the server masks secrets. A request that joined
+entries, `--force` when the request forced, `--mask-secrets` when
+the server masks secrets, and always `--time` last, since the server's
+scans read times and run the whole default set. A request that joined
 a running task gets that task's command. (The task's result, a
 `FindingsResponse`, keeps the `cli_command` of `GET /v1/findings`, an
-`rx trace --signatures=…` command that prints the findings.)
+`rx trace --signatures=… --time` command that prints the findings.)
 
 Follow it at [`GET /v1/tasks/{task_id}`](tasks.md): operation
 `findings`, `queued` while it waits, `running` from its first read,
@@ -310,7 +325,7 @@ got shorter.
 Given a directory, one task scans every file the file tree lists under
 it, recursively, one at a time, in the walk's order, as
 `rx scan DIR --recursive` does, which is its `cli_command`
-(`rx scan /var/log/app --recursive --signatures=default`). A file that
+(`rx scan /var/log/app --recursive --signatures=default --time`). A file that
 is not text, and one whose findings are current for every selected
 signature (unless `force`), is skipped; one whose scan fails is
 recorded and the task goes on. Each file waits for its place in the
