@@ -43,11 +43,36 @@ type MatchTimes struct {
 	LogZone *time.Location
 }
 
-// timedFile is a file whose matches get their times: the file as the
-// search classified it, and the size the search was planned from.
+// TextBefore is the text a search reads before each of its files, as one
+// text with it: the earlier parts of a log chain before each part
+// (SearchPlan.Before).
+//
+// Go note: the interface has the one method the engine needs, so the
+// engine knows nothing of chains; the package that resolves the files
+// implements it.
+type TextBefore interface {
+	// TimeBefore returns the time the line that starts at start of file
+	// (its id in the answer, f<n>) takes from the text before that file:
+	// that of the nearest stamped line there, when it starts at most
+	// lookback bytes before the line, counted in the text the files make
+	// together. MS is nil when there is none, and when its time is not
+	// known. Written is nil when the clock that line writes is not known.
+	//
+	// The engine asks only for a line with no stamped line of its own file
+	// at or before it that starts less than lookback bytes into the file,
+	// from one goroutine, in the order of the matches. An error costs that
+	// line its time.
+	TimeBefore(ctx context.Context, file string, start, lookback int64) (rxtypes.MatchTime, error)
+}
+
+// timedFile is a file whose matches get their times: its id in the
+// answer, the file as the search classified it, the size the search was
+// planned from, and the text read before it, nil when there is none.
 type timedFile struct {
-	file SearchFile
-	size int64
+	id     string
+	file   SearchFile
+	size   int64
+	before TextBefore
 }
 
 // setMatchTimes sets the time of every match of matches, which are in the
@@ -80,7 +105,9 @@ func setMatchTimes(ctx context.Context, opts Options, files map[string]timedFile
 }
 
 // setFileMatchTimes is setMatchTimes for the matches of one file, read in
-// one pass over its text.
+// one pass over its text. A failure of the text before the file is
+// returned too, the first one, once every match has been read: it costs
+// only the matches that asked that text.
 func setFileMatchTimes(ctx context.Context, opts Options, f timedFile, matches []rxtypes.Match) error {
 	for i := range matches {
 		matches[i].TimeMS = rxtypes.MatchTime{Asked: true}
@@ -115,16 +142,34 @@ func setFileMatchTimes(ctx context.Context, opts Options, f timedFile, matches [
 		Parser: parser, Lookback: opts.Times.Lookback, LineBytes: matchLineBytes,
 	})
 	answer := answerTimesOf(format, opts.Times.LogZone)
+	var beforeErr error
 	for i := range matches {
-		t, ok, err := walk.TimeAt(text, matches[i].Offset)
+		start := matches[i].Offset
+		t, ok, err := walk.TimeAt(text, start)
 		if err != nil {
 			return err
 		}
 		if ok {
 			matches[i].TimeMS = matchTimeOf(t, answer)
+			continue
 		}
+		// The lookback of a line that starts below it covers the file from
+		// its first byte, so "no time" says that no line of the file up to
+		// this one is stamped: the look back goes on into the text before.
+		if f.before == nil || start >= opts.Times.Lookback {
+			continue
+		}
+		carried, err := f.before.TimeBefore(ctx, f.id, start, opts.Times.Lookback)
+		if err != nil {
+			if beforeErr == nil {
+				beforeErr = err
+			}
+			continue
+		}
+		carried.Asked = true
+		matches[i].TimeMS = carried
 	}
-	return nil
+	return beforeErr
 }
 
 // answerTimesOf is what turns a file's stored times into the answer's

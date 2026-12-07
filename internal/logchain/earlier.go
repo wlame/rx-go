@@ -10,8 +10,9 @@ import (
 
 // partEndsWithLineBreak reads the last byte of a part's text, decoding
 // at most its read limit of the text (samples.EndsWithLineBreak): the one
-// read the read back across a part edge makes of an earlier part, when
-// its facts cannot answer. Tests replace it to count the reads.
+// read that the read back across a part edge and the times of a search's
+// matches make of an earlier part, when its facts cannot answer. Tests
+// replace it to count the reads.
 var partEndsWithLineBreak = samples.EndsWithLineBreak
 
 // earlierOf is the text a ready chain reads before Response.Parts[k],
@@ -72,30 +73,49 @@ type earlierParts struct {
 // before part k's first byte. Its Start assumes the part that holds it
 // ends with a line break; OneEarlier says it may not.
 func (e *earlierParts) LastStamp(ctx context.Context, within int64) (samples.EarlierStamp, error) {
-	d := e.s.d
+	stamp, from, err := nearestStamp(e.s.d, e.k, within, func(j int) (bool, error) {
+		return e.endsWithLineBreak(ctx, j)
+	})
+	e.from = from
+	return stamp, err
+}
+
+// nearestStamp is the nearest line before the part at place k of the
+// chain d (an index of Response.Parts) with a timestamp of its own, when
+// it starts at most within bytes before that part's first byte, and the
+// place of the part that holds it. Its Start assumes that part ends with a
+// line break; OneEarlier says it may not. A part with lines and no such
+// line is passed over by its length in the chain read as one: its own, and
+// one more for the line break added after a part that ends without one,
+// which endsWithBreak reads. The read back of line_timestamps and the
+// times of a search's matches (chainTimes) both cross a part's edge by it.
+func nearestStamp(d *Description, k int, within int64, endsWithBreak func(j int) (bool, error)) (stamp samples.EarlierStamp, from int, err error) {
 	// passed is the length of the text of the parts the look back has
 	// passed over, from their first byte to part k's.
 	var passed int64
-	for j := e.k - 1; j >= 0 && passed <= within; j-- {
+	for j := k - 1; j >= 0 && passed <= within; j-- {
 		i := d.Order[j]
 		part, f := d.Candidate.Parts[i], d.facts[i]
 		if isEmpty(part, f) {
 			continue
 		}
 		if f.textLen == nil {
-			return samples.EarlierStamp{}, fmt.Errorf("the line index of %s does not give the length of its text", part.Name)
+			return samples.EarlierStamp{}, 0, fmt.Errorf("the line index of %s does not give the length of its text", part.Name)
 		}
 		if f.last == nil {
-			n, err := e.chainLength(ctx, j)
+			ends, err := endsWithBreak(j)
 			if err != nil {
-				return samples.EarlierStamp{}, err
+				return samples.EarlierStamp{}, 0, err
 			}
-			passed += n
+			passed += *f.textLen
+			if !ends {
+				passed++
+			}
 			continue
 		}
 		distance := passed + *f.textLen - f.last.Offset
 		if distance > within {
-			return samples.EarlierStamp{}, nil
+			return samples.EarlierStamp{}, 0, nil
 		}
 		stamp := samples.EarlierStamp{Found: true, Start: -distance, OneEarlier: true}
 		// SECURITY: the instant comes from the index or is not known; the
@@ -105,10 +125,20 @@ func (e *earlierParts) LastStamp(ctx context.Context, within int64) (samples.Ear
 		if f.lastMs != nil {
 			stamp.Instant, stamp.InstantOK = *f.lastMs, true
 		}
-		e.from = j
-		return stamp, nil
+		return stamp, j, nil
 	}
-	return samples.EarlierStamp{}, nil
+	return samples.EarlierStamp{}, 0, nil
+}
+
+// settled is stamp once it is known whether the part that holds it ends
+// with a line break: the one the chain adds after a part that ends without
+// one moves the line one byte further back.
+func settled(stamp samples.EarlierStamp, endsWithBreak bool) samples.EarlierStamp {
+	if !endsWithBreak {
+		stamp.Start--
+	}
+	stamp.OneEarlier = false
+	return stamp
 }
 
 // Settle implements samples.Earlier: stamp with the line break the
@@ -121,26 +151,7 @@ func (e *earlierParts) Settle(ctx context.Context, stamp samples.EarlierStamp) (
 	if err != nil {
 		return stamp, err
 	}
-	if !ends {
-		stamp.Start--
-	}
-	stamp.OneEarlier = false
-	return stamp, nil
-}
-
-// chainLength is the length of part j's text in the chain read as one:
-// its own, and one more for the line break added after a part that
-// ends without one.
-func (e *earlierParts) chainLength(ctx context.Context, j int) (int64, error) {
-	f := e.s.d.facts[e.s.d.Order[j]]
-	ends, err := e.endsWithLineBreak(ctx, j)
-	if err != nil {
-		return 0, err
-	}
-	if ends {
-		return *f.textLen, nil
-	}
-	return *f.textLen + 1, nil
+	return settled(stamp, ends), nil
 }
 
 // endsWithLineBreak reads whether part j's text ends with a line break:

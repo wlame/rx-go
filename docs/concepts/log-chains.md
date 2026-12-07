@@ -332,6 +332,12 @@ also gets `chain_line`, its global line. Context never crosses a part's
 edge. Another encoding of a part is skipped as `duplicate_part`, and
 what the paths reach more than once is searched once.
 
+With `--time` (`time=true` over HTTP) each match also gets `time_ms`,
+the time of its line. In a ready chain it is the time the concatenation
+gives the line, by the rule above: a line at the top of a part may take
+the timestamp of the part before it
+([The time of each match](../cli/logs.md#the-time-of-each-match)).
+
 A search never reads a part to describe its chain: each chain is
 described from its parts' stored line indexes and the head and tail of
 its active file, and no index build starts. A capped search

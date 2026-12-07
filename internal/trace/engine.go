@@ -210,6 +210,10 @@ type SearchPlan struct {
 	// skip_reasons list them first, then the files the search itself
 	// could not read in full.
 	Skipped []rxtypes.SkippedFile
+	// Before is the text read before each file, as one text with it; nil
+	// when each file is read on its own. Only a search with times
+	// (Options.Times) asks it.
+	Before TextBefore
 }
 
 // Resolver resolves the paths of a search into the files it reads: a
@@ -371,7 +375,7 @@ func (e *Engine) RunResolved(
 		} else {
 			fi = nil
 		}
-		timed[id] = timedFile{file: file, size: sz}
+		timed[id] = timedFile{id: id, file: file, size: sz, before: plan.Before}
 
 		// What the file is (filekind), decided once by ExpandPaths from
 		// the file's own bytes.

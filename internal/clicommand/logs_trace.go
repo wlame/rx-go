@@ -22,7 +22,7 @@ import (
 
 // newLogsTraceCommand builds `rx logs trace`: a search of log chains,
 // directories and files, as GET /v1/logs/trace gives it. It takes every
-// flag of `rx trace`.
+// flag of `rx trace` but --signatures and --mask-secrets.
 //
 // It never waits for background work and never reads a part to
 // describe its chain: each chain is described from its parts' stored
@@ -51,10 +51,13 @@ func newLogsTraceCommand(out io.Writer) *cobra.Command {
 			"cannot be read, 7 when a part of a chain was renamed or replaced while it was read, 2 for a " +
 			"pattern that does not compile and the usage errors of rx trace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runLogsTrace(out, f.params(cmd, args))
+			p := f.params(cmd, args)
+			p.readTimes = timesWanted(cmd)
+			return runLogsTrace(out, p)
 		},
 	}
 	bindTraceFlags(cmd, &f)
+	bindTimeFlag(cmd, logsTraceTimeUsage)
 	return cmd
 }
 
@@ -94,10 +97,12 @@ func runLogsTrace(out io.Writer, p traceParams) error {
 	// search below has set it.
 	defer func() { webhooks.finish(resp) }()
 
+	opts := traceOptions(p, requestID, webhooks.firer)
+	opts.Times = matchTimes(p.readTimes)
 	res, err := logchain.Search(context.Background(), trace.New(), logchain.SearchRequest{
 		Paths:    validated,
 		Patterns: patterns,
-		Options:  traceOptions(p, requestID, webhooks.firer),
+		Options:  opts,
 	})
 	if err != nil {
 		return logsTraceFailure(err)

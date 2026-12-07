@@ -37,12 +37,14 @@ func ChainTraceView(resp *rxtypes.ChainTraceResponse) *rxtypes.TraceResponse {
 // not known (the chain is not ready, or the scan left the line
 // unnumbered). A match in a file searched on its own reads
 // `<path>:<line>: <text>`. With several patterns, each row names its
-// pattern in square brackets before the text. Paths are escaped
-// (Printable); the text is printed as the file holds it.
+// pattern in square brackets before the text. A search with times prints
+// the time of the match's line before the colon (matchTimeSuffix). Paths
+// are escaped (Printable); the text is printed as the file holds it.
 //
 //	/var/log/syslog:123456 (syslog.3.gz:500): Oct  3 14:00:01 host sshd[812]: Accepted …
 //	/var/log/syslog:? (syslog.3.gz:500): …
 //	/var/log/notes.txt:12: …
+//	/var/log/app.log:1251 (app.log:1)  2026-10-03 09:59:58:     caused by: request timeout
 func FormatChainTraceCLI(resp *rxtypes.ChainTraceResponse, opts TraceFormatOptions) string {
 	if resp == nil {
 		return ""
@@ -59,6 +61,7 @@ func FormatChainTraceCLI(resp *rxtypes.ChainTraceResponse, opts TraceFormatOptio
 			if len(resp.Patterns) > 1 {
 				fmt.Fprintf(&b, " %s[%s%s%s%s]%s", c.grey, c.reset, c.magenta, Printable(resp.Patterns[m.Pattern]), c.grey, c.reset)
 			}
+			b.WriteString(matchTimeSuffix(m.TimeMS))
 			b.WriteString(": ")
 			b.WriteString(matchText(m.LineText, m.LineTextTruncated))
 			b.WriteByte('\n')

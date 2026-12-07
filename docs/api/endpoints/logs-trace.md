@@ -28,8 +28,12 @@ the same meaning and checks, except that `regexp` is required here and
 `signatures` is not taken: `path` and `regexp` repeat, `max_results`,
 `context`, `before_context`, `after_context`, the matching flags
 (`ignore_case`, `word_regexp`, `line_regexp`, `fixed_strings`, `pcre2`),
-`no_cache`, `no_index`, `no_recursive`, `request_id` and the
-`hook_on_*` webhooks.
+`no_cache`, `no_index`, `no_recursive`, `request_id`, the
+`hook_on_*` webhooks and `time`, the last parameter:
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `time` | `bool` | no | `false` | Give each match the time of its line in `time_ms`, as `rx logs trace --time` does: the line's own timestamp, or that of the nearest earlier stamped line within `RX_TIMESTAMP_LOOKBACK_KB`, which in a ready chain may be in an earlier part ([The time of each match](../../cli/logs.md#the-time-of-each-match)). The server reads times with the lookback and log zone of its signature scans. Since contract 2.3 |
 
 ### How each `path` is read
 
@@ -144,7 +148,7 @@ not to the description.
 The body of [`GET /v1/trace`](trace.md#response-200-ok), field for field,
 without its signature fields (`signatures`, `findings`,
 `finding_summary`), and with two additions: `chains`, and `chain` and
-`chain_line` on each match.
+`chain_line` on each match (and `time_ms` after them with `time=true`).
 
 ```json
 {
@@ -186,6 +190,8 @@ without its signature fields (`signatures`, `findings`,
 | `chains.*.fingerprint`, `state`, `reasons` | | As `GET /v1/logs/chain` gives them |
 | `matches[].chain` | string \| null | The id of the chain whose part the match is in; `null` for a file searched on its own |
 | `matches[].chain_line` | int64 | The match's line in its chain: the part's `global_start` + `absolute_line_number` − 1, the global line `GET /v1/logs/samples` takes. `-1` when not known: a file of its own, a chain that is pending or invalid, and a match whose `absolute_line_number` is `-1` |
+| `matches[].time_ms` | int64 \| null | With `time=true` only, the last member: the time of the matched line in milliseconds since the Unix epoch, as `GET /v1/logs/samples` gives that chain line in `line_timestamps`; `null` when there is none, and in a pending or invalid chain for a line at the top of a part whose time would come from an earlier part (not computed). Absent otherwise. Since contract 2.3 |
+| `cli_command` | string | The equivalent `rx logs trace` command; it ends with `--time` when `time=true` |
 
 Every other field means what it means on `GET /v1/trace`: `files` keep
 the paths as the walk or the request spelled them, a match's

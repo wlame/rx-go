@@ -451,6 +451,7 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 	get("log trace of a chain, a file and an invalid chain, capped, with context", "/v1/logs/trace",
 		q("path", at("rotated/app.log"), "path", at("three.log"), "path", at("broken/x.log"),
 			"regexp", "LINE [12]", "max_results", "4", "context", "1"), http.StatusOK)
+	get("log trace with the time of each match", "/v1/logs/trace", q("path", at("rotated"), "regexp", "LINE", "time", "true"), http.StatusOK)
 	get("log trace with a pattern that does not compile", "/v1/logs/trace", q("path", at("rotated"), "regexp", "a("),
 		http.StatusBadRequest)
 	get("log trace outside the root", "/v1/logs/trace", q("path", "/etc", "regexp", "a"), http.StatusForbidden)

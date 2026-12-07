@@ -39,8 +39,9 @@ import (
 const MaxTraceContextLines = 100
 
 // traceInput is the query-string shape for GET /v1/logs/trace: the
-// paths, the patterns (required), and the parameters every search route
-// shares (TraceSwitches). GET /v1/trace takes signatureTraceInput.
+// paths, the patterns (required), the parameters every search route
+// shares (TraceSwitches), and time. GET /v1/trace takes
+// signatureTraceInput.
 //
 // Notes on huma tag semantics:
 //   - query:"path,explode" with a []string type ⇒ repeatable param:
@@ -62,11 +63,12 @@ type traceInput struct {
 	// accepts multiple via repeated ?regexp=... params.
 	Regexp []string "query:\"regexp,explode\" required:\"true\" example:\"error\" doc:\"Regex pattern(s) to search for. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.\""
 	TraceSwitches
+	Time bool `query:"time" doc:"Give each match the time of its line in time_ms, as rx logs trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms."`
 }
 
 // signatureTraceInput is the query-string shape for GET /v1/trace:
 // traceInput's parameters in the same order, with regexp optional when
-// signatures is given, then signatures and time.
+// signatures is given, and signatures before time.
 //
 // Go note: huma reads the parameters of an embedded struct as if they
 // were written in place, in field order, so both routes publish the

@@ -19,14 +19,16 @@ const timeFlagLog = "2026-03-02 09:00:00 INFO start\n" +
 	"2026-03-02 09:00:05 ERROR boom two\n"
 
 // --time is listed by the help of rx trace, with what it does for
-// matches and findings, and of rx scan, each with the variable that
-// stands for it, and offered by the completions of both.
+// matches and findings, of rx logs trace and of rx scan, each with the
+// variable that stands for it, and offered by the completions of each.
 func TestTimeFlag_HelpAndCompletionsListIt(t *testing.T) {
 	for command, says := range map[string]string{
-		"trace": "every match and every finding gets its time_ms",
-		"scan":  "Store every finding with its time",
+		"trace":      "every match and every finding gets its time_ms",
+		"logs trace": "every match gets the time of its line, across the parts of a chain",
+		"scan":       "Store every finding with its time",
 	} {
-		_, help, _ := runRx(t, command, "--help")
+		words := strings.Fields(command)
+		_, help, _ := runRx(t, append(words, "--help")...)
 		listed := false
 		for line := range strings.Lines(help) {
 			listed = listed || (strings.Contains(line, "--time ") && strings.Contains(line, says) && strings.Contains(line, "RX_TIME"))
@@ -34,7 +36,7 @@ func TestTimeFlag_HelpAndCompletionsListIt(t *testing.T) {
 		if !listed {
 			t.Errorf("rx %s --help lists no --time that says %q:\n%s", command, says, help)
 		}
-		if _, offered, _ := runRx(t, "__complete", command, "--ti"); !strings.Contains(offered, "--time\t") {
+		if _, offered, _ := runRx(t, append(append([]string{"__complete"}, words...), "--ti")...); !strings.Contains(offered, "--time\t") {
 			t.Errorf("rx __complete %s --ti offers %q, want --time", command, offered)
 		}
 	}

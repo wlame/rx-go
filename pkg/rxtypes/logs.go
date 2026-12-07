@@ -261,6 +261,7 @@ type ChainMatch struct {
 	SubmatchesTruncated bool       `json:"submatches_truncated" doc:"True when submatches may leave some of the line's submatches out: the line had more than RX_MAX_SUBMATCHES_PER_LINE, or line_text is cut and the list covers only the text it holds."`
 	Chain               *string    `json:"chain" doc:"The id of the chain (a key of chains) whose part the match is in; null for a file searched on its own."`
 	ChainLine           int64      `json:"chain_line" doc:"The match's global line in its chain: the part's global_start plus absolute_line_number minus 1, the line rx logs samples gives for that number. -1 when it is not known: for a file searched on its own, before the chain is ready (pending), in an invalid chain, and where absolute_line_number is -1."`
+	TimeMS              MatchTime  `json:"time_ms,omitzero" doc:"Time of the matched line in milliseconds since the Unix epoch (its own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB, which in a ready chain may be in an earlier part); null when there is none, and before the chain is ready for a line whose stamp would come from an earlier part. Present only when the search asked for times (rx logs trace --time, time=true)."`
 }
 
 // ChainMatchOf is m placed in its chain: chain is the chain's id, or nil
@@ -272,7 +273,7 @@ func ChainMatchOf(m Match, chain *string, chainLine int64) ChainMatch {
 		RelativeLineNumber: m.RelativeLineNumber, AbsoluteLineNumber: m.AbsoluteLineNumber,
 		LineText: m.LineText, Submatches: m.Submatches,
 		LineTextTruncated: m.LineTextTruncated, SubmatchesTruncated: m.SubmatchesTruncated,
-		Chain: chain, ChainLine: chainLine,
+		Chain: chain, ChainLine: chainLine, TimeMS: m.TimeMS,
 	}
 }
 
@@ -284,6 +285,7 @@ func (m ChainMatch) Match() Match {
 		RelativeLineNumber: m.RelativeLineNumber, AbsoluteLineNumber: m.AbsoluteLineNumber,
 		LineText: m.LineText, Submatches: m.Submatches,
 		LineTextTruncated: m.LineTextTruncated, SubmatchesTruncated: m.SubmatchesTruncated,
+		TimeMS: m.TimeMS,
 	}
 }
 

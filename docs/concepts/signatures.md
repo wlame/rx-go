@@ -514,6 +514,10 @@ times:
   `--time=false` turns times off with `RX_TIME=1`.
 - `rx serve` always reads times, whatever `RX_TIME` says
   ([Signatures over HTTP](#signatures-over-http)).
+- `rx logs trace` asks the same way, `--time` else `RX_TIME`, for the
+  times of its matches across the parts of a chain
+  ([The time of each match](../cli/logs.md#the-time-of-each-match)); a
+  log chain is never scanned for signatures.
 
 **With times**, every finding has a time (the rule is below), the human
 output prints it at the end of the finding's place line, and the

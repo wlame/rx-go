@@ -63,7 +63,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `-P`, `--pcre2` | `bool` | `false` | Use the PCRE2 engine, for look-around and backreferences (ripgrep `-P`) |
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
-| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. Every match gets the time of its line (`time_ms`, and the time at the end of its line in the human list; [The time of each match](#the-time-of-each-match)). With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read, and a match has no `time_ms` member. `--time=false` turns it off when `RX_TIME` is on. The human output prints the clock the log line writes, while `time_ms` is the instant read in `RX_LOG_TZ` ([The instant and the clock](../concepts/signatures.md#times-on-request)). Not on `rx logs trace` |
+| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. Every match gets the time of its line (`time_ms`, and the time at the end of its line in the human list; [The time of each match](#the-time-of-each-match)). With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read, and a match has no `time_ms` member. `--time=false` turns it off when `RX_TIME` is on. The human output prints the clock the log line writes, while `time_ms` is the instant read in `RX_LOG_TZ` ([The instant and the clock](../concepts/signatures.md#times-on-request)). `rx logs trace` takes it too, for the matches of a chain ([The time of each match](logs.md#the-time-of-each-match)) |
 
 The spellings of one list flag may be mixed, and every value is kept in
 the order given: `-e A --regex B` searches `A` and `B`
@@ -636,7 +636,9 @@ none. It is the value `rx samples` gives the line in
   does, so both answers are equal. A match whose line number is `-1`
   still gets its time, which is read from its byte offset.
 - Piped input, a directory and several files take `--time` too; each
-  file is read on its own. `rx logs trace` has no `--time`.
+  file is read on its own. [`rx logs trace --time`](logs.md#the-time-of-each-match)
+  reads the parts of a log chain as one text: a line at the top of a
+  part may take its time from the part before it.
 
 ### Match with pre/post context
 

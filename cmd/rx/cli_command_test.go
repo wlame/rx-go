@@ -250,8 +250,8 @@ func TestCLICommand_LogChainCommandsParse(t *testing.T) {
 			"rx logs trace /var/log '/var/log/my app (1).log' --regexp=error"},
 		{"logs_trace", map[string]any{
 			"path": []string{"/var/log/syslog"}, "regexp": []string{"a", "b"}, "matching_flags": []string{"ignore-case"},
-			"max_results": 100, "context": 2, "no_recursive": true,
-		}, "rx logs trace /var/log/syslog --regexp=a --regexp=b --ignore-case --max-results=100 --context=2 --no-recursive"},
+			"max_results": 100, "context": 2, "no_recursive": true, "time": true,
+		}, "rx logs trace /var/log/syslog --regexp=a --regexp=b --ignore-case --max-results=100 --context=2 --no-recursive --time"},
 	}
 	for _, tc := range cases {
 		rendered := webapi.BuildCLICommand(tc.operation, tc.params)

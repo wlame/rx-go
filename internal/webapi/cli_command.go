@@ -127,8 +127,8 @@ func noValueDefault() AbsentValue           { return AbsentValue{NoValue: true} 
 // command tree and parses every command the server renders.
 var cliCommandTable = map[string]CLICommandOperation{
 	// `rx trace` takes --signatures, --mask-secrets and --time beside
-	// every flag of a search; `rx logs trace` does not (log chains are
-	// not scanned for signatures). A server that masks secrets renders
+	// every flag of a search; `rx logs trace` takes --time alone of them
+	// (log chains are not scanned for signatures). A server that masks secrets renders
 	// --mask-secrets, so the command gives the answer the server gave;
 	// time, true for a run that read times, renders --time last.
 	"trace": {Subcommand: "trace", Args: append(slices.Clone(traceCLIArgs),
@@ -226,9 +226,9 @@ var cliCommandTable = map[string]CLICommandOperation{
 			{Field: "after_context", Flag: "after", Kind: ArgFlag, Absent: sameAsField("context")},
 		},
 	},
-	// GET /v1/logs/trace is `rx logs trace`, which takes every flag of
-	// `rx trace`.
-	"logs_trace": {Subcommand: "logs trace", Args: traceCLIArgs},
+	// GET /v1/logs/trace is `rx logs trace`; time renders --time last.
+	"logs_trace": {Subcommand: "logs trace", Args: append(slices.Clone(traceCLIArgs),
+		CLIArg{Field: "time", Flag: "time", Kind: ArgFlag, Absent: defaultValue("false")})},
 	// The index task of a log chain is `rx logs index`.
 	"logs_index": {
 		Subcommand: "logs index",

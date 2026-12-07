@@ -358,10 +358,16 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    one: every chain answer equals the single-file answer on that file —
    the lines and `line_timestamps` of `rx logs samples`, the line a time
    query finds, the line counts and the first and last times, and the
-   matches and line numbers of an uncapped `rx logs trace` — apart from
+   matches, line numbers and match times (`--time`) of an uncapped
+   `rx logs trace` — apart from
    saying which part a line comes from, and apart from two documented
    cases where `line_timestamps` is `null` ("not computed") and the
    concatenation has a value (`docs/api/endpoints/logs-samples.md`).
+   A line at the top of a part takes its time from an earlier part by one
+   function, `nearestStamp` (`internal/logchain/earlier.go`), for the
+   samples and for the search alike; the engine asks the search's through
+   `trace.TextBefore` (`internal/logchain/search_times.go`). Before the
+   chain is ready such a match has the time `null`.
    Part arithmetic agrees: global line `G` is line
    `G − global_start + 1` of its part, where `global_start` is 1 plus
    the line counts of the parts before it, by the parts' indexes and by

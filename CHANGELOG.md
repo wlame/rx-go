@@ -30,6 +30,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rx trace --time --json`, and `cli_command` ends with `--time`. Absent
   or false, the answer is as before. The findings of `signatures` carry
   their times either way.
+- `rx logs trace --time` (or `RX_TIME=1`) gives every match of a log
+  chain the time of its line, read as if the chain's parts were one
+  file: a line at the top of a part with no timestamp of its own takes
+  the last timestamp of the part before it, when that line is within
+  `RX_TIMESTAMP_LOOKBACK_KB`, the time `rx logs samples` gives the same
+  chain line. Before the chain is ready (a part not indexed yet) such a
+  line has no time (`null`) until `rx logs index` runs. In `--json` each
+  match has a new last member `time_ms`; the human list prints the time
+  after the place:
+  `/var/log/app.log:1251 (app.log:1)  2026-10-03 09:59:58: …`.
+  Without times the answer is as before. `GET /v1/logs/trace` takes
+  `time=true` for the same member, and its `cli_command` then ends with
+  `--time`.
 - The human output of `rx trace --signatures --time` prints each
   finding's time after its level, as the log line writes its clock:
   `app.log:2  error-line  severity · medium  2026-03-02 09:00:01`,

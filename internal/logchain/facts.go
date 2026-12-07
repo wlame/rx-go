@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/wlame/rx-go/internal/compression"
@@ -57,6 +58,12 @@ type partFacts struct {
 	// Both come from a line index; nil without one.
 	textLen *int64
 	last    *rxtypes.TimePoint
+	// lastOffsetMinutes is the zone offset last's line writes, in minutes
+	// east of UTC (0 for a part whose timestamps carry no zone): last's
+	// time plus it is the clock the line shows, which a list of matches
+	// for a person prints. nil without last, and when the index does not
+	// say where the part's offset changes.
+	lastOffsetMinutes *int
 	// stamp is what a frozen part's index file looked like before it was
 	// read, and what the index recorded of the part; nil for the active
 	// part, and for a frozen part whose index file could not be stated.
@@ -429,8 +436,31 @@ func factsOfIndex(idx *rxtypes.UnifiedFileIndex, zone config.Zone) partFacts {
 	}
 	if ti := idx.TimeIndex; ti != nil {
 		facts.dayFirst, facts.example, facts.last = ti.DayFirst, ti.FirstText, ti.Last
+		if ti.Last != nil {
+			facts.lastOffsetMinutes = writtenOffset(ti, ti.Last.Line)
+		}
 	}
 	return facts
+}
+
+// writtenOffset is the zone offset that the line numbered line of a part
+// writes, in minutes east of UTC, from the time section ti of its index: 0
+// when the part's timestamps carry no zone, otherwise the offset of the
+// last change at or before the line; nil when the index did not record the
+// changes (more than index.MaxZoneOffsets).
+func writtenOffset(ti *rxtypes.TimeIndex, line int64) *int {
+	offset := 0
+	if !ti.HasZone {
+		return &offset
+	}
+	if ti.ZoneOffsets == nil {
+		return nil
+	}
+	after := sort.Search(len(ti.ZoneOffsets), func(i int) bool { return ti.ZoneOffsets[i].Line > line })
+	if after > 0 {
+		offset = ti.ZoneOffsets[after-1].OffsetMinutes
+	}
+	return &offset
 }
 
 // textLengthOf is the length of the text an index describes: the

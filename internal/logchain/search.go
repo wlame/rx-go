@@ -83,6 +83,13 @@ func (e *SearchPathError) Unwrap() error { return e.Err }
 // indexed (`rx logs index`, POST /v1/logs/index) the same search gives
 // every chain line. GET /v1/logs/trace and `rx logs trace` both search
 // this way.
+//
+// With times asked for (Options.Times) each match carries the time of its
+// line: its own timestamp, or that of the nearest earlier stamped line
+// within the lookback, which in a ready chain may be in an earlier part
+// (chainTimes). In a pending or invalid chain a line that would need an
+// earlier part has none.
+//
 // The search itself is the trace engine's, over the resolved files in
 // that order, so the file ids, the order of the matches and the cut to
 // max_results follow the parts' order, and every trace rule (context,
@@ -438,6 +445,9 @@ func (r *searchResolver) resolve(ctx context.Context) (*trace.SearchPlan, error)
 		}
 	}
 	r.finish()
+	if r.req.Options.Times != nil {
+		r.plan.Before = newChainTimes(r)
+	}
 	return &r.plan, nil
 }
 

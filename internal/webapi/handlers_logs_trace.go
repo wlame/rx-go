@@ -71,6 +71,9 @@ func registerLogTraceHandler(s *Server, api huma.API) {
 		if err != nil {
 			return nil, err
 		}
+		if in.Time {
+			prepared.options.Times = s.matchTimes()
+		}
 		res, err := logchain.Search(ctx, s.cfg.Engine, logchain.SearchRequest{
 			Paths: prepared.paths, Patterns: in.Regexp, Options: prepared.options,
 		})
@@ -81,7 +84,9 @@ func registerLogTraceHandler(s *Server, api huma.API) {
 			prepared.hooks.OnComplete(res.Trace)
 		}
 		answer := res.Answer
-		cli := BuildCLICommand("logs_trace", prepared.cliParams(in.Regexp, &in.TraceSwitches))
+		params := prepared.cliParams(in.Regexp, &in.TraceSwitches)
+		params["time"] = in.Time
+		cli := BuildCLICommand("logs_trace", params)
 		answer.CLICommand = &cli
 		return &logTraceOutput{Body: *answer}, nil
 	})

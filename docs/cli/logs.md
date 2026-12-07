@@ -14,7 +14,7 @@ rx logs show CHAIN... [--json] [--file-tz=ZONE] [--fingerprint=FP]
 rx logs time-range CHAIN... [--json] [--file-tz=ZONE]
 rx logs index CHAIN... [--json] [--force]
 rx logs samples CHAIN (--lines=SPEC [--part=NAME] | --timestamps=T...) [--context=N] [--json] [--file-tz=ZONE] [--fingerprint=FP]
-rx logs trace PATTERN [CHAIN|DIR|FILE ...] [the flags of rx trace except --signatures and --mask-secrets]
+rx logs trace PATTERN [CHAIN|DIR|FILE ...] [--time] [the flags of rx trace except --signatures and --mask-secrets]
 ```
 
 `CHAIN` is a chain's **handle**: its directory joined with its name,
@@ -424,8 +424,64 @@ Every flag of [`rx trace`](trace.md#flags) except `--signatures` and
 `-B`/`--before`, `-A`/`--after`, the matching flags (`-i`, `-w`, `-x`,
 `-F`, `-P`), `--json`, `--color`, `--no-cache`, `--no-index` (for the
 search; describing a chain reads its indexes all the same),
-`--no-recursive`, `--request-id` and the `--hook-on-*` webhooks, whose
-payloads are those of `rx trace`. It does not read standard input.
+`--no-recursive`, `--request-id`, `--time` (see
+[The time of each match](#the-time-of-each-match)) and the
+`--hook-on-*` webhooks, whose payloads are those of `rx trace`. It does
+not read standard input.
+
+### The time of each match
+
+```bash
+rx logs trace request --time /srv/app/logs/app.log          # each match with the time of its line
+rx logs trace request --time /srv/app/logs/app.log --json   # each match with time_ms
+RX_TIME=1 rx logs trace request /srv/app/logs/app.log       # the same as --time
+```
+
+With `--time` (or `RX_TIME=1`; `--time=false` turns it off) every
+match carries the time of its line, by the rule of
+[`rx trace --time`](trace.md#the-time-of-each-match): the line's own
+timestamp, else that of the nearest earlier line with one that starts
+at most `RX_TIMESTAMP_LOOKBACK_KB` KiB (64 by default) before it, else
+none. A chain is read as one text, so in a **ready** chain that earlier
+line may be in the part before: the lookback is counted in the chain's
+text (with the line break the chain adds after a part that ends
+without one), and the time is the one
+[`rx logs samples`](#rx-logs-samples) gives the same chain line in
+`line_timestamps`. In this invented chain `app.log.1` ends with a
+stamped line and the active `app.log` starts with a line that has no
+timestamp; that line takes the stamp of the line before it:
+
+```text
+Matches (chain:line (part:line), or file:line):
+  /var/log/app.log:1250 (app.log.1:1250)  2026-10-03 09:59:58: 2026-10-03 09:59:58 ERROR request failed
+  /var/log/app.log:1251 (app.log:1)  2026-10-03 09:59:58:     caused by: request timeout
+```
+
+- **Before the chain is ready.** A chain with a frozen part that has no
+  line index yet is `pending`, and an invalid chain is not one text: a
+  line at the top of a part that would take its time from an earlier
+  part then has `time_ms` `null` (not computed), and every other line
+  has its time. [`rx logs index`](#rx-logs-index) makes a pending chain
+  ready, and the next search gives those times. A file searched on its
+  own is read as `rx trace --time` reads it.
+- **Each part is read as `rx logs samples` reads it**: with its own
+  timestamp format (from its head) and its own year source (its
+  modification time, for a format without a year). A part whose
+  timestamps carry no zone is read in `RX_LOG_TZ`.
+- **JSON.** Each match gets `time_ms` as its last member, the time in
+  milliseconds since the Unix epoch, or `null`. Without times the
+  member is absent: the answer has exactly the members it had before.
+  `cli_command` stays `null`, as for `rx trace`.
+- **Human output.** The time follows the place (and the pattern, with
+  several patterns), before the colon and the text, as the log line
+  writes it, with milliseconds only when they are not zero. A match
+  without a time prints its line as without `--time`.
+- **What it reads** is what `rx trace --time` reads in each part. For a
+  line at the top of a part nothing more is read: the answer comes from
+  what the line index of the earlier part already holds, and at most
+  the last byte of that part's text is read, when a line lies exactly
+  at the lookback (a gzip, bzip2, xz or plain zstd part is decompressed
+  to its end for it). A search without times reads none of this.
 
 ### Exit codes
 

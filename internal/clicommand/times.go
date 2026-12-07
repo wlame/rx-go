@@ -8,8 +8,8 @@ import (
 	"github.com/wlame/rx-go/internal/trace"
 )
 
-// timeFlag is the flag of `rx trace` and `rx scan` that makes a run read
-// the log's timestamps for its answer. Without it, and without RX_TIME,
+// timeFlag is the flag of `rx trace`, `rx logs trace` and `rx scan` that
+// makes a run read the log's timestamps for its answer. Without it, and without RX_TIME,
 // a run parses no timestamp for its matches or its findings.
 const timeFlag = "time"
 
@@ -17,6 +17,8 @@ const timeFlag = "time"
 const (
 	traceTimeUsage = "Read the log's timestamps for the answer: every match and every finding gets its time_ms, and the " +
 		"default set keeps the signatures that need every line's time (default: RX_TIME, else off)"
+	logsTraceTimeUsage = "Read the log's timestamps for the answer: every match gets the time of its line, across the " +
+		"parts of a chain (default: RX_TIME, else off)"
 	scanTimeUsage = "Store every finding with its time, and scan the signatures of the default set that need " +
 		"every line's time (default: RX_TIME, else off)"
 )

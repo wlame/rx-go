@@ -254,6 +254,14 @@
           "submatches_truncated": {
             "description": "True when submatches may leave some of the line's submatches out: the line had more than RX_MAX_SUBMATCHES_PER_LINE, or line_text is cut and the list covers only the text it holds.",
             "type": "boolean"
+          },
+          "time_ms": {
+            "description": "Time of the matched line in milliseconds since the Unix epoch (its own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB, which in a ready chain may be in an earlier part); null when there is none, and before the chain is ready for a line whose stamp would come from an earlier part. Present only when the search asked for times (rx logs trace --time, time=true).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5397,6 +5405,16 @@
             "name": "no_recursive",
             "schema": {
               "description": "Search only the files directly inside a directory path, not its subdirectories (rx trace --no-recursive). Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Give each match the time of its line in time_ms, as rx logs trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
+            "explode": false,
+            "in": "query",
+            "name": "time",
+            "schema": {
+              "description": "Give each match the time of its line in time_ms, as rx logs trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
               "type": "boolean"
             }
           }
