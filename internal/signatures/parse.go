@@ -29,10 +29,23 @@ const (
 // kebabCase is the form of an id, a group name and a tag.
 var kebabCase = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// reservedWords are the selection words that cannot be an id, a group
-// or a tag: a selection reads them as every signature and the default
-// set.
-var reservedWords = []string{"all", "default"}
+// reservedWords cannot be an id, a group or a tag: the two selection
+// words (all, default) and the words of a rule condition, the markers
+// start and end among them, so a word in a selection or a condition
+// names one thing.
+var reservedWords = []string{
+	"all", "default", "and", "or", "not", "of", "sequence", "within",
+	"count", "one", "by", "start", "end",
+}
+
+// reservedReason says why a reserved word cannot be a name: the end of
+// the refusal of an id, a group or a tag, with every word listed, so
+// the sentence stays true when the list grows.
+func reservedReason() string {
+	last := len(reservedWords) - 1
+	return fmt.Sprintf("is reserved: %s and %s are words of selections and rule conditions",
+		strings.Join(reservedWords[:last], ", "), reservedWords[last])
+}
 
 // fileDef is what one signature file defines, before the catalogue is
 // assembled from every file.
@@ -265,7 +278,7 @@ func nameProblem(name string) string {
 	case !kebabCase.MatchString(name):
 		return "is not kebab-case (lower-case letters and digits joined by single dashes)"
 	case slices.Contains(reservedWords, name):
-		return "is reserved: all and default are selection words"
+		return reservedReason()
 	}
 	return ""
 }

@@ -85,6 +85,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The words `and`, `or`, `not`, `of`, `sequence`, `within`, `count`,
+  `one`, `by`, `start` and `end` are reserved, as `all` and `default`
+  were: a signature file whose signature has one of them as its id or a
+  tag, or whose `groups:` entry has one as its name, gets that signature
+  or entry refused at load, with `… is reserved: all, default, and, or,
+  not, of, sequence, within, count, one, by, start and end are words of
+  selections and rule conditions`. They are the words of rule
+  conditions, and a word in a selection or a condition names one thing.
+  No built-in signature, group or tag uses them.
 - `rx trace --json` (without `--signatures`) writes its document as
   the search settles, from the first match on (after each file with one
   pattern, every few files with more); the document is the same but for

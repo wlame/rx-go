@@ -71,11 +71,11 @@ A file holds three keys at its top, all optional: `signatures`,
 
 | Field | Required | Default | Meaning |
 |---|---|---|---|
-| `id` | yes | — | kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`), at most 64 bytes, unique; `all` and `default` are reserved |
+| `id` | yes | — | kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`), at most 64 bytes, unique; reserved words (below) are refused |
 | `name` | yes | — | a short title for lists |
 | `group` | yes | — | a built-in group or one declared under `groups:` |
 | `description` | yes | — | free text; several lines with YAML `|` |
-| `tags` | no | `[]` | kebab-case words; `all` and `default` are reserved |
+| `tags` | no | `[]` | kebab-case words; reserved words (below) are refused |
 | `level` | no | `medium` | `info`, `low`, `medium`, `high` or `critical` |
 | `links` | no | `[]` | `http` or `https` URLs, shown, never fetched |
 | `metadata` | no | `{}` | a map of text to text, shown, never interpreted |
@@ -83,6 +83,13 @@ A file holds three keys at its top, all optional: `signatures`,
 | `redact` | no | `false` | with masking on (`--mask-secrets`, `RX_MASK_SECRETS`), mask what the signature matches wherever finding text is shown or cached ([Masking](#masking)); refused on a `blank` or `same` run and on any measure but `entropy` and `base64-run`, since they find no value to mask |
 | `keywords` | no | derived | literals for the [keyword gate](#keywords-and-the-gate) |
 | `examples` | no (yes for built-ins) | — | `match:` and `no_match:` lists of texts; each text is one or more lines |
+
+The reserved words are `all`, `default`, `and`, `or`, `not`, `of`,
+`sequence`, `within`, `count`, `one`, `by`, `start` and `end`: the words
+of a selection and of a rule condition. None of them can be an id, a tag
+or a group name, so a word in a selection or a condition names one
+thing; such a signature, or such a `groups:` entry, is refused with
+`… is reserved: all, default, … start and end are words of selections and rule conditions`.
 
 A field the table does not list refuses the signature, and so does a
 field given twice. Each bad entry of `tags`, `links` or `keywords` (a
