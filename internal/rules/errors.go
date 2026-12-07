@@ -77,6 +77,14 @@ func (e *Error) Render(text string) string {
 		"\n  " + strings.Repeat(" ", column) + strings.Repeat("^", width)
 }
 
+// Position is the line and the column of the error's start in text, the
+// condition it came from: both counted from 1, the column in characters.
+func (e *Error) Position(text string) (line, column int) {
+	before := text[:clampToCharacter(text, e.At.Start)]
+	lineStart := strings.LastIndexByte(before, '\n') + 1
+	return strings.Count(before, "\n") + 1, utf8.RuneCountInString(before[lineStart:]) + 1
+}
+
 // clampToCharacter is at moved back to the start of the character it
 // falls in, and to the text's end when past it, so a slice at it never
 // splits a character.

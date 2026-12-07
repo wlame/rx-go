@@ -13,7 +13,7 @@ import (
 // ============================================================================
 //
 // huma builds the OpenAPI schema of a response by reflecting over its Go
-// type. Three wire types do not reflect into what they put on the wire:
+// type. Four wire types do not reflect into what they put on the wire:
 //
 //   - rxtypes.LineIndexEntry is a struct that marshals itself as a JSON
 //     array ([line, offset] or [line, offset, frame]), so reflection
@@ -22,6 +22,8 @@ import (
 //     structs, or nil, so reflection would describe "anything".
 //   - rxtypes.MatchTime is a struct that marshals itself as an integer
 //     or null, so reflection would describe an object.
+//   - rxtypes.RuleFileError is null for a file that could be evaluated,
+//     and reflection would describe a reference that is never null.
 //
 // pkg/rxtypes depends on the standard library only, so the schemas are
 // written here instead. huma's registry lets a type be replaced by an
@@ -39,6 +41,26 @@ func registerWireSchemas(api huma.API) {
 	// element names the interface type itself.
 	registry.RegisterTypeAlias(reflect.TypeOf((*rxtypes.TaskResult)(nil)).Elem(), reflect.TypeOf(taskResultSchema{}))
 	registry.RegisterTypeAlias(reflect.TypeOf(rxtypes.MatchTime{}), reflect.TypeOf(matchTimeSchema{}))
+	registry.RegisterTypeAlias(reflect.TypeOf(rxtypes.RuleFileError{}), reflect.TypeOf(nullableRuleFileErrorSchema{}))
+}
+
+// ruleFileError is rxtypes.RuleFileError under a type of its own, with the
+// same fields and tags, for huma to reflect over: the alias replaces the
+// wire type itself. huma names a component after its type with the first
+// letter in upper case, so this one is RuleFileError.
+type ruleFileError rxtypes.RuleFileError
+
+// nullableRuleFileErrorSchema stands in for rxtypes.RuleFileError in the
+// registry.
+type nullableRuleFileErrorSchema struct{}
+
+// Schema implements huma.SchemaProvider: the error of a rule's result is a
+// RuleFileError or null.
+func (nullableRuleFileErrorSchema) Schema(r huma.Registry) *huma.Schema {
+	return &huma.Schema{AnyOf: []*huma.Schema{
+		r.Schema(reflect.TypeOf(ruleFileError{}), true, ""),
+		{Type: "null"},
+	}}
 }
 
 // matchTimeSchema stands in for rxtypes.MatchTime in the registry.

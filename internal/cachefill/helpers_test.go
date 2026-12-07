@@ -56,7 +56,7 @@ func loadTestCatalogue(t *testing.T) *signatures.Catalogue {
 	body := "disable: [" + strings.Join(builtins, ", ") + "]\nsignatures:\n" + testSignatures
 	path := filepath.Join(t.TempDir(), "team.yml")
 	writeFile(t, path, body)
-	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, Examples: sigscan.Examples})
 	if errs := cat.Errors(); len(errs) > 0 {
 		t.Fatalf("load errors: %v", errs)
 	}

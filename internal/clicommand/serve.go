@@ -491,7 +491,7 @@ const (
 // checked by the scan engine, as `rx signatures` loads them. Each load
 // error is logged as a warning that names its file, line and id.
 func loadServeSignatures(logger *slog.Logger) *signatures.Catalogue {
-	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	for _, e := range cat.Errors() {
 		logger.Warn("signature_load_error", "file", e.File, "line", e.Line, "id", e.ID, "message", e.Message)
 	}

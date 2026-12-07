@@ -133,7 +133,7 @@ func findingsCatalogue(t *testing.T) (*signatures.Catalogue, string) {
 	if err := os.WriteFile(filepath.Join(dir, "team.yml"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return signatures.Load(signatures.LoadOptions{Paths: []string{dir}, CheckExamples: sigscan.CheckExamples}), override
+	return signatures.Load(signatures.LoadOptions{Paths: []string{dir}, Examples: sigscan.Examples}), override
 }
 
 // newFindingsFixture builds the fixture; configure, when set, changes
@@ -398,7 +398,7 @@ func TestSignaturesRoute_ListsTheCatalogueTheServerLoaded(t *testing.T) {
 		t.Errorf("group counts %v", counts)
 	}
 	// The same document `rx signatures --json` prints.
-	if want := SignaturesView(f.cat, ListedSignatures(f.cat, "", ""), ""); !jsonEqual(t, got, want) {
+	if want := SignaturesView(f.cat, ListedSignatures(f.cat, "", ""), nil, ""); !jsonEqual(t, got, want) {
 		t.Errorf("the route's catalogue differs from the view the CLI prints")
 	}
 }

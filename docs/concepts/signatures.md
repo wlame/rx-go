@@ -64,8 +64,9 @@ signatures:
     measure: {name: density, bucket: 1m, factor: 5}
 ```
 
-A file holds three keys at its top, all optional: `signatures`,
-`disable` and `groups`. Any other key refuses the file.
+A file holds four keys at its top, all optional: `signatures`, `rules`,
+`disable` and `groups`. Any other key refuses the file. [Rules](#rules)
+are conditions over the findings of several signatures.
 
 ## Common fields
 
@@ -722,6 +723,94 @@ a failing example refuses the signature, with its file, line and id
 ([`rx signatures check`](../cli/signatures.md#rx-signatures-check)
 lists them).
 
+## Rules
+
+A **rule** is a condition over the findings of several signatures,
+applied to one file: on a file it is true or false. Rules are declared
+under `rules:` in a user signature file; there are no built-in rules.
+
+```yaml
+rules:
+  - id: oom-then-disk
+    name: Out of memory, then a full disk
+    level: high
+    description: The disk fills within an hour of an out-of-memory kill.
+    condition: '[out-of-memory, ..1h, disk-full]'
+    examples:
+      match:
+        - |
+          2026-03-02 09:00:05 kernel: Out of memory: Killed process 4242 (worker)
+          2026-03-02 09:41:10 app: write failed: No space left on device
+      no_match:
+        - |
+          2026-03-02 09:00:05 kernel: Out of memory: Killed process 4242 (worker)
+          2026-03-02 11:41:10 app: write failed: No space left on device
+```
+
+| Field | Required | Default | Meaning |
+|---|---|---|---|
+| `id` | yes | — | kebab-case, at most 64 bytes, unique among signature **and** rule ids; the reserved words are refused |
+| `name` | yes | — | a short title |
+| `description` | yes | — | what the rule means |
+| `condition` | yes | — | the condition, a YAML string |
+| `level` | no | `medium` | `info`, `low`, `medium`, `high` or `critical` |
+| `tags` | no | `[]` | extra words for listing (`rx signatures --tag=T` lists the rules with the tag) |
+| `links` | no | `[]` | http or https URLs |
+| `metadata` | no | `{}` | free key-value text pairs |
+| `examples` | no | — | `match:` and `no_match:` lists of texts |
+
+A rule has no `group`, `default`, `redact` or `keywords`.
+
+The condition names signatures by selection word, as `--signatures`
+does: an id, a group or a tag (`group:x`, `tag:x`), of any file or the
+built-ins. It combines them with `AND`, `OR` and `NOT` and with the
+functions `SEQUENCE` (in this order, each step within a distance),
+`WITHIN` (all inside one window, in any order), `COUNT` (at least N in a
+window) and `K OF (...)`, `ALL OF (...)`, `ONE OF (...)`. `START` and
+`END`, as the first and the last term of a `SEQUENCE`, are the start and
+the end of the file. A distance is in lines (`50`), bytes (`18KB`) or
+time (`500ms`, `20m`, `1d`), and a range is `A..B`, `A..` or `..B`; a
+bare number is at most that. More examples:
+
+```yaml
+    condition: aws-access-key OR (slack-token AND tag:pii)
+    condition: '{job-failed, job-retried, 100} AND NOT maintenance-window'
+    condition: SEQUENCE(START, ..50, out-of-memory)
+```
+
+`[a, R, b]` is `SEQUENCE(a, R, b)` and `{a, b, R}` is `WITHIN(a, b, R)`.
+In YAML an unquoted `[...]` is a list and `{...}` a mapping, so such a
+condition must be quoted; unquoted, the rule is refused with
+`condition is a list in YAML: put it in quotes, or write SEQUENCE(...)`.
+The same holds for a condition that starts with `!`, `&` or `|`.
+`rx signatures` prints every condition in its canonical form, with words
+and round brackets: `SEQUENCE(out-of-memory, ..1h, disk-full)`. A
+condition that would be true on a file with no findings (`NOT a`,
+`a OR NOT b`) is refused.
+
+When the signature files load, after every file is read:
+
+- each condition is parsed and its operands are resolved against the
+  whole catalogue, so a rule may name a signature of a later file; a
+  condition that does not parse, or names an unknown, disabled or
+  refused signature, refuses the rule, and the message names the column
+  (`condition: unknown signature, group or tag "job-faild"; close names:
+  job-failed (column 1)`);
+- the examples run: each text is scanned as a file of its own for the
+  signatures the condition names, with times read when the condition
+  compares times, and the condition is evaluated over what was found.
+  Each `match` text must make it true and each `no_match` text false; a
+  text without timestamps fails a condition that compares times, with
+  that reason. A failing example refuses the rule;
+- a rule id equal to a signature id (built-in, user or disabled) or to
+  another rule id is an error of the later definition, and a user
+  signature whose id an earlier rule holds is refused too:
+  `id job-failed is the id of a signature (defined at team.yml:5): rules
+  and signatures share one namespace`.
+
+[`GET /v1/signatures`](../api/endpoints/signatures.md) and
+`rx signatures --json` list the rules that loaded under `rules`.
+
 ## Where rx finds signature files
 
 The built-in signatures are part of the binary. The user files are every
@@ -774,10 +863,11 @@ keywords.
 |---|---|
 | a YAML syntax error; more than one YAML document; an alias expansion over the limit; a top level that is not a mapping; an unknown top-level key; any [limit](#limits) | the whole file |
 | a bad regex; an unknown field; a field given twice; a bad value; no kind or two kinds; a block `start` alone; an unknown group; a duplicate id; a failing example | that signature |
+| an unknown field; a field given twice; a missing field; a bad value; a condition that is not a string, does not parse or does not resolve; a duplicate id; a failing example | that rule |
 | a bad entry of `groups:` or `disable:` | that entry |
 
-Every error names the file, the line and the signature id (when there
-is one). `rx signatures` lists them under "Errors", and
+Every error names the file, the line and the signature or rule id (when
+there is one). `rx signatures` lists them under "Errors", and
 `rx signatures check` prints them and exits 1.
 
 ## Limits
@@ -786,7 +876,10 @@ is one). `rx signatures` lists them under "Errors", and
 |---|---|
 | size of a signature file | 1 MiB |
 | user signatures in all files | 1,000 (the file that passes it is refused) |
+| rules in all files | 1,000 (the file that passes it is refused) |
 | source of one regex field | 4 KiB |
+| text of one rule condition | 4 KiB |
+| terms of one function of a condition | 64 |
 | nodes YAML aliases may add to a file | 10,000 |
 | `max_lines` of a block | 10,000 |
 
@@ -847,8 +940,10 @@ default,slow-invoice        the default set and one opt-in signature
 
 An unknown word is an error that lists up to five close names; a word
 that names a refused signature repeats its load error; one that names a
-disabled built-in says where it was disabled; a selection that ends up
-naming nothing is an error too, and so is one of more than 1,000
+disabled built-in says where it was disabled; a word that is the id of
+a [rule](#rules) is refused with `"oom-then-disk" is a rule, not a
+signature, group or tag; write --rule=oom-then-disk` (on the command
+line and over HTTP alike); a selection that ends up naming nothing is an error too, and so is one of more than 1,000
 words.
 
 ## Signatures from the CLI

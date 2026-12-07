@@ -78,7 +78,7 @@ func loadSignatureSelection(expr string, times signatures.Times) (*signatureSele
 	if expr == "" {
 		expr = defaultSelection
 	}
-	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	sigs, err := cat.Resolve(expr, times)
 	if err != nil {
 		var selErr *signatures.SelectionError

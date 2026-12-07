@@ -63,6 +63,7 @@ Shortened to one signature and four of the groups:
       "measure": null
     }
   ],
+  "rules": [],
   "groups": [
     {"name": "traceback", "description": "Stack traces and uncaught exceptions of programs in many languages.", "order": 1, "count": 8, "builtin": true},
     {"name": "severity", "description": "Lines written at an error or warning level.", "order": 7, "count": 2, "builtin": true},
@@ -91,6 +92,7 @@ Shortened to one signature and four of the groups:
 | Field | Type | Description |
 |---|---|---|
 | `signatures` | array | Every loaded signature, group by group in group order, then in load order; a built-in a user file switched off is listed too, with `disabled_by` set, and a built-in whose id a refused user definition took, with `replaced_by` set (`{"file": …, "line": …}`, the definition's place): neither is selected or run |
+| `rules` | array | Every loaded [rule](../../concepts/signatures.md#rules), in load order (user files in search-path order, then line); `[]` when no file declares one. A refused rule is not listed; its problems are in `errors`. Since contract 2.3 |
 | `groups` | array | The groups in their order: `name`, `description`, `order` (1-based; it sets a group's color), `count` (active signatures), `builtin` |
 | `levels` | string[] | `info`, `low`, `medium`, `high`, `critical`, lowest first |
 | `errors` | array | Every load problem, by file then line: `file`, `line`, `id` (empty for a problem of the whole file), `message`. A refused signature is not in `signatures` |
@@ -117,6 +119,40 @@ Shortened to one signature and four of the groups:
 | `disabled_by` | object \| null | `{"file", "line"}` of the `disable` entry that switched a built-in off |
 | `examples` | object | `match` and `no_match` texts |
 | `regex`, `block`, `run`, `measure` | object \| null | The definition of the signature's kind, defaults applied, as [`rx signatures show`](../../cli/signatures.md) prints it. A measure's `params` are in canonical form: a duration in the largest unit that divides it, so a YAML `60s` reads `1m` and `90s` stays `90s` |
+
+### `rules[]` fields
+
+```json
+{
+  "id": "invoice-then-burst",
+  "name": "A failed invoice, then a burst",
+  "description": "A burst of billing lines within ten minutes of a failed invoice.",
+  "level": "high",
+  "tags": [],
+  "links": [],
+  "metadata": {},
+  "condition": "SEQUENCE(invoice-failed, ..10m, billing-burst)",
+  "signatures": ["invoice-failed", "billing-burst"],
+  "needs_times": true,
+  "source": {"file": "/home/you/.config/rx/signatures/team.yml", "line": 40},
+  "examples": {"match": [], "no_match": []}
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id`, `name`, `description` | string | The rule's fields; the id is unique among signature and rule ids |
+| `level` | string | `info`, `low`, `medium` (the default), `high` or `critical` |
+| `tags`, `links` | string[] | Never `null` |
+| `metadata` | object | String to string; `{}` when none |
+| `condition` | string | The condition in canonical form: words (`NOT`, `AND`, `OR`, `SEQUENCE`, `WITHIN`, `COUNT`, `OF`) and round brackets |
+| `signatures` | string[] | The ids of every signature the condition names, in catalogue order |
+| `needs_times` | bool | The condition compares times: a file without timestamps cannot be evaluated |
+| `source` | object | `{"file", "line"}`: the user file and the line of the rule's entry |
+| `examples` | object | `match` and `no_match` texts, checked when the file loads |
+
+The server lists rules and does not run them: no route evaluates a
+rule.
 
 ## Status codes
 

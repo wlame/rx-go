@@ -167,7 +167,7 @@ func metricsServer(t *testing.T) (ts *httptest.Server, drain func()) {
 		RipgrepPath: rgPath,
 		TaskManager: tasks.New(tasks.Config{}),
 		Hooks:       dispatcher,
-		Signatures:  signatures.Load(signatures.LoadOptions{Paths: []string{}, CheckExamples: sigscan.CheckExamples}),
+		Signatures:  signatures.Load(signatures.LoadOptions{Paths: []string{}, Examples: sigscan.Examples}),
 	}))
 	t.Cleanup(ts.Close)
 	return ts, drain

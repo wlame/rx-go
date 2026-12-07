@@ -34,5 +34,7 @@ package webapi
 // documented grammar only (another spelling answers 400).
 //
 // 2.3 added needs_every_line_time to each signature of
-// GET /v1/signatures.
+// GET /v1/signatures, and rules to its body. The document also describes
+// rules and rule_results of the trace answer, which only the command line
+// gives.
 const ContractVersion = "2.3"

@@ -37,8 +37,6 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/wlame/rx-go/internal/paths"
-	"github.com/wlame/rx-go/internal/signatures"
-	"github.com/wlame/rx-go/internal/sigscan"
 	"github.com/wlame/rx-go/internal/tasks"
 	"github.com/wlame/rx-go/internal/testutil/journalfixture"
 )
@@ -374,9 +372,9 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 	}
 	t.Cleanup(paths.Reset)
 	manager := tasks.New(tasks.Config{})
-	// The built-in signatures, every example checked, as `rx serve`
-	// loads them, without the user's files.
-	catalogue := signatures.Load(signatures.LoadOptions{Paths: []string{}, CheckExamples: sigscan.CheckExamples})
+	// The built-in signatures and a file with a rule, every example
+	// checked, as `rx serve` loads them.
+	catalogue, _ := loadRulesFile(t)
 	ts := httptest.NewServer(NewServer(Config{AppVersion: "conformance-test", RipgrepPath: rgPath, TaskManager: manager,
 		Signatures: catalogue}))
 	t.Cleanup(ts.Close)

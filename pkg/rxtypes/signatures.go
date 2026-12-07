@@ -5,9 +5,11 @@ package rxtypes
 //
 // Signatures lists the active signatures and the built-ins a user file
 // switched off (DisabledBy set), group by group in group order; a
-// disabled built-in is listed, never selected or run.
+// disabled built-in is listed, never selected or run. Rules lists the
+// rules the user files declare.
 type SignaturesResponse struct {
 	Signatures []SignatureInfo `json:"signatures" nullable:"false" doc:"Every loaded signature, group by group in group order, then in load order; the built-ins a user file disabled are listed too, with disabled_by set, and the built-ins a refused user definition replaced, with replaced_by set."`
+	Rules      []RuleInfo      `json:"rules" nullable:"false" doc:"Every loaded rule, in load order: user files in search-path order, then line. Empty when no file declares one. A refused rule is not listed; its problems are in errors."`
 	Groups     []GroupInfo     `json:"groups" nullable:"false" doc:"The groups in their order: the built-in ones, then those user files declare."`
 	Levels     []string        `json:"levels" nullable:"false" doc:"The levels from the lowest to the highest: info, low, medium, high, critical."`
 	Errors     []LoadErrorInfo `json:"errors" nullable:"false" doc:"Every problem the load found, by file, then line. A refused signature is not in signatures; a selection that names it is refused with its errors."`
@@ -54,6 +56,31 @@ type SignatureSource struct {
 	Builtin bool   `json:"builtin,omitempty" doc:"True for a built-in signature."`
 	File    string `json:"file,omitempty" doc:"The user file that defines the signature."`
 	Line    int    `json:"line,omitempty" doc:"The line of the definition in that file."`
+}
+
+// RuleInfo is one loaded rule: a condition over the findings of several
+// signatures, declared under `rules:` in a user signature file, with the
+// defaults applied.
+type RuleInfo struct {
+	ID          string            `json:"id" doc:"Kebab-case identifier, unique among signature and rule ids."`
+	Name        string            `json:"name" doc:"Short title for lists."`
+	Description string            `json:"description" doc:"What the rule means."`
+	Level       string            `json:"level" doc:"info, low, medium, high or critical."`
+	Tags        []string          `json:"tags" nullable:"false" doc:"Extra words for listing."`
+	Links       []string          `json:"links" nullable:"false" doc:"Runbooks and references."`
+	Metadata    map[string]string `json:"metadata" doc:"Free key-value pairs, shown, never interpreted."`
+	Condition   string            `json:"condition" doc:"The condition in canonical form: words (NOT, AND, OR, SEQUENCE, WITHIN, COUNT, OF) and round brackets."`
+	Signatures  []string          `json:"signatures" nullable:"false" doc:"The ids of every signature the condition names, in catalogue order."`
+	NeedsTimes  bool              `json:"needs_times" doc:"The condition compares times, so its signatures' findings need their times and a file without timestamps cannot be evaluated."`
+	Source      RuleSource        `json:"source" doc:"The user file and the line that define the rule."`
+	Examples    SignatureExamples `json:"examples" doc:"Texts the rule must match and must not match; each is checked when the file loads."`
+}
+
+// RuleSource is where a rule was defined: always a user file and a line,
+// since there are no built-in rules.
+type RuleSource struct {
+	File string `json:"file" doc:"The user file that defines the rule."`
+	Line int    `json:"line" doc:"The line of the rule's entry in that file."`
 }
 
 // DisabledBy is where a user file switched a built-in off: the file and

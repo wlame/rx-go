@@ -2311,6 +2311,300 @@
           "null"
         ]
       },
+      "RuleFileError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "no_timestamps: the condition compares times and the file has none; no_first_time, no_last_time: a time distance reaches START or END and the file cannot give its first or last time (a stream-compressed file has no last time without an index); not_scanned: the file's scan failed (skip_reasons says why).",
+            "type": "string"
+          },
+          "message": {
+            "description": "The reason in words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "RuleInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "description": "The condition in canonical form: words (NOT, AND, OR, SEQUENCE, WITHIN, COUNT, OF) and round brackets.",
+            "type": "string"
+          },
+          "description": {
+            "description": "What the rule means.",
+            "type": "string"
+          },
+          "examples": {
+            "$ref": "#/components/schemas/SignatureExamples",
+            "description": "Texts the rule must match and must not match; each is checked when the file loads."
+          },
+          "id": {
+            "description": "Kebab-case identifier, unique among signature and rule ids.",
+            "type": "string"
+          },
+          "level": {
+            "description": "info, low, medium, high or critical.",
+            "type": "string"
+          },
+          "links": {
+            "description": "Runbooks and references.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Free key-value pairs, shown, never interpreted.",
+            "type": "object"
+          },
+          "name": {
+            "description": "Short title for lists.",
+            "type": "string"
+          },
+          "needs_times": {
+            "description": "The condition compares times, so its signatures' findings need their times and a file without timestamps cannot be evaluated.",
+            "type": "boolean"
+          },
+          "signatures": {
+            "description": "The ids of every signature the condition names, in catalogue order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RuleSource",
+            "description": "The user file and the line that define the rule."
+          },
+          "tags": {
+            "description": "Extra words for listing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "level",
+          "tags",
+          "links",
+          "metadata",
+          "condition",
+          "signatures",
+          "needs_times",
+          "source",
+          "examples"
+        ],
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "terms": {
+            "description": "The finding bound to each term that made the condition true, by the term's position in the condition.",
+            "items": {
+              "$ref": "#/components/schemas/RuleTerm"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "type": "object"
+      },
+      "RuleRef": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "description": "The condition in canonical form: words and round brackets.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The rule's id; null for a condition given inline.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "The rule's level; null for a condition given inline.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The rule's short title; null for a condition given inline.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "needs_times": {
+            "description": "The condition compares times, so the run read them.",
+            "type": "boolean"
+          },
+          "signatures": {
+            "description": "The signatures the condition names, in catalogue order: what the run scanned for the rule.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "signatures",
+          "needs_times",
+          "level",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RuleResult": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "description": "matched is final: false when a signature the condition needs reached RX_FINDINGS_MAX_PER_SIGNATURE and the findings past the cap could change the answer.",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleFileError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the file could not be evaluated; null when it was."
+          },
+          "file": {
+            "description": "The file's id in files.",
+            "type": "string"
+          },
+          "matched": {
+            "description": "The condition holds for the file.",
+            "type": "boolean"
+          },
+          "matches": {
+            "description": "The first match: one element when matched, empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/RuleMatch"
+            },
+            "type": "array"
+          },
+          "rule": {
+            "description": "The rule's key in rules.",
+            "type": "string"
+          },
+          "untimed_findings": {
+            "description": "Findings at an end of a time distance that had no time and took no part in it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule",
+          "file",
+          "matched",
+          "complete",
+          "untimed_findings",
+          "matches",
+          "error"
+        ],
+        "type": "object"
+      },
+      "RuleSource": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "The user file that defines the rule.",
+            "type": "string"
+          },
+          "line": {
+            "description": "The line of the rule's entry in that file.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "line"
+        ],
+        "type": "object"
+      },
+      "RuleTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "end_line": {
+            "description": "The finding's last line.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "end_offset": {
+            "description": "The byte offset just past the finding's last line.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "operand": {
+            "description": "The selection word of the term's operand that named the signature found (disk-full, group:memory).",
+            "type": "string"
+          },
+          "signature": {
+            "description": "The id of the signature found.",
+            "type": "string"
+          },
+          "start_line": {
+            "description": "The finding's first line, 1-based.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "start_offset": {
+            "description": "The byte offset the finding's first line starts at.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "term": {
+            "description": "The term's position in the condition, from 1 in written order.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "time_ms": {
+            "description": "The finding's time_ms; null without one or when the run read no times.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "term",
+          "operand",
+          "signature",
+          "start_line",
+          "end_line",
+          "start_offset",
+          "end_offset",
+          "time_ms"
+        ],
+        "type": "object"
+      },
       "RunDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -2837,6 +3131,13 @@
             },
             "type": "array"
           },
+          "rules": {
+            "description": "Every loaded rule, in load order: user files in search-path order, then line. Empty when no file declares one. A refused rule is not listed; its problems are in errors.",
+            "items": {
+              "$ref": "#/components/schemas/RuleInfo"
+            },
+            "type": "array"
+          },
           "search_path": {
             "description": "Where the user signature files were looked for: RX_SIGNATURES_PATH, or the configuration directory.",
             "items": {
@@ -2854,6 +3155,7 @@
         },
         "required": [
           "signatures",
+          "rules",
           "groups",
           "levels",
           "errors",
@@ -3389,6 +3691,20 @@
           },
           "request_id": {
             "type": "string"
+          },
+          "rule_results": {
+            "description": "Each rule's answer for each file, by rule in command-line order, then by file id (rx trace --rule only: the command line only, for now).",
+            "items": {
+              "$ref": "#/components/schemas/RuleResult"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RuleRef"
+            },
+            "description": "Every rule of the run, by its key: the rule's id, or the canonical text of a condition given inline (rx trace --rule only: the command line only, for now).",
+            "type": "object"
           },
           "scanned_files": {
             "items": {

@@ -10,12 +10,13 @@ import (
 
 // SignaturesView builds the catalogue document of GET /v1/signatures and
 // `rx signatures --json` from a loaded catalogue: the listed signatures
-// (ListedSignatures), the groups with their counts (only onlyGroup when
-// it is set), the levels, the load errors, the search path and the user
-// files. Every list is present, empty rather than null.
-func SignaturesView(cat *signatures.Catalogue, listed []*signatures.Signature, onlyGroup string) rxtypes.SignaturesResponse {
+// and rules (ListedSignatures, ListedRules), the groups with their counts
+// (only onlyGroup when it is set), the levels, the load errors, the search
+// path and the user files. Every list is present, empty rather than null.
+func SignaturesView(cat *signatures.Catalogue, listed []*signatures.Signature, rules []*signatures.Rule, onlyGroup string) rxtypes.SignaturesResponse {
 	view := rxtypes.SignaturesResponse{
 		Signatures: make([]rxtypes.SignatureInfo, 0, len(listed)),
+		Rules:      make([]rxtypes.RuleInfo, 0, len(rules)),
 		Groups:     []rxtypes.GroupInfo{},
 		Levels:     []string{},
 		Errors:     []rxtypes.LoadErrorInfo{},
@@ -27,6 +28,9 @@ func SignaturesView(cat *signatures.Catalogue, listed []*signatures.Signature, o
 	}
 	for _, s := range listed {
 		view.Signatures = append(view.Signatures, SignatureView(s))
+	}
+	for _, r := range rules {
+		view.Rules = append(view.Rules, RuleView(r))
 	}
 	active := cat.Signatures()
 	for _, g := range cat.Groups() {
@@ -70,6 +74,30 @@ func ListedSignatures(cat *signatures.Catalogue, group, tag string) []*signature
 		}
 	}
 	return out
+}
+
+// ListedRules are the loaded rules of cat that the filters keep, in load
+// order: those with the tag when one is given, and none with a group,
+// since a rule has no group.
+func ListedRules(cat *signatures.Catalogue, group, tag string) []*signatures.Rule {
+	if group != "" {
+		return nil
+	}
+	return slices.DeleteFunc(cat.Rules(), func(r *signatures.Rule) bool {
+		return tag != "" && !slices.Contains(r.Tags, tag)
+	})
+}
+
+// RuleView builds the document of one loaded rule: the condition in
+// canonical form and the signatures it names, in catalogue order.
+func RuleView(r *signatures.Rule) rxtypes.RuleInfo {
+	return rxtypes.RuleInfo{
+		ID: r.ID, Name: r.Name, Description: r.Description, Level: string(r.Level),
+		Tags: nonNil(r.Tags), Links: nonNil(r.Links), Metadata: r.Metadata,
+		Condition: r.Canonical(), Signatures: nonNil(r.SignatureIDs()), NeedsTimes: r.NeedsTimes(),
+		Source:   rxtypes.RuleSource{File: r.Source.File, Line: r.Source.Line},
+		Examples: rxtypes.SignatureExamples{Match: nonNil(r.Examples.Match), NoMatch: nonNil(r.Examples.NoMatch)},
+	}
 }
 
 // SignatureView builds the document of one signature: every field of its

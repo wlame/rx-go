@@ -229,7 +229,7 @@ func newRootCmd() *cobra.Command {
 	// signatures load: a signature whose examples fail is refused. The
 	// loader takes the checker as a function, since the engine imports
 	// the loader's package.
-	root.AddCommand(clicommand.NewSignaturesCommand(os.Stdout, sigscan.CheckExamples))
+	root.AddCommand(clicommand.NewSignaturesCommand(os.Stdout, sigscan.Examples))
 	root.AddCommand(clicommand.NewServeCommand(os.Stdout, appVersion))
 	return root
 }

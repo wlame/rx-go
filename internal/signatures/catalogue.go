@@ -2,9 +2,9 @@ package signatures
 
 import "slices"
 
-// Catalogue is the result of one Load: the signatures that loaded, the
-// built-ins a user file switched off, the groups, and every problem
-// found. It is never changed after Load returns it, so it may be shared
+// Catalogue is the result of one Load: the signatures and the rules that
+// loaded, the built-ins a user file switched off, the groups, and every
+// problem found. It is never changed after Load returns it, so it may be shared
 // between goroutines.
 type Catalogue struct {
 	// signatures are the active signatures (loaded, not disabled), in
@@ -29,8 +29,15 @@ type Catalogue struct {
 	// paths is the search path the catalogue was loaded from; files are
 	// the user files found on it, in load order.
 	paths, files []string
-	// examplesChecked is true when the load ran LoadOptions.CheckExamples.
+	// examplesChecked is true when the load ran LoadOptions.Examples.
 	examplesChecked bool
+	// rules are the loaded rules in load order, each resolved against
+	// signatures.
+	rules     []*Rule
+	rulesByID map[string]*Rule
+	// refusedRules holds, for each rule id that no loaded rule has, the
+	// errors that refused its definitions.
+	refusedRules map[string][]LoadError
 }
 
 // Signatures returns the active signatures: every loaded signature that
@@ -122,7 +129,7 @@ func (c *Catalogue) Files() []string {
 }
 
 // ExamplesChecked reports whether the load ran the examples check
-// (LoadOptions.CheckExamples was set).
+// (LoadOptions.Examples was set).
 func (c *Catalogue) ExamplesChecked() bool {
 	return c.examplesChecked
 }

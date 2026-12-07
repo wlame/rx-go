@@ -103,7 +103,9 @@ type SkippedFile struct {
 // three out of the JSON entirely, so its answer keeps the shape it had
 // before they existed: `omitzero` drops a nil map or slice, and keeps
 // an empty one, so a trace with signatures that found nothing still
-// answers `"findings": []`.
+// answers `"findings": []`. Rules and RuleResults are the answer of a trace
+// with rules (`rx trace --rule`), left out of every other answer in the
+// same way.
 type TraceResponse struct {
 	RequestID     string                   `json:"request_id"`
 	Path          []string                 `json:"path" nullable:"false"`
@@ -128,4 +130,10 @@ type TraceResponse struct {
 	Findings []Finding `json:"findings,omitzero" nullable:"false" doc:"The findings of every scanned file, ordered by file id, first line, last line, then signature id (rx trace --signatures only)."`
 	// FindingSummary is what the scan of each file found, by file id.
 	FindingSummary map[string]FileFindingSummary `json:"finding_summary,omitzero" doc:"What the signature scan of each file found, by file id (rx trace --signatures only)."`
+
+	// Rules describes every rule of the run, by its key.
+	Rules map[string]RuleRef `json:"rules,omitzero" doc:"Every rule of the run, by its key: the rule's id, or the canonical text of a condition given inline (rx trace --rule only: the command line only, for now)."`
+	// RuleResults are the rules' answers, by rule in command-line order,
+	// then by file id.
+	RuleResults []RuleResult `json:"rule_results,omitzero" nullable:"false" doc:"Each rule's answer for each file, by rule in command-line order, then by file id (rx trace --rule only: the command line only, for now)."`
 }

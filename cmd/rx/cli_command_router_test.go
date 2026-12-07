@@ -96,7 +96,7 @@ func startRouterFixture(t *testing.T) routerFixture {
 		Logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		RipgrepPath: rgPath,
 		TaskManager: tasks.New(tasks.Config{}),
-		Signatures:  signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples}),
+		Signatures:  signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples}),
 	}))
 	t.Cleanup(server.Close)
 

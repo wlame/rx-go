@@ -240,10 +240,10 @@ type Group struct {
 	Builtin bool
 }
 
-// LoadError is one problem found while loading signatures: the file
-// and line it is at, the id of the signature it refused (empty for a
-// problem of the whole file, a group or a disable entry), and what is
-// wrong.
+// LoadError is one problem found while loading signature files: the file
+// and line it is at, the id of the signature or the rule it refused
+// (empty for a problem of the whole file, a group or a disable entry),
+// and what is wrong.
 type LoadError struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`

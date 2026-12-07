@@ -63,7 +63,7 @@ func exitCodeOf(t *testing.T, err error) int {
 // and the masking mode given.
 func cachedAnswer(t *testing.T, path, selection string, mask bool) *findings.Answer {
 	t.Helper()
-	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	sel, err := cat.Resolve(selection, signatures.TimesWanted)
 	if err != nil {
 		t.Fatal(err)

@@ -216,6 +216,22 @@ func TestParse_HoldsNestingToItsLimit(t *testing.T) {
 	}
 }
 
+// The place of an error in a text of several lines: both numbers from 1,
+// the column in characters, and a place past the end is the end.
+func TestPosition_CountsLinesAndCharacters(t *testing.T) {
+	text := "a AND\n∧b"
+	for _, tc := range []struct{ at, line, column int }{
+		{0, 1, 1}, {4, 1, 5}, {6, 2, 1},
+		{7, 2, 1}, // inside the three bytes of ∧
+		{9, 2, 2}, {len(text), 2, 3}, {len(text) + 5, 2, 3},
+	} {
+		line, column := (&Error{At: Span{Start: tc.at}}).Position(text)
+		if line != tc.line || column != tc.column {
+			t.Errorf("byte %d: line %d column %d, want %d and %d", tc.at, line, column, tc.line, tc.column)
+		}
+	}
+}
+
 func TestRender_PointsAtTheErrorUnderTheCondition(t *testing.T) {
 	for _, tc := range []struct{ label, text, want string }{
 		{"the end of the text", "a AND (b",

@@ -10,8 +10,11 @@ import (
 )
 
 // traceFindingsMembers are the members a trace with signatures adds to
-// the trace answer.
-var traceFindingsMembers = []string{"signatures", "findings", "finding_summary"}
+// the trace answer, and traceRuleMembers those a trace with rules adds.
+var (
+	traceFindingsMembers = []string{"signatures", "findings", "finding_summary"}
+	traceRuleMembers     = []string{"rules", "rule_results"}
+)
 
 // goldenSchemas reads the components of the golden OpenAPI document.
 func goldenSchemas(t *testing.T) map[string]map[string]any {
@@ -51,7 +54,8 @@ func withoutOptionalMembers(t *testing.T, name string, schema map[string]any, me
 }
 
 // Without the optional members a request asks for (the findings of a trace
-// with signatures, the time of each match of a trace with times) the trace
+// with signatures, the answers of one with rules, the time of each match of
+// a trace with times) the trace
 // answer is the answer of contract 1.7, schema for schema (the trace
 // answer and every schema it refers to, compared parsed): a client of 1.7
 // reads today's trace unchanged, and none of them is required.
@@ -65,7 +69,8 @@ func TestOpenAPI_TraceResponseWithoutSignaturesIsTheContract17Answer(t *testing.
 		t.Fatal(err)
 	}
 	now := goldenSchemas(t)
-	now["TraceResponse"] = withoutOptionalMembers(t, "TraceResponse", now["TraceResponse"], traceFindingsMembers...)
+	now["TraceResponse"] = withoutOptionalMembers(t, "TraceResponse", now["TraceResponse"],
+		slices.Concat(traceFindingsMembers, traceRuleMembers)...)
 	now["Match"] = withoutOptionalMembers(t, "Match", now["Match"], "time_ms")
 	for name, want := range old {
 		if !reflect.DeepEqual(now[name], want) {

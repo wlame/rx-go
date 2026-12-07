@@ -673,6 +673,17 @@ func itoa(n int) string {
 	return itoa(n/10) + string(rune('0'+n%10))
 }
 
+// signatureExamples is an ExamplesChecker that calls itself for a
+// signature and passes every rule.
+//
+// Go note: a function type can have methods, which makes a function
+// literal usable where an interface is asked for.
+type signatureExamples func(*Signature) error
+
+func (f signatureExamples) CheckSignature(s *Signature) error { return f(s) }
+
+func (signatureExamples) CheckRule(*Rule, *Catalogue) error { return nil }
+
 // The examples check runs on every signature that has examples when the
 // hook is set, and a failing example refuses the signature; without the
 // hook nothing runs.
@@ -697,13 +708,13 @@ func TestLoad_CheckExamplesHook(t *testing.T) {
     regex: 'quiet'
 `)
 	var seen []string
-	cat := Load(LoadOptions{Paths: []string{path}, CheckExamples: func(s *Signature) error {
+	cat := Load(LoadOptions{Paths: []string{path}, Examples: signatureExamples(func(s *Signature) error {
 		seen = append(seen, s.ID)
 		if s.ID == "failing" {
 			return errors.New(`example "a bang" gave no finding`)
 		}
 		return nil
-	}})
+	})})
 	if !cat.ExamplesChecked() {
 		t.Error("ExamplesChecked is false with a hook")
 	}

@@ -746,7 +746,7 @@ func newHTTPSurface(t *testing.T, rg, root string) httpSurface {
 	}
 	t.Cleanup(paths.Reset)
 	// The catalogue as `rx serve` loads it, from the same search path.
-	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	opts := webapi.FindingsOptionsFromEnv()
 	server := httptest.NewServer(webapi.NewServer(webapi.Config{RipgrepPath: rg, Signatures: cat, Findings: &opts}))
 	t.Cleanup(server.Close)

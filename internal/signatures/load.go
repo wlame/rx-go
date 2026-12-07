@@ -23,11 +23,24 @@ type LoadOptions struct {
 	// means SearchPath(); an empty, non-nil slice loads the built-ins
 	// only.
 	Paths []string
-	// CheckExamples, when set, runs a signature's examples: it is called
-	// once for each loaded signature that has examples, and an error
-	// refuses that signature. Nil means examples are not run. The scan
-	// engine provides the checker; the loader cannot match lines itself.
-	CheckExamples func(*Signature) error
+	// Examples, when set, runs the examples of the signatures and rules
+	// that have some. Nil means examples are not run. The scan engine
+	// provides the checker (sigscan.Examples); the loader cannot match
+	// lines itself.
+	Examples ExamplesChecker
+}
+
+// ExamplesChecker runs examples while the signature files load.
+//
+// Go note: an interface, so that the loader can call the scan engine
+// without importing it: the engine is built on this package's types.
+type ExamplesChecker interface {
+	// CheckSignature says why the examples of a loaded signature fail, or
+	// returns nil when they pass. An error refuses the signature.
+	CheckSignature(sig *Signature) error
+	// CheckRule does the same for a rule. cat holds every signature the
+	// rule's condition names; its rules are not complete yet.
+	CheckRule(rule *Rule, cat *Catalogue) error
 }
 
 // builtinDir is the directory of the built-in signature files inside
@@ -92,7 +105,9 @@ func configDirCandidates() []string {
 // Order of work: every file is parsed first (built-ins, then user
 // files in search-path order), so a group a later file declares can be
 // used by an earlier one; then groups, signatures, overrides and
-// disables are resolved in load order; then the examples check runs.
+// disables are resolved in load order; then the signatures' examples run;
+// then each rule is resolved against the signatures that are left, and
+// its examples run.
 func Load(opts LoadOptions) *Catalogue {
 	paths := opts.Paths
 	if paths == nil {
@@ -102,7 +117,7 @@ func Load(opts LoadOptions) *Catalogue {
 	builtins := l.readBuiltins()
 	files := l.listUserFiles(paths)
 	users := l.readUserFiles(files)
-	cat := l.assemble(builtins, users, opts.CheckExamples)
+	cat := l.assemble(builtins, users, opts.Examples)
 	cat.paths = slices.Clone(paths)
 	cat.files = files
 	return cat
@@ -243,12 +258,12 @@ func (l *loader) directoryFiles(dir string) []string {
 	return files
 }
 
-// readUserFiles parses the user files in order. A file whose
-// signatures would bring the user signatures past maxUserSignatures is
-// refused as a whole.
+// readUserFiles parses the user files in order. A file that would bring
+// the user signatures past maxUserSignatures, or the rules past maxRules,
+// is refused as a whole.
 func (l *loader) readUserFiles(files []string) []*fileDef {
 	defs := make([]*fileDef, 0, len(files))
-	count := 0
+	count, ruleCount := 0, 0
 	for _, file := range files {
 		data, refusal := readUserFile(file)
 		if refusal != nil {
@@ -266,7 +281,15 @@ func (l *loader) readUserFiles(files []string) []*fileDef {
 				maxUserSignatures, count+len(def.entries), wholeFileSuffix)})
 			continue
 		}
+		if ruleCount+len(def.rules) > maxRules {
+			first := def.rules[maxRules-ruleCount]
+			l.fail(LoadError{File: file, Line: first.line, Message: fmt.Sprintf(
+				"more than %d rules: this file brings the count to %d%s",
+				maxRules, ruleCount+len(def.rules), wholeFileSuffix)})
+			continue
+		}
 		count += len(def.entries)
+		ruleCount += len(def.rules)
 		defs = append(defs, def)
 	}
 	return defs
@@ -330,13 +353,20 @@ type assembly struct {
 	replaced []*Signature
 	refused  map[string][]LoadError
 	seq      int
+	// rules are the rules that were read and whose id no earlier
+	// definition holds, in load order: they wait to be resolved against
+	// the finished signatures. ruleByID finds them by id.
+	rules        []*Rule
+	ruleByID     map[string]*Rule
+	refusedRules map[string][]LoadError
 }
 
 // assemble puts the parsed files together into a catalogue.
-func (l *loader) assemble(builtins, users []*fileDef, checkExamples func(*Signature) error) *Catalogue {
+func (l *loader) assemble(builtins, users []*fileDef, examples ExamplesChecker) *Catalogue {
 	a := &assembly{
 		loader: l, groupOrder: map[string]int{}, active: map[string]*Signature{},
 		builtins: map[string]*Signature{}, userDefined: map[string]*Signature{}, refused: map[string][]LoadError{},
+		ruleByID: map[string]*Rule{}, refusedRules: map[string][]LoadError{},
 	}
 	for _, def := range builtins {
 		a.addGroups(def)
@@ -349,15 +379,19 @@ func (l *loader) assemble(builtins, users []*fileDef, checkExamples func(*Signat
 		a.addBuiltinSignatures(def, builtinGroupCount)
 	}
 	for _, def := range users {
-		a.addUserSignatures(def)
+		a.addUserDefinitions(def)
 	}
 	for _, def := range users {
 		a.applyDisables(def)
 	}
-	if checkExamples != nil {
-		a.checkExamples(checkExamples)
+	if examples != nil {
+		a.checkExamples(examples)
 	}
-	return a.catalogue(checkExamples != nil)
+	cat := a.catalogue(examples != nil)
+	a.addRules(cat, examples)
+	a.sortErrors()
+	cat.errors = a.errors
+	return cat
 }
 
 // addGroups declares a file's groups after those already known.
@@ -385,14 +419,26 @@ func groupPlace(g Group) string {
 	return "by a user file"
 }
 
-// refuse records the errors of a definition that did not load, under
-// its id.
+// refuse records the errors of a signature that did not load, under its
+// id.
 func (a *assembly) refuse(id string, errs ...LoadError) {
+	a.refuseIn(a.refused, id, errs)
+}
+
+// refuseRule records the errors of a rule that did not load, under its
+// id.
+func (a *assembly) refuseRule(id string, errs ...LoadError) {
+	a.refuseIn(a.refusedRules, id, errs)
+}
+
+// refuseIn records errors, and keeps them in refused under the id of the
+// definition they refused, when it has one.
+func (a *assembly) refuseIn(refused map[string][]LoadError, id string, errs []LoadError) {
 	for _, e := range errs {
 		a.fail(e)
 	}
 	if id != "" {
-		a.refused[id] = append(a.refused[id], errs...)
+		refused[id] = append(refused[id], errs...)
 	}
 }
 
@@ -416,7 +462,7 @@ func (a *assembly) addBuiltinSignatures(def *fileDef, builtinGroups int) {
 			continue
 		}
 		if prev, dup := a.builtins[e.id]; dup {
-			a.refuse(e.id, duplicateID(def.name, e, prev))
+			a.refuse(e.id, duplicateID(def.name, e.line, e.id, prev.Source))
 			continue
 		}
 		a.builtins[e.id] = e.sig
@@ -424,41 +470,113 @@ func (a *assembly) addBuiltinSignatures(def *fileDef, builtinGroups int) {
 	}
 }
 
-// addUserSignatures adds a user file's signatures. One with a
-// built-in's id replaces it (Overrides); a refused one with a
-// built-in's id removes the built-in too, since the user meant to
-// replace it; the same id twice among user files is an error of the
-// later definition.
-func (a *assembly) addUserSignatures(def *fileDef) {
-	for _, e := range def.entries {
-		var problem *LoadError
-		switch {
-		case e.sig == nil:
-		case a.groupOrder[e.sig.Group] == 0:
-			err := unknownGroup(def.name, e)
-			problem = &err
-		case a.userDefined[e.id] != nil:
-			err := duplicateID(def.name, e, a.userDefined[e.id])
-			problem = &err
-		}
-		if e.sig == nil || problem != nil {
-			errs := e.errs
-			if problem != nil {
-				errs = []LoadError{*problem}
-			}
-			a.refuse(e.id, errs...)
-			if builtin := a.builtins[e.id]; builtin != nil && a.userDefined[e.id] == nil && a.active[e.id] == builtin {
-				// The refused definition meant to replace the built-in:
-				// neither runs, and the list says so.
-				delete(a.active, e.id)
-				builtin.ReplacedBy = &Source{File: def.name, Line: e.line}
-				a.replaced = append(a.replaced, builtin)
-			}
+// addUserDefinitions adds a user file's signatures and rules in line
+// order. They share one namespace of ids, so of two definitions with one
+// id the later is refused, whichever kind each of them is.
+func (a *assembly) addUserDefinitions(def *fileDef) {
+	signatures, rules := def.entries, def.rules
+	for len(signatures) > 0 || len(rules) > 0 {
+		if len(signatures) == 0 || (len(rules) > 0 && rules[0].line < signatures[0].line) {
+			a.addRule(def, rules[0])
+			rules = rules[1:]
 			continue
 		}
-		e.sig.Overrides = a.builtins[e.id] != nil
-		a.userDefined[e.id] = e.sig
-		a.accept(e.sig)
+		a.addUserSignature(def, signatures[0])
+		signatures = signatures[1:]
+	}
+}
+
+// addUserSignature adds one signature of a user file. One with a
+// built-in's id replaces it (Overrides); a refused one with a
+// built-in's id removes the built-in too, since the user meant to
+// replace it; an id an earlier rule or user signature holds is an error
+// of this definition.
+func (a *assembly) addUserSignature(def *fileDef, e entry) {
+	var problem *LoadError
+	switch {
+	case e.sig == nil:
+	case a.groupOrder[e.sig.Group] == 0:
+		err := unknownGroup(def.name, e)
+		problem = &err
+	case a.ruleByID[e.id] != nil:
+		err := takenByOtherKind(def.name, e.line, e.id, "a rule", a.ruleByID[e.id].Source)
+		problem = &err
+	case a.userDefined[e.id] != nil:
+		err := duplicateID(def.name, e.line, e.id, a.userDefined[e.id].Source)
+		problem = &err
+	}
+	if e.sig == nil || problem != nil {
+		errs := e.errs
+		if problem != nil {
+			errs = []LoadError{*problem}
+		}
+		a.refuse(e.id, errs...)
+		if builtin := a.builtins[e.id]; builtin != nil && a.userDefined[e.id] == nil && a.active[e.id] == builtin {
+			// The refused definition meant to replace the built-in:
+			// neither runs, and the list says so.
+			delete(a.active, e.id)
+			builtin.ReplacedBy = &Source{File: def.name, Line: e.line}
+			a.replaced = append(a.replaced, builtin)
+		}
+		return
+	}
+	e.sig.Overrides = a.builtins[e.id] != nil
+	a.userDefined[e.id] = e.sig
+	a.accept(e.sig)
+}
+
+// addRule takes one rule of a user file: its id is then held, and the
+// rule waits for addRules. A rule that was refused as it was read, or
+// whose id an earlier signature (a built-in, a disabled one too) or rule
+// holds, is refused.
+func (a *assembly) addRule(def *fileDef, r ruleEntry) {
+	if r.rule == nil {
+		a.refuseRule(r.id, r.errs...)
+		return
+	}
+	earlier := a.builtins[r.id]
+	if earlier == nil {
+		earlier = a.userDefined[r.id]
+	}
+	switch {
+	case earlier != nil:
+		a.refuseRule(r.id, takenByOtherKind(def.name, r.line, r.id, "a signature", earlier.Source))
+	case a.ruleByID[r.id] != nil:
+		a.refuseRule(r.id, duplicateID(def.name, r.line, r.id, a.ruleByID[r.id].Source))
+	default:
+		a.ruleByID[r.id] = r.rule
+		a.rules = append(a.rules, r.rule)
+	}
+}
+
+// addRules resolves the waiting rules against cat, the finished
+// signatures, in load order, and runs their examples. A rule whose
+// condition names an unknown, disabled or refused signature, and one
+// whose examples fail, is refused; the others join cat.
+func (a *assembly) addRules(cat *Catalogue, examples ExamplesChecker) {
+	for _, r := range a.rules {
+		refuse := func(line int, message string) {
+			a.refuseRule(r.ID, LoadError{File: r.Source.File, Line: line, ID: r.ID, Message: message})
+		}
+		resolved, err := cat.ResolveCondition(r.Condition)
+		if err != nil {
+			refuse(r.conditionLine, conditionProblem(err, r.conditionText))
+			continue
+		}
+		r.Resolved = resolved
+		if examples != nil && len(r.Examples.Match)+len(r.Examples.NoMatch) > 0 {
+			if err := examples.CheckRule(r, cat); err != nil {
+				refuse(r.examplesLine, "examples: "+err.Error())
+				continue
+			}
+		}
+		cat.rules = append(cat.rules, r)
+		cat.rulesByID[r.ID] = r
+	}
+	for id, errs := range a.refusedRules {
+		if cat.rulesByID[id] == nil {
+			cat.refusedRules[id] = errs
+		}
 	}
 }
 
@@ -469,10 +587,23 @@ func unknownGroup(file string, e entry) LoadError {
 		"unknown group %q: use a built-in group or declare it under groups:", e.sig.Group)}
 }
 
-// duplicateID is the error of a later definition of an id.
-func duplicateID(file string, e entry, first *Signature) LoadError {
-	return LoadError{File: file, Line: e.line, ID: e.id, Message: fmt.Sprintf(
-		"duplicate id: %s is defined already at %s:%d", e.id, first.Source.File, first.Source.Line)}
+// duplicateID is the error of a later definition of an id, at a line of
+// file, by the same kind of definition as the first.
+func duplicateID(file string, line int, id string, first Source) LoadError {
+	return LoadError{File: file, Line: line, ID: id, Message: fmt.Sprintf(
+		"duplicate id: %s is defined already at %s:%d", id, first.File, first.Line)}
+}
+
+// takenByOtherKind is the error of a rule whose id an earlier signature
+// holds, or of a signature whose id an earlier rule holds; other names
+// the kind of the earlier definition, with its article.
+func takenByOtherKind(file string, line int, id, other string, first Source) LoadError {
+	place := "a built-in"
+	if !first.Builtin {
+		place = "defined at " + first.String()
+	}
+	return LoadError{File: file, Line: line, ID: id, Message: fmt.Sprintf(
+		"id %s is the id of %s (%s): rules and signatures share one namespace", id, other, place)}
 }
 
 // applyDisables switches off the built-ins a user file's `disable:`
@@ -502,12 +633,12 @@ func (a *assembly) applyDisables(def *fileDef) {
 
 // checkExamples runs the examples check on every active signature that
 // has examples, in load order; a failure refuses the signature.
-func (a *assembly) checkExamples(check func(*Signature) error) {
+func (a *assembly) checkExamples(examples ExamplesChecker) {
 	for _, sig := range a.sorted(mapValues(a.active)) {
 		if len(sig.Examples.Match)+len(sig.Examples.NoMatch) == 0 {
 			continue
 		}
-		if err := check(sig); err != nil {
+		if err := examples.CheckSignature(sig); err != nil {
 			a.refuse(sig.ID, LoadError{File: sig.Source.File, Line: sig.examplesLine, ID: sig.ID, Message: "examples: " + err.Error()})
 			delete(a.active, sig.ID)
 		}
@@ -534,7 +665,8 @@ func mapValues(m map[string]*Signature) []*Signature {
 	return out
 }
 
-// catalogue builds the finished catalogue.
+// catalogue builds the catalogue of the signatures, without the rules and
+// the errors: assemble adds both.
 func (a *assembly) catalogue(examplesChecked bool) *Catalogue {
 	cat := &Catalogue{
 		signatures:      a.sorted(mapValues(a.active)),
@@ -544,6 +676,8 @@ func (a *assembly) catalogue(examplesChecked bool) *Catalogue {
 		byID:            map[string]*Signature{},
 		disabledByID:    map[string]*Signature{},
 		refused:         map[string][]LoadError{},
+		rulesByID:       map[string]*Rule{},
+		refusedRules:    map[string][]LoadError{},
 		examplesChecked: examplesChecked,
 	}
 	for _, s := range cat.signatures {
@@ -557,12 +691,16 @@ func (a *assembly) catalogue(examplesChecked bool) *Catalogue {
 			cat.refused[id] = errs
 		}
 	}
+	return cat
+}
+
+// sortErrors orders the errors by file, in load order, then by line;
+// errors of one line keep the order they were found in.
+func (a *assembly) sortErrors() {
 	slices.SortStableFunc(a.errors, func(x, y LoadError) int {
 		if c := cmp.Compare(a.fileOrder[x.File], a.fileOrder[y.File]); c != 0 {
 			return c
 		}
 		return cmp.Compare(x.Line, y.Line)
 	})
-	cat.errors = a.errors
-	return cat
 }

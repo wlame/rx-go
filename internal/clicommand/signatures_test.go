@@ -412,13 +412,21 @@ func TestSignaturesTemplate_LoadsThroughCheck(t *testing.T) {
 func TestSignaturesCheck_WithExamplesChecker(t *testing.T) {
 	t.Setenv("RX_SIGNATURES_PATH", signaturesFixture)
 	var out strings.Builder
-	calls := 0
-	cmd := NewSignaturesCommand(&out, func(*signatures.Signature) error { calls++; return nil })
+	checker := &countingExamples{}
+	cmd := NewSignaturesCommand(&out, checker)
 	cmd.SetArgs([]string{"check", filepath.Join(signaturesFixture, "team.yml")})
 	if err := cmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if calls == 0 || !strings.Contains(out.String(), "examples: checked\n") {
-		t.Errorf("calls %d\n%s", calls, out.String())
+	if checker.calls == 0 || !strings.Contains(out.String(), "examples: checked\n") {
+		t.Errorf("calls %d\n%s", checker.calls, out.String())
 	}
 }
+
+// countingExamples passes every example and counts the signatures it was
+// asked about.
+type countingExamples struct{ calls int }
+
+func (c *countingExamples) CheckSignature(*signatures.Signature) error { c.calls++; return nil }
+
+func (*countingExamples) CheckRule(*signatures.Rule, *signatures.Catalogue) error { return nil }

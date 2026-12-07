@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A signature file takes a fourth top-level key, `rules:`. A rule is a
+  condition over the findings of several signatures, for example
+  `condition: '[out-of-memory, ..1h, disk-full]'`; it has `id`, `name`,
+  `description` and `condition` (required), and `level` (`medium` by
+  default), `tags`, `links`, `metadata` and `examples`, each checked as a
+  signature's. A condition may name a signature, a group or a tag of any
+  file. A rule is refused, with its file, line and id, when a field is
+  unknown, missing or given twice, when its condition does not parse
+  (the message names the column), names an unknown, disabled or refused
+  signature, or is unquoted YAML (`condition: [a, ..1h, b]` is a list:
+  quote it), or when one of its examples fails: each `match` text must
+  satisfy the condition and each `no_match` text must not, with times
+  read when the condition compares times. Rule ids and signature ids
+  share one namespace: of two definitions with one id the later is
+  refused. At most 1,000 rules in all files, and 4,096 bytes of
+  condition; past either the file is refused.
+- `rx signatures --json` and `GET /v1/signatures` have a new member
+  `rules` (an addition of contract 2.3): every loaded rule with its
+  fields, its condition in canonical form (words and round brackets),
+  the ids of the signatures it names, `needs_times` and its `source`
+  (`file`, `line`); `[]` without rules. Rule load errors are in
+  `errors`, and `rx serve` logs each at start. In `rx signatures --json`,
+  `--tag=T` keeps the rules with that tag and `--group` keeps none.
+- A selection word that is a rule's id (`--signatures=` of `rx trace`
+  and `rx scan`, the `signatures` parameter of `GET /v1/findings` and
+  `GET /v1/trace`) says the word is a rule and names `--rule=` instead
+  of calling it unknown.
 - `--time` on `rx`, `rx trace` and `rx scan`, and the setting `RX_TIME`
   (a boolean, off by default, read as every `RX_*` switch is). With
   either, `rx trace --signatures` gives every finding its time, as it did

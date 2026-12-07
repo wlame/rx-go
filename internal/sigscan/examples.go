@@ -12,11 +12,8 @@ import (
 // `no_match` text none. Each text is scanned as a file of its own (a
 // text of several lines is read as lines), with the default options.
 //
-// It is the function signatures.LoadOptions.CheckExamples takes: the
-// commands that load signatures pass it, and a signature whose examples
+// The loader calls it through Examples, and a signature whose examples
 // fail is refused at load with the file, line and id of the signature.
-// The loader cannot call the engine itself, since this package imports
-// it.
 func CheckExamples(sig *signatures.Signature) error {
 	for i, text := range sig.Examples.Match {
 		count, _, err := countFindings(sig, text)

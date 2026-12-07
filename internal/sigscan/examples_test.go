@@ -26,7 +26,7 @@ func TestCheckExamples_RefusesAFailingExample(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, CheckExamples: CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, Examples: Examples})
 	refused := map[string]signatures.LoadError{}
 	for _, e := range cat.Errors() {
 		refused[e.ID] = e
@@ -54,7 +54,7 @@ func TestCheckExamples_RefusesAFailingExample(t *testing.T) {
 
 // Every built-in signature passes its own examples.
 func TestCheckExamples_BuiltinsPass(t *testing.T) {
-	cat := signatures.Load(signatures.LoadOptions{Paths: []string{}, CheckExamples: CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: []string{}, Examples: Examples})
 	if errs := cat.Errors(); len(errs) > 0 {
 		t.Fatalf("built-in examples fail: %v", errs)
 	}
@@ -76,7 +76,7 @@ func TestCheckExamples_MeasuresRunTheirExamples(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, CheckExamples: CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: []string{path}, Examples: Examples})
 	if _, ok := cat.Lookup("tokens"); !ok {
 		t.Errorf("the entropy signature was refused: %v", cat.Errors())
 	}

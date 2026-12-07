@@ -30,7 +30,7 @@ func TestTraceSignatures_HTTPAnswerIsTheCLIAnswer(t *testing.T) {
 	}
 	path := writeText(t, t.TempDir(), "app.log", tracebackLog)
 	// The catalogue as `rx serve` loads it, from the same search path.
-	cat := signatures.Load(signatures.LoadOptions{CheckExamples: sigscan.CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	opts := webapi.FindingsOptionsFromEnv()
 	ts := httptest.NewServer(webapi.NewServer(webapi.Config{RipgrepPath: rg, Signatures: cat, Findings: &opts}))
 	t.Cleanup(ts.Close)

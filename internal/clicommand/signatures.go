@@ -20,11 +20,6 @@ import (
 	"github.com/wlame/rx-go/internal/webapi"
 )
 
-// ExamplesChecker runs a signature's examples and says why they fail;
-// signatures.LoadOptions.CheckExamples takes it. Nil means this build
-// does not run examples.
-type ExamplesChecker = func(*signatures.Signature) error
-
 // NewSignaturesCommand builds `rx signatures`, which lists, shows and
 // checks the signatures rx knows: the built-in ones and those of the
 // user files on the search path (RX_SIGNATURES_PATH, else
@@ -35,10 +30,10 @@ type ExamplesChecker = func(*signatures.Signature) error
 //	rx signatures check [FILE...]                  # load and verify, for CI
 //	rx signatures template                         # a commented example file
 //
-// checkExamples runs each signature's examples while loading; nil skips
-// them, and the commands say so. The signature files are read only
-// when one of these commands runs.
-func NewSignaturesCommand(out io.Writer, checkExamples ExamplesChecker) *cobra.Command {
+// examples runs the examples of each signature and rule while loading;
+// nil skips them, and the commands say so. The signature files are read
+// only when one of these commands runs.
+func NewSignaturesCommand(out io.Writer, examples signatures.ExamplesChecker) *cobra.Command {
 	var opts signaturesListOptions
 	cmd := &cobra.Command{
 		Use:   "signatures",
@@ -53,14 +48,14 @@ func NewSignaturesCommand(out io.Writer, checkExamples ExamplesChecker) *cobra.C
 		// ("unknown command") instead of a list.
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			cat := signatures.Load(signatures.LoadOptions{CheckExamples: checkExamples})
+			cat := signatures.Load(signatures.LoadOptions{Examples: examples})
 			return runSignaturesList(out, cat, opts)
 		},
 	}
 	cmd.Flags().StringVar(&opts.group, "group", "", "List only the signatures of this group")
 	cmd.Flags().StringVar(&opts.tag, "tag", "", "List only the signatures with this tag")
 	cmd.Flags().BoolVar(&opts.json, "json", false, "Output JSON: signatures, groups, levels, errors, search path and files")
-	cmd.AddCommand(newSignaturesShowCommand(out, checkExamples), newSignaturesCheckCommand(out, checkExamples),
+	cmd.AddCommand(newSignaturesShowCommand(out, examples), newSignaturesCheckCommand(out, examples),
 		newSignaturesTemplateCommand(out))
 	return cmd
 }
@@ -83,7 +78,7 @@ func runSignaturesList(out io.Writer, cat *signatures.Catalogue, opts signatures
 	}
 	listed := webapi.ListedSignatures(cat, opts.group, opts.tag)
 	if opts.json {
-		return writeJSON(out, webapi.SignaturesView(cat, listed, opts.group))
+		return writeJSON(out, webapi.SignaturesView(cat, listed, webapi.ListedRules(cat, opts.group, opts.tag), opts.group))
 	}
 	writeSignatureList(out, cat, listed, opts.group)
 	return nil
@@ -231,7 +226,7 @@ func signatureMarks(s *signatures.Signature) []string {
 }
 
 // newSignaturesShowCommand builds `rx signatures show ID`.
-func newSignaturesShowCommand(out io.Writer, checkExamples ExamplesChecker) *cobra.Command {
+func newSignaturesShowCommand(out io.Writer, examples signatures.ExamplesChecker) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "show ID",
@@ -244,7 +239,7 @@ func newSignaturesShowCommand(out io.Writer, checkExamples ExamplesChecker) *cob
 			"whose definition was refused.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			cat := signatures.Load(signatures.LoadOptions{CheckExamples: checkExamples})
+			cat := signatures.Load(signatures.LoadOptions{Examples: examples})
 			return runSignaturesShow(out, cat, args[0], jsonOutput)
 		},
 	}
@@ -341,7 +336,7 @@ func examplesLine(cat *signatures.Catalogue, sig *signatures.Signature) string {
 const examplesNotChecked = "examples: not checked in this build"
 
 // newSignaturesCheckCommand builds `rx signatures check [FILE...]`.
-func newSignaturesCheckCommand(out io.Writer, checkExamples ExamplesChecker) *cobra.Command {
+func newSignaturesCheckCommand(out io.Writer, examples signatures.ExamplesChecker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [FILE...]",
 		Short: "Load signature files and report their errors and warnings (exit 1 on an error)",
@@ -349,7 +344,7 @@ func newSignaturesCheckCommand(out io.Writer, checkExamples ExamplesChecker) *co
 			"and groups; without, loads the search path. Prints one line per error and warning, then a " +
 			"summary. Exit 0 when there is no error, 1 when there is one.",
 		RunE: func(_ *cobra.Command, args []string) error {
-			return runSignaturesCheck(out, args, checkExamples)
+			return runSignaturesCheck(out, args, examples)
 		},
 	}
 }
@@ -357,7 +352,7 @@ func newSignaturesCheckCommand(out io.Writer, checkExamples ExamplesChecker) *co
 // runSignaturesCheck loads the files (or the search path) and prints
 // every error, every warning and a summary. A file named that does not
 // exist is an error too: a typo must not pass a CI check.
-func runSignaturesCheck(out io.Writer, files []string, checkExamples ExamplesChecker) error {
+func runSignaturesCheck(out io.Writer, files []string, examples signatures.ExamplesChecker) error {
 	var paths []string
 	problems := 0
 	for _, f := range files {
@@ -377,7 +372,7 @@ func runSignaturesCheck(out io.Writer, files []string, checkExamples ExamplesChe
 	case paths == nil:
 		paths = []string{}
 	}
-	cat := signatures.Load(signatures.LoadOptions{Paths: paths, CheckExamples: checkExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: paths, Examples: examples})
 	for _, e := range cat.Errors() {
 		_, _ = fmt.Fprintln(out, output.PrintableMessage(problemLine(e, "error")))
 		problems++

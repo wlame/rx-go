@@ -32,6 +32,6 @@ func registerSignaturesHandlers(s *Server, api huma.API) {
 		Tags: []string{"Signatures"},
 	}, func(_ context.Context, _ *struct{}) (*signaturesOutput, error) {
 		cat := s.cfg.Signatures
-		return &signaturesOutput{Body: SignaturesView(cat, ListedSignatures(cat, "", ""), "")}, nil
+		return &signaturesOutput{Body: SignaturesView(cat, ListedSignatures(cat, "", ""), ListedRules(cat, "", ""), "")}, nil
 	})
 }

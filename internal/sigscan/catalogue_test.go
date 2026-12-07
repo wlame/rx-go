@@ -15,7 +15,7 @@ import (
 // examples run by this engine.
 func builtinCatalogue(t testing.TB) *signatures.Catalogue {
 	t.Helper()
-	cat := signatures.Load(signatures.LoadOptions{Paths: []string{}, CheckExamples: CheckExamples})
+	cat := signatures.Load(signatures.LoadOptions{Paths: []string{}, Examples: Examples})
 	if errs := cat.Errors(); len(errs) > 0 {
 		t.Fatalf("the built-in catalogue does not load cleanly:\n%v", errs)
 	}

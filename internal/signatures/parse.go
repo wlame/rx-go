@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -55,6 +54,7 @@ type fileDef struct {
 	groups  []groupDecl
 	disable []idRef
 	entries []entry
+	rules   []ruleEntry
 	// errs are problems of a group or disable entry: that entry is
 	// skipped and the rest of the file loads.
 	errs []LoadError
@@ -86,9 +86,13 @@ type entry struct {
 // function that reads its value. Any other key refuses the file.
 var topLevelKeys = map[string]func(fd *fileDef, value *yaml.Node) *fieldError{
 	"signatures": parseSignatures,
+	"rules":      parseRules,
 	"disable":    parseDisable,
 	"groups":     parseGroups,
 }
+
+// topLevelWords names the keys of topLevelKeys for a refusal.
+const topLevelWords = "signatures, rules, disable and groups"
 
 // wholeFileSuffix ends the message of every problem that refuses a
 // whole file.
@@ -140,7 +144,7 @@ func parseFile(name string, data []byte, builtin bool) (*fileDef, *LoadError) {
 	}
 	top := doc.Content[0]
 	if resolve(top).Kind != yaml.MappingNode {
-		return refuse(top.Line, "the top level must be a mapping of signatures, disable and groups")
+		return refuse(top.Line, "the top level must be a mapping of "+topLevelWords)
 	}
 	pairs, ferr := mappingPairs(top, "the top level")
 	if ferr != nil {
@@ -149,7 +153,7 @@ func parseFile(name string, data []byte, builtin bool) (*fileDef, *LoadError) {
 	for _, p := range pairs {
 		read, ok := topLevelKeys[p.key]
 		if !ok {
-			return refuse(p.keyAt.Line, fmt.Sprintf("unknown top-level key %q: a signature file holds signatures, disable and groups", p.key))
+			return refuse(p.keyAt.Line, fmt.Sprintf("unknown top-level key %q: a signature file holds %s", p.key, topLevelWords))
 		}
 		if err := read(fd, p.value); err != nil {
 			return refuseAt(err)
@@ -283,16 +287,16 @@ func nameProblem(name string) string {
 	return ""
 }
 
-// sigParser gathers one signature while its fields are read. Every
-// problem is kept, so one run of `rx signatures check` reports all of a
-// signature's mistakes.
+// sigParser gathers one signature while its fields are read.
+//
+// Go note: entryParser is embedded, so its methods (fail, text, tags, …)
+// are called on a sigParser as if they were its own.
 type sigParser struct {
+	entryParser
 	file    string
 	builtin bool
 	node    *yaml.Node
 	sig     *Signature
-	errs    []*fieldError
-	fatal   *fieldError
 	// kinds are the kind keys present (regex, block, run, measure).
 	kinds []pair
 	// regexKindFields are the fields of the regex kind given at the top
@@ -312,21 +316,6 @@ type sigParser struct {
 	hasAnchor bool
 }
 
-// fail records a problem of the signature; a wholeFile one is kept
-// apart, since it refuses the file.
-func (p *sigParser) fail(err *fieldError) {
-	if err == nil {
-		return
-	}
-	if err.wholeFile {
-		if p.fatal == nil {
-			p.fatal = err
-		}
-		return
-	}
-	p.errs = append(p.errs, err)
-}
-
 // signatureFields are the keys a signature mapping may hold, each with
 // the function that reads its value. A key not in the table refuses the
 // signature.
@@ -335,10 +324,10 @@ var signatureFields = map[string]func(p *sigParser, field pair){
 	"name":        func(p *sigParser, f pair) { p.sig.Name = p.text(f, nonEmptyText) },
 	"group":       readGroupField,
 	"description": func(p *sigParser, f pair) { p.sig.Description = p.text(f, nonEmptyText) },
-	"tags":        readTags,
-	"level":       readLevel,
-	"links":       readLinks,
-	"metadata":    readMetadata,
+	"tags":        func(p *sigParser, f pair) { p.tags(f, &p.sig.Tags) },
+	"level":       func(p *sigParser, f pair) { p.level(f, &p.sig.Level) },
+	"links":       func(p *sigParser, f pair) { p.links(f, &p.sig.Links) },
+	"metadata":    func(p *sigParser, f pair) { p.metadata(f, &p.sig.Metadata) },
 	"default":     func(p *sigParser, f pair) { p.sig.Default = p.flag(f) },
 	"redact":      readRedact,
 	"keywords":    func(p *sigParser, f pair) { p.keywords = &f },
@@ -351,13 +340,6 @@ var signatureFields = map[string]func(p *sigParser, field pair){
 	"capture":     addRegexKindField,
 	"entropy":     addRegexKindField,
 	"validate":    addRegexKindField,
-}
-
-// text reads a field with one of the text readers.
-func (p *sigParser) text(f pair, read func(*yaml.Node, string) (string, *fieldError)) string {
-	v, err := read(f.value, f.key)
-	p.fail(err)
-	return v
 }
 
 // flag reads a true/false field.
@@ -375,82 +357,6 @@ func addRegexKindField(p *sigParser, f pair) { p.regexKindFields = append(p.rege
 func readGroupField(p *sigParser, f pair) {
 	p.sig.Group = p.text(f, nonEmptyText)
 	p.groupLine = f.value.Line
-}
-
-// readTags reads the kebab-case tags; every tag that is not kebab-case
-// is an error of its own.
-func readTags(p *sigParser, f pair) {
-	tags, err := textList(f.value, "tags")
-	if err != nil {
-		p.fail(err)
-		return
-	}
-	var problems []string
-	for _, tag := range tags {
-		if problem := nameProblem(tag); problem != "" {
-			problems = append(problems, fmt.Sprintf("tag %q %s", tag, problem))
-		}
-	}
-	if p.failEach(f.value, problems) {
-		p.sig.Tags = tags
-	}
-}
-
-// failEach records one error at node at per message, so one run of
-// `rx signatures check` lists every bad entry of a list; true when there
-// was none.
-func (p *sigParser) failEach(at *yaml.Node, messages []string) bool {
-	for _, msg := range messages {
-		p.fail(newFieldError(at, "%s", msg))
-	}
-	return len(messages) == 0
-}
-
-// readLevel reads one of the five levels.
-func readLevel(p *sigParser, f pair) {
-	text := p.text(f, nonEmptyText)
-	if text == "" {
-		return
-	}
-	if !slices.Contains(Levels(), Level(text)) {
-		p.fail(newFieldError(f.value, "level %q is not one of info, low, medium, high, critical", text))
-		return
-	}
-	p.sig.Level = Level(text)
-}
-
-// readLinks reads the links: http and https URLs only, since a viewer
-// shows them as links; every other link is an error of its own.
-func readLinks(p *sigParser, f pair) {
-	links, err := textList(f.value, "links")
-	if err != nil {
-		p.fail(err)
-		return
-	}
-	var problems []string
-	for _, link := range links {
-		if !isWebLink(link) {
-			problems = append(problems, fmt.Sprintf("link %q is not an http or https URL", link))
-		}
-	}
-	if p.failEach(f.value, problems) {
-		p.sig.Links = links
-	}
-}
-
-// isWebLink reports whether link is an http or https URL with a host.
-func isWebLink(link string) bool {
-	u, err := url.Parse(link)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
-}
-
-// readMetadata reads the text-to-text metadata map.
-func readMetadata(p *sigParser, f pair) {
-	m, err := textMap(f.value, "metadata")
-	p.fail(err)
-	if err == nil {
-		p.sig.Metadata = m
-	}
 }
 
 // parseSignature reads one item of `signatures:`. It returns the entry
@@ -498,17 +404,15 @@ func parseSignature(file string, n *yaml.Node, builtin bool) (entry, *fieldError
 	}
 	e.id, e.groupLine = p.sig.ID, p.groupLine
 	if len(p.errs) > 0 {
-		for _, fe := range p.errs {
-			e.errs = append(e.errs, LoadError{File: file, Line: fe.line, ID: p.sig.ID, Message: fe.msg})
-		}
+		e.errs = p.loadErrors(file, p.sig.ID)
 		return e, nil
 	}
 	e.sig = p.sig
 	return e, nil
 }
 
-// findID returns the id of a signature mapping that could not be read
-// as a whole, when its id can still be found.
+// findID returns the id of a signature or rule mapping that could not be
+// read as a whole, when its id can still be found.
 func findID(n *yaml.Node) string {
 	m := resolve(n)
 	if m.Kind != yaml.MappingNode {
@@ -648,24 +552,8 @@ func (p *sigParser) readExamples() {
 	p.sig.examplesLine = p.node.Line
 	if p.examples != nil {
 		p.sig.examplesLine = p.examples.keyAt.Line
-		pairs, err := mappingPairs(p.examples.value, "examples")
-		if err != nil {
-			p.fail(err)
+		if !p.exampleTexts(*p.examples, &p.sig.Examples) {
 			return
-		}
-		for _, f := range pairs {
-			var texts []string
-			texts, err = textList(f.value, "examples."+f.key)
-			switch {
-			case err != nil:
-				p.fail(err)
-			case f.key == "match":
-				p.sig.Examples.Match = texts
-			case f.key == "no_match":
-				p.sig.Examples.NoMatch = texts
-			default:
-				p.fail(newFieldError(f.keyAt, "unknown field %q of examples: examples has match and no_match", f.key))
-			}
 		}
 	}
 	if p.builtin && (len(p.sig.Examples.Match) == 0 || len(p.sig.Examples.NoMatch) == 0) {

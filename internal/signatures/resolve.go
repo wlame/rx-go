@@ -71,7 +71,7 @@ const (
 // signatures whatever times is.
 //
 // It returns a *SelectionError for an unknown word (with close names),
-// a word naming a refused signature (with its load errors) or a
+// the id of a rule, a word naming a refused signature (with its load errors) or a
 // disabled one, a selection of more than maxSelectionWords words, and a
 // selection that ends up naming nothing.
 func (c *Catalogue) Resolve(expr string, times Times) ([]*Signature, error) {
@@ -165,6 +165,12 @@ func (c *Catalogue) wordSignatures(name string, removing bool, times Times) ([]*
 	}
 	if c.hasTag(name) {
 		return c.tagSignatures(name)
+	}
+	if _, ok := c.rulesByID[name]; ok {
+		// A rule is no signature, and a close name would mislead: the
+		// word is right, the flag is not.
+		return nil, &SelectionError{Word: name, Reason: fmt.Sprintf(
+			"%q is a rule, not a signature, group or tag; write --rule=%s", name, name)}
 	}
 	return nil, &SelectionError{
 		Word:        name,
