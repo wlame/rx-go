@@ -2,8 +2,9 @@
 //
 // A rule is a condition over the findings of several signatures:
 // applied to one file it answers yes or no. This package reads a
-// condition's text into a checked tree and prints the tree back in one
-// canonical form. It reads no file and knows no catalogue.
+// condition's text into a checked tree, prints the tree back in one
+// canonical form, and evaluates it over the findings of one file. It
+// reads no file and knows no catalogue.
 //
 //	aws-access-key | {slack-token, pii, 100} | [out-of-memory, ..1h, disk-full]
 //
@@ -27,7 +28,8 @@
 //     the last term of a SEQUENCE: [START, 1h.., a].
 //
 // Compile reads and checks a condition; Condition.Canonical prints it;
-// Error.Render points at a fault. The operands are resolved against a
+// Error.Render points at a fault; an Evaluator answers it for one file,
+// with the first match or the file's error. The operands are resolved against a
 // catalogue by signatures.Catalogue.ResolveCondition: this package is
 // imported by internal/signatures and never imports it, so the loader of
 // signature files can compile the conditions it reads.
