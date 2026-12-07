@@ -106,6 +106,10 @@ type forwardText struct {
 	floor    int64
 	// ended says the input gave all of the text.
 	ended bool
+	// failed is the error the input ended with after its last bytes; nil
+	// while it gives more. Those bytes are text like any other, so the
+	// error is returned only by a read that needs more.
+	failed error
 }
 
 func (f *forwardText) close() error { return f.input.Close() }
@@ -147,10 +151,19 @@ func (f *forwardText) read(from, to int64) ([]byte, error) {
 }
 
 // readInput reads the input's next bytes into p and marks the text's end.
+//
+// Go note: a Read may return bytes and an error in one call. The bytes are
+// given back first, and the error by the next call.
 func (f *forwardText) readInput(p []byte) (int, error) {
+	if f.failed != nil {
+		return 0, f.failed
+	}
 	n, err := f.input.Read(p)
 	if errors.Is(err, io.EOF) {
 		f.ended, err = true, nil
+	}
+	if err != nil && n > 0 {
+		f.failed, err = err, nil
 	}
 	return n, err
 }
@@ -164,6 +177,8 @@ func (f *forwardText) skipTo(pos int64) error {
 		frame := sort.Search(len(f.frames), func(i int) bool { return f.frames[i].DecompressedEnd() > pos })
 		if frame < len(f.frames) && f.frames[frame].DecompressedOffset > f.end() {
 			reader.SkipToFrame(frame)
+			// An error of the frames passed over is not one of this frame.
+			f.failed = nil
 			f.keptFrom = f.frames[frame].DecompressedOffset
 		}
 	}

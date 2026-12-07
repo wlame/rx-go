@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--time`; `rx scan` stores every finding with its time and scans the
   whole default set. The flag wins over the setting either way:
   `--time=false` turns times off with `RX_TIME=1`.
+- `rx trace --time` (or `RX_TIME=1`) gives every match the time of its
+  line: the line's own timestamp, else that of the nearest earlier
+  stamped line within `RX_TIMESTAMP_LOOKBACK_KB`, the value `rx samples`
+  gives the line in `line_timestamps` and a finding on the line in
+  `time_ms`. With `--json` each match has a last member `time_ms`,
+  `null` when its line has no time; the human list ends the match's line
+  with the clock the log line writes:
+  `app.log:5:225 [ERROR]  2026-03-02 09:00:01`. It is read around each
+  match after the search, for a trace-cache hit as for a scan. Without
+  times nothing is read and the answer is as before, without the member.
+- `GET /v1/trace` takes `time=true`: every match has `time_ms` as in
+  `rx trace --time --json`, and `cli_command` ends with `--time`. Absent
+  or false, the answer is as before. The findings of `signatures` carry
+  their times either way.
 - The human output of `rx trace --signatures --time` prints each
   finding's time after its level, as the log line writes its clock:
   `app.log:2  error-line  severity · medium  2026-03-02 09:00:01`,
@@ -138,7 +152,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GET /v1/findings` (`rx trace app.log --signatures=default --time`),
   the task of `POST /v1/findings` for a file or a directory
   (`rx scan app.log --signatures=default --time`) and the task's result,
-  and `GET /v1/trace` with `signatures`. `--time` comes last, after
+  and `GET /v1/trace` with `signatures`, with or without `time=true`.
+  `--time` comes last, after
   `--mask-secrets` on a server that masks. Nothing else in the server's
   answers changes.
 - A signature scan reads a line's timestamp only where a finding needs

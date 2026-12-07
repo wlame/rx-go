@@ -225,7 +225,8 @@ type TraceFormatOptions struct {
 //
 // The layout is shared with rx-python (`models.py::TraceResponse.to_cli`)
 // and both must stay identical: a header block, the match list, then the
-// merged context section when a context window was requested.
+// merged context section when a context window was requested. A match of a
+// search with times ends with the time of its line (matchTimeSuffix).
 func FormatTraceCLI(resp *rxtypes.TraceResponse, opts TraceFormatOptions) string {
 	if resp == nil {
 		return ""
@@ -237,13 +238,14 @@ func FormatTraceCLI(resp *rxtypes.TraceResponse, opts TraceFormatOptions) string
 	if len(resp.Matches) > 0 {
 		fmt.Fprintf(&b, "\n%sMatches (file:line:offset [pattern]):%s\n", c.grey, c.reset)
 		for _, m := range resp.Matches {
-			fmt.Fprintf(&b, "  %s%s%s%s:%s%s%s%s%s:%s%s%d%s %s[%s%s%s%s%s]%s\n",
+			fmt.Fprintf(&b, "  %s%s%s%s:%s%s%s%s%s:%s%s%d%s %s[%s%s%s%s%s]%s%s\n",
 				c.cyan, Printable(resp.Files[m.File]), c.reset,
 				c.grey, c.reset,
 				c.yellow, formatLineNumber(matchDisplayLine(m)), c.reset,
 				c.grey, c.reset,
 				c.lightGrey, m.Offset, c.reset,
-				c.grey, c.reset, c.magenta, resp.Patterns[m.Pattern], c.reset, c.grey, c.reset)
+				c.grey, c.reset, c.magenta, resp.Patterns[m.Pattern], c.reset, c.grey, c.reset,
+				matchTimeSuffix(m.TimeMS))
 		}
 	}
 
@@ -251,6 +253,17 @@ func FormatTraceCLI(resp *rxtypes.TraceResponse, opts TraceFormatOptions) string
 		b.WriteString(FormatContextSection(BuildFileContexts(resp), opts.Before, opts.After))
 	}
 	return b.String()
+}
+
+// matchTimeSuffix is what the line of a match ends with: two spaces and
+// the time its log line writes, or "" for a match without a time and for
+// one of a search without times. The time is plain text, in every color
+// mode.
+func matchTimeSuffix(t rxtypes.MatchTime) string {
+	if t.MS == nil || t.Written == nil {
+		return ""
+	}
+	return "  " + writtenTime(*t.Written)
 }
 
 // writeTraceHeader writes the header block of a trace's human output:

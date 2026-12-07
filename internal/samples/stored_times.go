@@ -73,16 +73,23 @@ func StoredTimesOf(req StoredTimesRequest) (*StoredTimes, error) {
 		}
 		detected = format
 	}
-	fileZone := config.Zone{}
-	if req.FileZone != nil {
-		fileZone = config.Zone{Name: req.FileZone.String(), Location: req.FileZone}
+	return StoredTimesOfFormat(detected, req.FileZone, req.LogZone), nil
+}
+
+// StoredTimesOfFormat is StoredTimesOf for a file whose timestamp format
+// the caller already knows: detected is the format of its text, fileZone
+// and logZone are the zones of a StoredTimesRequest. It reads nothing.
+func StoredTimesOfFormat(detected timestamps.Format, fileZone, logZone *time.Location) *StoredTimes {
+	file := config.Zone{}
+	if fileZone != nil {
+		file = config.Zone{Name: fileZone.String(), Location: fileZone}
 	}
-	logZone := config.Zone{Name: "UTC", Location: time.UTC}
-	if req.LogZone != nil {
-		logZone = config.Zone{Name: req.LogZone.String(), Location: req.LogZone}
+	log := config.Zone{Name: "UTC", Location: time.UTC}
+	if logZone != nil {
+		log = config.Zone{Name: logZone.String(), Location: logZone}
 	}
-	frame := frameIn(fileZone, detected, logZone)
-	return &StoredTimes{frame: frame, stored: frame.readsStoredFrame(detected)}, nil
+	frame := frameIn(file, detected, log)
+	return &StoredTimes{frame: frame, stored: frame.readsStoredFrame(detected)}
 }
 
 // Instant returns the UTC instant of stored, a time value kept in the

@@ -505,11 +505,11 @@ stays exact past it.
 
 ## Times on request
 
-A run reads the log's timestamps for its findings only when it asks for
+A run reads the log's timestamps for its answer only when it asks for
 times:
 
-- `rx trace` (and bare `rx`) with `--signatures`, and `rx scan`, ask
-  with [`--time`](../cli/trace.md#flags), or with `RX_TIME=1` when the
+- `rx trace` (and `rx`, `rx PATTERN FILE`) and `rx scan` ask with
+  [`--time`](../cli/trace.md#flags), or with `RX_TIME=1` when the
   command line does not give the flag. The flag wins either way:
   `--time=false` turns times off with `RX_TIME=1`.
 - `rx serve` always reads times, whatever `RX_TIME` says
@@ -517,12 +517,13 @@ times:
 
 **With times**, every finding has a time (the rule is below), the human
 output prints it at the end of the finding's place line, and the
-default set is whole.
+default set is whole. Every match of a pattern carries the time of its
+line too ([The time of each match](../cli/trace.md#the-time-of-each-match)).
 
 **Without times**, no timestamp is parsed for the answer:
 
-- Every finding's `time_ms` is `null`, and the human output prints no
-  time.
+- Every finding's `time_ms` is `null`, the human output prints no
+  time, and a match has no `time_ms` member.
 - `default`, `-default` and the empty selection leave out the
   signatures whose measure needs every line's timestamp: the built-ins
   `log-burst`, `time-gap`, `time-backwards` and `unprefixed-run`, and a
@@ -903,7 +904,8 @@ set, and every findings `cli_command` it writes ends with `--time`.
   cancelled by `DELETE /v1/tasks/{task_id}`; its `cli_command` is the
   [`rx scan … --time`](../cli/scan.md) command that does the same.
 - `signatures` on [`GET /v1/trace`](../api/endpoints/trace.md#signatures):
-  the answer of `rx trace --signatures=… --time --json`.
+  the answer of `rx trace --signatures=… --time --json`, but for the
+  matches' `time_ms`, which the route gives only with `time=true`.
 - `findings` on each file of [`GET /v1/tree`](../api/endpoints/tree.md):
   the file's state and findings count, from its `meta.json` alone.
 

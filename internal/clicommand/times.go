@@ -5,17 +5,18 @@ import (
 
 	"github.com/wlame/rx-go/internal/config"
 	"github.com/wlame/rx-go/internal/signatures"
+	"github.com/wlame/rx-go/internal/trace"
 )
 
 // timeFlag is the flag of `rx trace` and `rx scan` that makes a run read
 // the log's timestamps for its answer. Without it, and without RX_TIME,
-// a run parses no timestamp for its findings.
+// a run parses no timestamp for its matches or its findings.
 const timeFlag = "time"
 
 // What --time does on each command that has it, for its help.
 const (
-	traceTimeUsage = "Read the log's timestamps for the answer: every finding gets its time_ms, and the default set keeps " +
-		"the signatures that need every line's time (default: RX_TIME, else off)"
+	traceTimeUsage = "Read the log's timestamps for the answer: every match and every finding gets its time_ms, and the " +
+		"default set keeps the signatures that need every line's time (default: RX_TIME, else off)"
 	scanTimeUsage = "Store every finding with its time, and scan the signatures of the default set that need " +
 		"every line's time (default: RX_TIME, else off)"
 )
@@ -44,6 +45,17 @@ func findingTimes(readTimes bool) signatures.Times {
 		return signatures.TimesWanted
 	}
 	return signatures.TimesNotWanted
+}
+
+// matchTimes is a run's choice of times as a search takes it: how the
+// time of each match is read (the look-back RX_TIMESTAMP_LOOKBACK_KB and
+// the log zone RX_LOG_TZ, which the findings' times are read with too),
+// or nil for a run without times.
+func matchTimes(readTimes bool) *trace.MatchTimes {
+	if !readTimes {
+		return nil
+	}
+	return &trace.MatchTimes{Lookback: config.TimestampLookbackBytes(), LogZone: config.LogTZ().Location}
 }
 
 // flagOrSetting is the value of the boolean flag name of cmd when the

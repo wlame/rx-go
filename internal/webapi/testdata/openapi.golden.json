@@ -2211,6 +2211,14 @@
           "submatches_truncated": {
             "description": "True when submatches may leave some of the line's submatches out: the line had more than RX_MAX_SUBMATCHES_PER_LINE, or line_text is cut and the list covers only the text it holds.",
             "type": "boolean"
+          },
+          "time_ms": {
+            "description": "Time of the matched line in milliseconds since the Unix epoch (its own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB); null when there is none. Present only when the search asked for times (rx trace --time, time=true).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6346,6 +6354,16 @@
               ],
               "maxLength": 4096,
               "type": "string"
+            }
+          },
+          {
+            "description": "Give each match the time of its line in time_ms, as rx trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
+            "explode": false,
+            "in": "query",
+            "name": "time",
+            "schema": {
+              "description": "Give each match the time of its line in time_ms, as rx trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms. Reads `true`, `yes`, `on`, `1` or `t` and `false`, `no`, `off`, `0` or `f`, in any letter case; an empty value is the default, `false`.",
+              "type": "boolean"
             }
           }
         ],

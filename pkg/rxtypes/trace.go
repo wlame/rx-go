@@ -68,6 +68,10 @@ type Match struct {
 	Submatches          []Submatch `json:"submatches"`
 	LineTextTruncated   bool       `json:"line_text_truncated" doc:"True when line_text holds only the first RX_MAX_LINE_TEXT_BYTES bytes of a longer line."`
 	SubmatchesTruncated bool       `json:"submatches_truncated" doc:"True when submatches may leave some of the line's submatches out: the line had more than RX_MAX_SUBMATCHES_PER_LINE, or line_text is cut and the list covers only the text it holds."`
+	// TimeMS is the one member a match may lack: a search that read no
+	// times leaves it out (MatchTime), so its answer keeps the shape it
+	// had before the member existed.
+	TimeMS MatchTime `json:"time_ms,omitzero" doc:"Time of the matched line in milliseconds since the Unix epoch (its own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB); null when there is none. Present only when the search asked for times (rx trace --time, time=true)."`
 }
 
 // SkippedFile names a path a search passed over, or did not search in

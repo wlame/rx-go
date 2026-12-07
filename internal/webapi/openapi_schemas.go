@@ -13,13 +13,15 @@ import (
 // ============================================================================
 //
 // huma builds the OpenAPI schema of a response by reflecting over its Go
-// type. Two wire types do not reflect into what they put on the wire:
+// type. Three wire types do not reflect into what they put on the wire:
 //
 //   - rxtypes.LineIndexEntry is a struct that marshals itself as a JSON
 //     array ([line, offset] or [line, offset, frame]), so reflection
 //     would describe an object with Go field names.
 //   - rxtypes.TaskResult is an `any` that holds one of five result
 //     structs, or nil, so reflection would describe "anything".
+//   - rxtypes.MatchTime is a struct that marshals itself as an integer
+//     or null, so reflection would describe an object.
 //
 // pkg/rxtypes depends on the standard library only, so the schemas are
 // written here instead. huma's registry lets a type be replaced by an
@@ -36,6 +38,17 @@ func registerWireSchemas(api huma.API) {
 	// it would see the dynamic value instead; taking the pointer type's
 	// element names the interface type itself.
 	registry.RegisterTypeAlias(reflect.TypeOf((*rxtypes.TaskResult)(nil)).Elem(), reflect.TypeOf(taskResultSchema{}))
+	registry.RegisterTypeAlias(reflect.TypeOf(rxtypes.MatchTime{}), reflect.TypeOf(matchTimeSchema{}))
+}
+
+// matchTimeSchema stands in for rxtypes.MatchTime in the registry.
+type matchTimeSchema struct{}
+
+// Schema implements huma.SchemaProvider: a match's time is an integer or
+// null. A field's `omitzero` keeps it out of the required members, and
+// its doc tag describes it.
+func (matchTimeSchema) Schema(huma.Registry) *huma.Schema {
+	return &huma.Schema{Type: huma.TypeInteger, Format: "int64", Nullable: true}
 }
 
 // lineIndexEntrySchemaName is the component the entries of every

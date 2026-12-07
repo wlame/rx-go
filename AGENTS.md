@@ -124,7 +124,7 @@ the position, with a range sorting by its left-hand value
 | `internal/signatures/` | The signature catalogue: the model, the YAML loader (built-ins embedded from `builtin/`, user files from `RX_SIGNATURES_PATH`), keyword clauses and selection (`Load`, `Resolve`); `rx signatures` |
 | `internal/sigscan/` | The signature scan: matchers, the keyword automaton, measures and the one parallel Go pass over a file's text (`Scan`), redaction of secrets and of redacting block bodies |
 | `internal/findings/` | The findings cache (`<cache>/findings/`, per file and signature), the scan queue and the scan the CLI and HTTP share (`Scan`, `Read`, `Summary`) |
-| `internal/linetimes/` | The time of a line read from the file only around it (its own timestamp, else that of the nearest earlier stamped line within the lookback): a `Walk` answers the lines of one file in increasing order over a `Text` of any format. The findings cache fills the times of entries written without them through it (`sigscan.FillTimes`) |
+| `internal/linetimes/` | The time of a line read from the file only around it (its own timestamp, else that of the nearest earlier stamped line within the lookback): a `Walk` answers the lines of one file in increasing order over a `Text` of any format. The findings cache fills the times of entries written without them through it (`sigscan.FillTimes`), and a trace with times gives each match its time through it (`internal/trace/match_times.go`) |
 | `internal/hooks/` | Webhook dispatcher with SSRF defence |
 | `internal/paths/` | `--search-root` sandbox |
 | `internal/frontend/` | Downloads the viewer bundle from the GitHub releases of `wlame/rx-ui` (`GitHubRepo`) and extracts it |

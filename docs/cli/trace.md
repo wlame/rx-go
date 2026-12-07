@@ -63,7 +63,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `-P`, `--pcre2` | `bool` | `false` | Use the PCRE2 engine, for look-around and backreferences (ripgrep `-P`) |
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
-| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read for findings. `--time=false` turns it off when `RX_TIME` is on. Without `--signatures` it changes nothing |
+| `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. Every match gets the time of its line (`time_ms`, and the time at the end of its line in the human list; [The time of each match](#the-time-of-each-match)). With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read, and a match has no `time_ms` member. `--time=false` turns it off when `RX_TIME` is on. The human output prints the clock the log line writes, while `time_ms` is the instant read in `RX_LOG_TZ` ([The instant and the clock](../concepts/signatures.md#times-on-request)). Not on `rx logs trace` |
 
 The spellings of one list flag may be mixed, and every value is kept in
 the order given: `-e A --regex B` searches `A` and `B`
@@ -332,7 +332,8 @@ whole command, the selection spelled out (`--signatures=default` for a
 bare flag), `--mask-secrets` when the run masked, from the flag or
 from `RX_MASK_SECRETS`, and `--time` last when the run read times, from
 the flag or from `RX_TIME`; without `--signatures` it stays `null` and the answer has
-exactly the members it had before.
+exactly the members it had before (and `time_ms` on each match of a run
+with times: [The time of each match](#the-time-of-each-match)).
 
 ### The text of a finding
 
@@ -580,6 +581,62 @@ a context line.
   absolute.
 - `cli_command` is `null` unless `--signatures` is given (see
   [JSON](#json) under Signatures); an HTTP answer carries one.
+
+### The time of each match
+
+```bash
+rx trace -e "ERROR" --time app.log            # each match with the time of its line
+rx trace -e "ERROR" --time app.log --json     # each match with time_ms
+RX_TIME=1 rx trace -e "ERROR" app.log         # the same as --time
+```
+
+With `--time` (or `RX_TIME=1`) every match carries the time of its
+line, by the rule a finding's first line gets: the line's own
+timestamp, else that of the nearest earlier line with one that starts
+at most `RX_TIMESTAMP_LOOKBACK_KB` KiB (64 by default) before it, else
+none. It is the value `rx samples` gives the line in
+`line_timestamps`, and a finding on the same line has the same
+`time_ms`.
+
+- **JSON.** Each match gets a member `time_ms`, the time in
+  milliseconds since the Unix epoch, or `null` when the line has none
+  (or the file has no timestamp format rx recognises). A file whose
+  timestamps carry no zone is read in `RX_LOG_TZ`, as for findings.
+  Without times the member is absent: the answer has exactly the
+  members it had before `--time` existed. Context lines carry no time.
+- **Human output.** The time follows the match on its line, as the log
+  writes it (a line written with a zone shows its own clock), with
+  milliseconds only when they are not zero; a match without a time
+  prints its line as without `--time`. The printed clock and `time_ms`
+  can differ: a line stamped `2026-01-15T10:00:05+01:00` prints
+  `2026-01-15 10:00:05` and has `time_ms` `1768467605000` (09:00:05
+  UTC); a zone-less line under another `RX_LOG_TZ` prints as written
+  while `time_ms` is the instant of that clock in the zone:
+
+  ```
+  Matches (file:line:offset [pattern]):
+    logs/app.log:2:31 [ERROR]  2026-03-02 09:00:01.250
+    logs/app.log:5:120 [ERROR]  2026-03-02 09:00:05
+    logs/app.log:41:1890 [ERROR]
+  ```
+
+- **What it reads.** The times of a file's matches are read when the
+  file has been searched: the head of its text for its timestamp format,
+  then only around each match (its first bytes, and back over the lines
+  before it until a stamped one, at most the lookback). A plain file is
+  read where each match lies, a seekable `.zst` by the frames around
+  each match. A gzip, bzip2, xz, plain zstd file or a journal is
+  decompressed once more, up to its last match. `--json` writes each
+  file's matches after that, with their times. A run without times reads
+  none of this.
+- A file whose text cannot be read again for the times keeps its
+  matches: those past the failure have `time_ms` `null`, and one
+  `trace_match_times_unreadable` warning names the file and the error.
+- The trace cache keeps no time: a cache hit reads the times as a scan
+  does, so both answers are equal. A match whose line number is `-1`
+  still gets its time, which is read from its byte offset.
+- Piped input, a directory and several files take `--time` too; each
+  file is read on its own. `rx logs trace` has no `--time`.
 
 ### Match with pre/post context
 

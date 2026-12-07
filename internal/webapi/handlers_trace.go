@@ -66,7 +66,7 @@ type traceInput struct {
 
 // signatureTraceInput is the query-string shape for GET /v1/trace:
 // traceInput's parameters in the same order, with regexp optional when
-// signatures is given, and signatures last.
+// signatures is given, then signatures and time.
 //
 // Go note: huma reads the parameters of an embedded struct as if they
 // were written in place, in field order, so both routes publish the
@@ -76,6 +76,7 @@ type signatureTraceInput struct {
 	Regexp []string "query:\"regexp,explode\" required:\"false\" example:\"error\" doc:\"Regex pattern(s) to search for. Required unless signatures is given. An empty pattern after another is refused with 400 (`pattern must not be empty`); `^` matches every line.\""
 	TraceSwitches
 	Signatures string `query:"signatures" maxLength:"4096" example:"traceback,sql" doc:"Scan every file the search covers for these signatures too, as rx trace --signatures= does: comma-separated ids, groups and tags, all, default, -word to remove (default for the default set). The answer gains signatures, findings and finding_summary; each finding carries its lines and the context lines asked for, within RX_FINDINGS_TEXT_MAX_BYTES. With it regexp may be left out. Absent or empty: no scan. A selection that names an unknown or refused signature is refused with 400."`
+	Time       bool   `query:"time" doc:"Give each match the time of its line in time_ms, as rx trace --time does: the line's own timestamp, or that of the nearest earlier stamped line within RX_TIMESTAMP_LOOKBACK_KB; null when there is none. Without it a match has no time_ms."`
 }
 
 // TraceSwitches are the query parameters every search route takes
@@ -370,6 +371,9 @@ func registerTraceHandlers(s *Server, api huma.API) {
 		if err != nil {
 			return nil, err
 		}
+		if in.Time {
+			prepared.options.Times = s.matchTimes()
+		}
 		// A search needs a pattern unless it scans for signatures; the
 		// answer is huma's own for a missing required parameter.
 		if len(in.Regexp) == 0 && in.Signatures == "" {
@@ -438,11 +442,13 @@ func registerTraceHandlers(s *Server, api huma.API) {
 		// schema-documented field must emit null rather than vanish, so
 		// &cli converts the builder's string into a pointer.
 		params := prepared.cliParams(in.Regexp, &in.TraceSwitches)
+		params["time"] = in.Time
 		if sel != nil {
 			params["signatures"] = in.Signatures
 			params["mask_secrets"] = s.cfg.Findings.Scan.MaskSecrets
 			// The server reads the findings' times and scans the whole
-			// default set, which rx trace does only with --time.
+			// default set whatever time= says, which rx trace does only
+			// with --time.
 			params["time"] = true
 		}
 		cli := BuildCLICommand("trace", params)
@@ -450,6 +456,17 @@ func registerTraceHandlers(s *Server, api huma.API) {
 
 		return &traceOutput{Body: *resp}, nil
 	})
+}
+
+// matchTimes is how a search reads the time of each match when a request
+// asks for times: by the look-back and the log zone the server's
+// signature scans read times with, so a match and a finding on one line
+// have one time.
+func (s *Server) matchTimes() *trace.MatchTimes {
+	return &trace.MatchTimes{
+		Lookback: int64(s.cfg.Findings.Scan.Scan.LookbackBytes),
+		LogZone:  s.cfg.Findings.LogZone,
+	}
 }
 
 // runTrace runs the search of a GET /v1/trace request: the engine's

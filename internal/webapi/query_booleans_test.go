@@ -79,7 +79,7 @@ func TestOpenAPI_EveryBooleanQueryParameterNamesTheGrammar(t *testing.T) {
 			}
 		}
 	}
-	if count != 18 {
-		t.Errorf("%d boolean query parameters, want 18", count)
+	if count != 19 {
+		t.Errorf("%d boolean query parameters, want 19", count)
 	}
 }

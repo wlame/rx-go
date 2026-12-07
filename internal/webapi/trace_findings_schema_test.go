@@ -31,10 +31,30 @@ func goldenSchemas(t *testing.T) map[string]map[string]any {
 	return doc.Components.Schemas
 }
 
-// Without its three optional members the trace answer is the answer of
-// contract 1.7, schema for schema (the trace answer and every schema
-// it refers to, compared parsed): a client of 1.7 reads a trace of 1.8
-// unchanged, and none of the three is required.
+// withoutOptionalMembers is schema without the named properties, each of
+// which it must have and must not require.
+func withoutOptionalMembers(t *testing.T, name string, schema map[string]any, members ...string) map[string]any {
+	t.Helper()
+	out := maps.Clone(schema)
+	props := maps.Clone(schema["properties"].(map[string]any))
+	for _, member := range members {
+		if _, ok := props[member]; !ok {
+			t.Errorf("%s lacks %s", name, member)
+		}
+		delete(props, member)
+		if slices.Contains(schema["required"].([]any), any(member)) {
+			t.Errorf("%s requires %s", name, member)
+		}
+	}
+	out["properties"] = props
+	return out
+}
+
+// Without the optional members a request asks for (the findings of a trace
+// with signatures, the time of each match of a trace with times) the trace
+// answer is the answer of contract 1.7, schema for schema (the trace
+// answer and every schema it refers to, compared parsed): a client of 1.7
+// reads today's trace unchanged, and none of them is required.
 func TestOpenAPI_TraceResponseWithoutSignaturesIsTheContract17Answer(t *testing.T) {
 	raw, err := os.ReadFile("testdata/trace-response-schemas-1.7.json")
 	if err != nil {
@@ -45,19 +65,8 @@ func TestOpenAPI_TraceResponseWithoutSignaturesIsTheContract17Answer(t *testing.
 		t.Fatal(err)
 	}
 	now := goldenSchemas(t)
-	trace := maps.Clone(now["TraceResponse"])
-	props := maps.Clone(trace["properties"].(map[string]any))
-	for _, member := range traceFindingsMembers {
-		if _, ok := props[member]; !ok {
-			t.Errorf("TraceResponse lacks %s", member)
-		}
-		delete(props, member)
-		if slices.Contains(trace["required"].([]any), any(member)) {
-			t.Errorf("TraceResponse requires %s", member)
-		}
-	}
-	trace["properties"] = props
-	now["TraceResponse"] = trace
+	now["TraceResponse"] = withoutOptionalMembers(t, "TraceResponse", now["TraceResponse"], traceFindingsMembers...)
+	now["Match"] = withoutOptionalMembers(t, "Match", now["Match"], "time_ms")
 	for name, want := range old {
 		if !reflect.DeepEqual(now[name], want) {
 			got, _ := json.MarshalIndent(now[name], "", "  ")

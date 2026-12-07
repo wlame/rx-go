@@ -41,7 +41,7 @@ func FillTimes(ctx context.Context, file trace.SearchFile, starts []int64, opts 
 		return nil, fmt.Errorf("%s: %w", file.Path(), err)
 	}
 	defer func() { _ = f.Close() }()
-	r := &countingReaderAt{r: canceledReaderAt{ctx: ctx, r: f}}
+	r := &countingReaderAt{r: linetimes.UntilCanceled(ctx, f)}
 	times, err := fillTimes(r, size, file, starts, opts)
 	// A cancel reaches the reads as their error, which a decoder may wrap;
 	// the caller gets the context's own.
@@ -82,18 +82,4 @@ func fillTimes(r io.ReaderAt, size int64, file trace.SearchFile, starts []int64,
 		}
 	}
 	return times, nil
-}
-
-// canceledReaderAt reads through to r until ctx is canceled, and then
-// fails every read: a long decode of a stream stops at its next read.
-type canceledReaderAt struct {
-	ctx context.Context
-	r   io.ReaderAt
-}
-
-func (c canceledReaderAt) ReadAt(p []byte, off int64) (int, error) {
-	if err := c.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return c.r.ReadAt(p, off)
 }

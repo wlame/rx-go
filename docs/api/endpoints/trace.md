@@ -51,6 +51,7 @@ GET /v1/trace?path=...&regexp=...&max_results=...
 | `no_index` | `bool` | no | `false` | Read and write no line index; a match a capped scan left unnumbered is numbered by counting from the start of the file (`--no-index`) |
 | `no_recursive` | `bool` | no | `false` | For a directory path, search only the files directly inside it (`--no-recursive`) |
 | `signatures` | `string` | no | — | Scan every file the search covers for these signatures too, as `rx trace --signatures=` does: ids, groups, tags, `all`, `default`, `-word` ([Signatures](#signatures)). Since contract 2.0 |
+| `time` | `bool` | no | `false` | Give each match the time of its line in `time_ms`, as `rx trace --time` does ([Times](#times)). Since contract 2.3 |
 
 Repeat `path` and `regexp` to supply multiple values:
 
@@ -140,8 +141,11 @@ server masks secrets, within `RX_FINDINGS_TEXT_MAX_BYTES`) and
 not a request parameter, and `cli_command` carries `--mask-secrets`
 when the server masks. The server reads the findings' times and scans
 the whole default set, so with `signatures` the `cli_command` always
-ends with `--time`: from a terminal the command scans the same
-signatures and prints the same findings. The matches of `regexp` stay unmasked, with
+ends with `--time`, with `time=true` or without: from a terminal the
+command scans the same signatures and prints the same findings. A
+request with `regexp` and without `time=true` is the one case the
+command does not repeat exactly: its matches carry `time_ms` as well,
+which this answer's do not ([Times](#times)). The matches of `regexp` stay unmasked, with
 `signatures` or without: they are the output of the caller's own
 pattern. With `signatures`, `regexp`
 may be left out: the answer then has no pattern and no match. `no_cache` also skips the findings
@@ -152,6 +156,32 @@ error. Without `signatures` (or with an empty value) the answer is the
 search's alone, with the members of a trace without signatures. A file
 of the findings is the same, field by field, as
 [`GET /v1/findings`](findings.md) gives for it.
+
+### Times
+
+With `time=true`, each match carries `time_ms`, the time of its line, as
+`rx trace --time --json` gives it
+([`rx trace` › The time of each match](../../cli/trace.md#the-time-of-each-match)):
+the line's own timestamp, or that of the nearest earlier line with one
+that starts at most `RX_TIMESTAMP_LOOKBACK_KB` before it, else `null`. A
+file whose timestamps carry no zone is read in `RX_LOG_TZ`. The answer's
+`cli_command` then ends with `--time`. Without `time` (or with
+`time=false`) a match has no `time_ms` member and the answer is the one
+of contract 2.2. The parameter changes only the matches: the findings of
+`signatures` carry their times either way, and a `cli_command` with
+`signatures` ends with `--time` either way ([Signatures](#signatures)).
+
+```
+GET /v1/trace?path=/var/log/app.log&regexp=ERROR&time=true
+```
+
+```json
+"matches": [
+  {"pattern": "p1", "file": "f1", "offset": 31, "absolute_line_number": 2,
+   "time_ms": 1772442001250, …}
+],
+"cli_command": "rx trace /var/log/app.log --regexp=ERROR --time"
+```
 
 ### Required parameter validation
 
@@ -250,6 +280,7 @@ link-local, or CGNAT addresses). See [webhooks](../webhooks.md).
 | `submatches` | array | `{text, start, end}` per match of this `pattern` on the line, as a search for that pattern alone reports them, at most `RX_MAX_SUBMATCHES_PER_LINE` of them. `start` and `end` are byte positions in the line |
 | `line_text_truncated` | bool | `true` when `line_text` holds only the first bytes of a longer line |
 | `submatches_truncated` | bool | `true` when `submatches` may leave some out: the line had more than the cap, or `line_text` is cut |
+| `time_ms` | `int64 \| null` | With `time=true` only: the time of the matched line in milliseconds since the Unix epoch (its own timestamp, or that of the nearest earlier stamped line within `RX_TIMESTAMP_LOOKBACK_KB`), `null` when there is none. Absent otherwise. See [Times](#times). Since contract 2.3 |
 
 ### Long lines
 

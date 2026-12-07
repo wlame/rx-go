@@ -248,20 +248,41 @@ func TestServerFindings_TheCommandOfADirectoryScanGivesItFromATerminal(t *testin
 	}
 }
 
-// The command of a trace with signatures gives the server's answer.
+// The command of a trace with signatures, and of a trace with times, gives
+// the server's answer. One case it does not repeat exactly: for a pattern
+// beside signatures without time=true, the terminal's matches carry their
+// times as well, and every other member is equal.
 func TestServerFindings_TheCommandOfATraceWithSignaturesGivesItsAnswer(t *testing.T) {
 	f, log := eventfulFixture(t)
-	for _, query := range []url.Values{
-		{"signatures": {"default"}},
-		{"signatures": {"default"}, "regexp": {"crashed"}},
+	for _, tc := range []struct {
+		query url.Values
+		exact bool
+	}{
+		{url.Values{"signatures": {"default"}}, true},
+		{url.Values{"signatures": {"default"}, "regexp": {"crashed"}, "time": {"true"}}, true},
+		{url.Values{"regexp": {"crashed", "frame_"}, "time": {"true"}}, true},
+		{url.Values{"signatures": {"default"}, "regexp": {"crashed"}}, false},
 	} {
-		query.Set("path", log)
-		answer := f.get(t, "/v1/trace", query)
+		tc.query.Set("path", log)
+		answer := f.get(t, "/v1/trace", tc.query)
 		command := text(t, answer, "cli_command")
-		if !strings.HasSuffix(command, " --signatures=default --time") {
+		if !strings.HasSuffix(command, " --time") {
 			t.Errorf("command %q does not end with --time", command)
 		}
-		requireSameAnswer(t, answer, f.runRenderedFresh(t, command))
+		printed := f.runRenderedFresh(t, command)
+		if matches := list(t, printed, "matches"); !tc.exact {
+			if len(matches) == 0 {
+				t.Fatalf("%v: no match", tc.query)
+			}
+			for _, item := range matches {
+				match := item.(map[string]any)
+				if match["time_ms"] == nil {
+					t.Errorf("%v: the terminal's match has no time: %v", tc.query, match)
+				}
+				delete(match, "time_ms")
+			}
+		}
+		requireSameAnswer(t, answer, printed)
 	}
 }
 

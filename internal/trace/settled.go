@@ -39,15 +39,23 @@ func (o *Options) readingStopped() bool {
 // answer's order, without those past the cap: the answer's matches from
 // number already on. It returns how many it gave.
 func handSettled(opts Options, head AnswerHead, matches []rxtypes.Match, already int) int {
-	if opts.Settled == nil || len(matches) == 0 {
+	if opts.Settled == nil {
 		return 0
 	}
-	if opts.MaxResults != nil {
-		matches = matches[:max(min(len(matches), *opts.MaxResults-already), 0)]
-	}
+	matches = withinCap(opts.MaxResults, matches, already)
 	if len(matches) == 0 {
 		return 0
 	}
 	opts.Settled(head, matches)
 	return len(matches)
+}
+
+// withinCap is the part of matches, the answer's matches from number
+// already on, that a cap of maxResults keeps (nil: no cap, all of them).
+// It shares matches' memory.
+func withinCap(maxResults *int, matches []rxtypes.Match, already int) []rxtypes.Match {
+	if maxResults == nil {
+		return matches
+	}
+	return matches[:max(min(len(matches), *maxResults-already), 0)]
 }

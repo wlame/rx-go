@@ -471,6 +471,8 @@ func TestOpenAPIConformance_EveryAnswerMatchesTheGoldenDocument(t *testing.T) {
 	get("trace a missing file", "/v1/trace", q("path", at("nope.log"), "regexp", "a"), http.StatusNotFound)
 	get("trace outside the root", "/v1/trace", q("path", "/etc/hosts", "regexp", "a"), http.StatusForbidden)
 	get("trace without a pattern", "/v1/trace", q("path", at("app.log")), http.StatusUnprocessableEntity)
+	get("trace with the time of each match", "/v1/trace", q("path", at("app.log"), "regexp", "ERROR", "time", "true"), http.StatusOK)
+	get("trace with times of a file without timestamps", "/v1/trace", q("path", at("seven.log"), "regexp", ".", "time", "yes"), http.StatusOK)
 	get("trace with a bad boolean", "/v1/trace", q("path", at("app.log"), "regexp", "a", "ignore_case", "maybe"),
 		http.StatusUnprocessableEntity)
 

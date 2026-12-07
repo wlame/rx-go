@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -54,6 +55,16 @@ type Options struct {
 	// empty string when unset; the caller (HTTP or CLI) is responsible
 	// for generating one if webhooks are configured.
 	RequestID string
+
+	// Times, when set, gives every match of the answer the time of its
+	// line (rxtypes.Match.TimeMS), read as it says. nil reads no time, and
+	// the matches carry no time_ms member.
+	Times *MatchTimes
+
+	// wrapTimesReader, when set, wraps the reader a file's times are read
+	// through. A test seam, unexported like afterScan: a test counts the
+	// bytes read for the times with it.
+	wrapTimesReader func(io.ReaderAt) io.ReaderAt
 
 	// afterScan, when set, runs once the chunks of a plain file have
 	// been scanned and before the file's trace cache is written. It is a
@@ -339,6 +350,9 @@ func (e *Engine) RunResolved(
 	}
 	var buckets []fileBucket
 	fileChunkCounts := make(map[string]int)
+	// timed is each file by its id with the size its search is planned
+	// from, for the times of its matches.
+	timed := make(map[string]timedFile)
 
 	for i, file := range files {
 		id := "f" + strconv.Itoa(i+1)
@@ -357,6 +371,7 @@ func (e *Engine) RunResolved(
 		} else {
 			fi = nil
 		}
+		timed[id] = timedFile{file: file, size: sz}
 
 		// What the file is (filekind), decided once by ExpandPaths from
 		// the file's own bytes.
@@ -455,6 +470,14 @@ func (e *Engine) RunResolved(
 		resolveUnknownLineNumbers(sources, matches, allContexts[contextsSettled:], lineResolverFor(opts))
 		contextsSettled = len(allContexts)
 		slices.SortStableFunc(matches, func(a, b rxtypes.Match) int { return compareMatches(&a, &b) })
+		// The matches past the cap never reach the answer, so no time is
+		// read for them.
+		if opts.Times != nil {
+			kept := withinCap(opts.MaxResults, matches, len(allMatches))
+			if err := setMatchTimes(ctx, opts, timed, kept); err != nil {
+				return err
+			}
+		}
 		allMatches = append(allMatches, matches...)
 		for path, entry := range cacheable {
 			toCache[path] = entry

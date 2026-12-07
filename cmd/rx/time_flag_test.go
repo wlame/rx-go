@@ -19,11 +19,11 @@ const timeFlagLog = "2026-03-02 09:00:00 INFO start\n" +
 	"2026-03-02 09:00:05 ERROR boom two\n"
 
 // --time is listed by the help of rx trace, with what it does for
-// findings, and of rx scan, each with the variable that stands for it,
-// and offered by the completions of both.
+// matches and findings, and of rx scan, each with the variable that
+// stands for it, and offered by the completions of both.
 func TestTimeFlag_HelpAndCompletionsListIt(t *testing.T) {
 	for command, says := range map[string]string{
-		"trace": "every finding gets its time_ms",
+		"trace": "every match and every finding gets its time_ms",
 		"scan":  "Store every finding with its time",
 	} {
 		_, help, _ := runRx(t, command, "--help")

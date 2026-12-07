@@ -256,8 +256,7 @@ type traceParams struct {
 	// without --signatures.
 	maskSecrets bool
 	// readTimes says whether the run reads the log's timestamps for its
-	// findings: --time, else RX_TIME (timesWanted). It changes nothing
-	// without --signatures.
+	// matches and its findings: --time, else RX_TIME (timesWanted).
 	readTimes bool
 }
 
@@ -398,6 +397,7 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 
 	opts := traceOptions(p, requestID, webhooks.firer)
 	opts.UncachedPaths = uncached
+	opts.Times = matchTimes(p.readTimes)
 	// marks is what the human output shows beside the findings of the
 	// answer (their cut lines, their times as the log writes them); a
 	// trace without signatures has none.

@@ -180,38 +180,6 @@ func TestScanTime_PartialWithoutTimesAndFullWithThem(t *testing.T) {
 	state("full", 1)
 }
 
-// --time beside a search without --signatures is taken and leaves its
-// answer as it is, and so does RX_TIME.
-func TestTraceTime_WithoutSignaturesTheMatchesAreTheSame(t *testing.T) {
-	withBuiltinSignatures(t)
-	log := writeText(t, t.TempDir(), "app.log", stampedLog)
-	human := func(args ...string) string {
-		t.Helper()
-		out, err := runTraceCmd(t, append([]string{"-e", "boom", "--no-color", "--no-cache", "--request-id=one", log}, args...)...)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var kept []string
-		for line := range strings.Lines(out) {
-			if strings.Contains(line, "boom") || strings.Contains(line, log) {
-				kept = append(kept, line)
-			}
-		}
-		return strings.Join(kept, "")
-	}
-	want := human()
-	if !strings.Contains(want, log) {
-		t.Fatalf("no match printed: %q", want)
-	}
-	if got := human("--time"); got != want {
-		t.Errorf("with --time:\n%s\nwithout:\n%s", got, want)
-	}
-	t.Setenv("RX_TIME", "1")
-	if got := human(); got != want {
-		t.Errorf("with RX_TIME=1:\n%s\nwithout:\n%s", got, want)
-	}
-}
-
 // The human output with --time prints each finding's time after its
 // group and level, as the log writes its clock whatever RX_LOG_TZ is;
 // without --time the place line is the one it always was.
