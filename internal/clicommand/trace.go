@@ -36,6 +36,7 @@ import (
 func NewTraceCommand(out io.Writer) *cobra.Command {
 	var flags traceFlags
 	var signatureSelection string
+	var ruleFlags ruleValues
 	cmd := &cobra.Command{
 		Use:   "trace [PATTERN] [PATH ...]",
 		Short: "Search files and directories for regex patterns",
@@ -51,6 +52,7 @@ func NewTraceCommand(out io.Writer) *cobra.Command {
 			if cmd.Flags().Changed(signaturesFlag) {
 				p.signatures = &signatureSelection
 			}
+			p.rules = ruleFlags
 			p.maskSecrets = maskSecretsMode(cmd)
 			p.readTimes = timesWanted(cmd)
 			return runTrace(commandContext(cmd), out, p)
@@ -59,6 +61,7 @@ func NewTraceCommand(out io.Writer) *cobra.Command {
 	bindTraceFlags(cmd, &flags)
 	bindSignaturesFlag(cmd, &signatureSelection)
 	bindMaskSecretsFlag(cmd)
+	bindRuleFlag(cmd, &ruleFlags)
 	bindTimeFlag(cmd, traceTimeUsage)
 	return cmd
 }
@@ -251,13 +254,24 @@ type traceParams struct {
 	// resolveTracePositionals) and the files are scanned for those
 	// signatures too.
 	signatures *string
+	// rules are the values of --rule, as written and in order; empty when
+	// the flag was not given. With one, every positional is a path, as
+	// with --signatures.
+	rules []string
 	// maskSecrets is the masking mode of the findings: --mask-secrets,
 	// else RX_MASK_SECRETS (maskSecretsMode). It changes nothing
 	// without --signatures.
 	maskSecrets bool
 	// readTimes says whether the run reads the log's timestamps for its
-	// matches and its findings: --time, else RX_TIME (timesWanted).
+	// matches and its findings: --time, else RX_TIME (timesWanted), or a
+	// rule that compares times (loadTraceSelection).
 	readTimes bool
+}
+
+// scansSignatures reports whether the run scans files for signatures:
+// --signatures or --rule was given.
+func (p traceParams) scansSignatures() bool {
+	return p.signatures != nil || len(p.rules) > 0
 }
 
 // runTrace resolves positionals → [pattern, paths...], then dispatches
@@ -266,7 +280,8 @@ type traceParams struct {
 // Positional-arg semantics (match Python):
 //  1. The first positional is always the PATTERN unless --regexp was
 //     already used (in which case it's the first PATH), or
-//     --signatures was given (then every positional is a PATH).
+//     --signatures or --rule was given (then every positional is a
+//     PATH).
 //  2. All remaining positionals are PATHs.
 //  3. If no PATH is given and stdin is a pipe → read from stdin, which
 //     is spooled to a temporary file (see spoolStdinFor).
@@ -310,17 +325,22 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 		}
 	}
 
-	if len(patterns) == 0 && p.signatures == nil {
+	if len(patterns) == 0 && !p.scansSignatures() {
 		return exitWithError(os.Stderr, ExitUsageError, "at least one regex pattern is required")
 	}
 
-	// The signatures load and the selection resolves before any file is
-	// checked or read, so a selection error is the whole answer (exit 2).
-	var selection *signatureSelection
-	if p.signatures != nil {
-		if selection, err = loadSignatureSelection(*p.signatures, findingTimes(p.readTimes)); err != nil {
-			return err
-		}
+	// The signatures load, the rules compile and the selection resolves
+	// before any file is checked or read, so an error of one of them is
+	// the whole answer (exit 2).
+	selection, err := loadTraceSelection(p)
+	if err != nil {
+		return err
+	}
+	if selection != nil {
+		// A rule that compares times turns them on for the whole run, the
+		// matches included, so the command in cli_command (which then
+		// names --time) gives the same answer.
+		p.readTimes = selection.readTimes
 	}
 
 	hookConfig, hookPolicy, err := traceHookConfig(p)
@@ -399,9 +419,9 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 	opts.UncachedPaths = uncached
 	opts.Times = matchTimes(p.readTimes)
 	// marks is what the human output shows beside the findings of the
-	// answer (their cut lines, their times as the log writes them); a
-	// trace without signatures has none.
-	var marks output.FindingMarks
+	// answer (their cut lines, their times as the log writes them) and
+	// the bound terms of its rules; a trace without signatures has none.
+	var marks answerMarks
 	// stream writes the --json document while the search runs; nil for
 	// the other outputs.
 	var stream *streamedTraceJSON
@@ -435,9 +455,14 @@ func runTrace(ctx context.Context, out io.Writer, p traceParams) error {
 		return stream.finish(resp)
 	}
 	if p.jsonOutput {
-		return writeTraceJSON(out, resp)
+		err = writeTraceJSON(out, resp)
+	} else {
+		err = writeTraceHuman(out, resp, p, findingsFormat{order: selection.order(), marks: marks})
 	}
-	return writeTraceHuman(out, resp, p, findingsFormat{order: selection.order(), marks: marks})
+	if err != nil {
+		return err
+	}
+	return ruleOutcome(resp)
 }
 
 // searchStreamed runs the search of `rx trace --json` without
@@ -609,9 +634,9 @@ func requestIDOrNew(given string) string {
 // (patterns, paths) slices.
 //
 // The rule for the first positional: it is the pattern only when no
-// pattern came with -e/--regexp and --signatures was not given. With
-// --signatures a search can have no pattern at all (`rx --signatures
-// app.log` only scans for signatures), so a word in the first place
+// pattern came with -e/--regexp and neither --signatures nor --rule was
+// given. With one of them a search can have no pattern at all (`rx
+// --signatures app.log` only scans for signatures), so a word in the first place
 // cannot be told from a path by its look; it is always a path, and a
 // pattern goes with -e. `rx --signatures=x ERROR app.log` therefore
 // reads ERROR as a file, and fails naming it when there is none.
@@ -621,9 +646,9 @@ func resolveTracePositionals(p traceParams) ([]string, []string, error) {
 	explicit := append([]string{}, p.paths...)
 
 	// If no --regexp was given, the first positional is the pattern,
-	// unless --signatures makes every positional a path.
+	// unless --signatures or --rule makes every positional a path.
 	args := p.args
-	if len(patterns) == 0 && len(args) > 0 && p.signatures == nil {
+	if len(patterns) == 0 && len(args) > 0 && !p.scansSignatures() {
 		patterns = append(patterns, args[0])
 		args = args[1:]
 	}
@@ -829,23 +854,25 @@ func writeTraceJSON(out io.Writer, resp any) error {
 // asked for — the context section built by internal/output. A trace
 // with signatures adds the findings after them (output.FormatFindingsCLI),
 // their counts in the selection's order, each finding with its time when
-// the run read times, each cut line of one ending with the cut marker.
+// the run read times, each cut line of one ending with the cut marker. A
+// trace with rules adds each rule's answers last (output.FormatRulesCLI).
 func writeTraceHuman(out io.Writer, resp *rxtypes.TraceResponse, p traceParams, f findingsFormat) error {
 	colorize, err := shouldColorize(p.colorFlag, out)
 	if err != nil {
 		return exitWithError(os.Stderr, ExitUsageError, "%s", err.Error())
 	}
 	_, _ = fmt.Fprint(out, output.FormatTraceCLI(resp, traceFormatOptions(p, colorize)))
-	_, _ = fmt.Fprint(out, output.FormatFindingsCLI(resp, output.FindingsFormatOptions{Order: f.order, Colorize: colorize, Marks: f.marks}))
+	_, _ = fmt.Fprint(out, output.FormatFindingsCLI(resp, output.FindingsFormatOptions{Order: f.order, Colorize: colorize, Marks: f.marks.findings}))
+	_, _ = fmt.Fprint(out, output.FormatRulesCLI(resp, output.RulesFormatOptions{Colorize: colorize, Times: f.marks.ruleTimes}))
 	return nil
 }
 
-// findingsFormat is what the findings part of the human output needs
-// beside the answer: the selection's order, and the cut lines and the
-// times of the findings.
+// findingsFormat is what the findings and the rules part of the human
+// output need beside the answer: the selection's order, the cut lines and
+// the times of the findings, and the times of the rules' bound terms.
 type findingsFormat struct {
 	order []string
-	marks output.FindingMarks
+	marks answerMarks
 }
 
 // traceFormatOptions are the human output's settings for a run: the

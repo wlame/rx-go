@@ -28,8 +28,10 @@ import (
 //	6 → the log chain a command reads is invalid (`rx logs`)
 //	7 → the log chain's files changed since the fingerprint the command
 //	    was given (`rx logs … --fingerprint=`)
+//	8 → no file matched the rule: every file was evaluated for every
+//	    --rule and none matched (`rx trace --rule=`)
 //
-// rx-python has no log chains, so 6 and 7 are rx-go's alone.
+// rx-python has no log chains and no rules, so it has no 6, 7 and 8.
 const (
 	ExitSuccess      = 0
 	ExitGenericError = 1
@@ -39,6 +41,7 @@ const (
 	ExitInterrupted  = 5
 	ExitChainInvalid = 6
 	ExitChainChanged = 7
+	ExitNoRuleMatch  = 8
 )
 
 // colorDecision reads NO_COLOR and RX_NO_COLOR envs plus the --no-color

@@ -45,12 +45,20 @@ func bindSignaturesFlag(cmd *cobra.Command, selection *string) {
 	cmd.Flags().Lookup(signaturesFlag).NoOptDefVal = defaultSelection
 }
 
-// signatureSelection is the loaded catalogue and the signatures a
-// --signatures value selected from it.
+// signatureSelection is the loaded catalogue, the signatures a
+// --signatures value selected from it and the rules of --rule.
 type signatureSelection struct {
+	// expr is the selection as written, "default" for a bare flag, and
+	// sigs what it selects. Both are empty without --signatures: a run
+	// with rules only shows no findings.
 	expr    string
 	catalog *signatures.Catalogue
 	sigs    []*signatures.Signature
+	// rules are the rules of --rule, in command-line order.
+	rules []*runRule
+	// readTimes says whether the run reads times: it was asked to, or a
+	// rule compares them.
+	readTimes bool
 }
 
 // order is the ids of the selection in catalogue order; nil for no
@@ -75,10 +83,44 @@ func (s *signatureSelection) order() []string {
 // wants the times of its findings, which decides what the word default
 // names.
 func loadSignatureSelection(expr string, times signatures.Times) (*signatureSelection, error) {
+	return resolveSelection(loadSearchCatalogue(), expr, times)
+}
+
+// loadSearchCatalogue loads the signatures and rules a scan of files
+// runs, every example checked.
+func loadSearchCatalogue() *signatures.Catalogue {
+	return signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
+}
+
+// loadTraceSelection loads the catalogue, compiles the rules of --rule
+// and resolves the selection of --signatures, or returns nil for a run
+// with neither flag. The rules come first: one that compares times makes
+// the run read them, and that decides what the word default selects.
+func loadTraceSelection(p traceParams) (*signatureSelection, error) {
+	if !p.scansSignatures() {
+		return nil, nil
+	}
+	cat := loadSearchCatalogue()
+	compiled, err := compileRules(cat, p.rules)
+	if err != nil {
+		return nil, err
+	}
+	readTimes := p.readTimes || slices.ContainsFunc(compiled, func(r *runRule) bool { return r.condition.NeedsTimes() })
+	sel := &signatureSelection{catalog: cat}
+	if p.signatures != nil {
+		if sel, err = resolveSelection(cat, *p.signatures, findingTimes(readTimes)); err != nil {
+			return nil, err
+		}
+	}
+	sel.rules, sel.readTimes = compiled, readTimes
+	return sel, nil
+}
+
+// resolveSelection is loadSignatureSelection over a loaded catalogue.
+func resolveSelection(cat *signatures.Catalogue, expr string, times signatures.Times) (*signatureSelection, error) {
 	if expr == "" {
 		expr = defaultSelection
 	}
-	cat := signatures.Load(signatures.LoadOptions{Examples: sigscan.Examples})
 	sigs, err := cat.Resolve(expr, times)
 	if err != nil {
 		var selErr *signatures.SelectionError
@@ -119,19 +161,35 @@ type signatureTrace struct {
 // cache, --no-index the line index the text reads may use,
 // --max-results caps the matches only, and the context window
 // (-B, -A, --context) adds lines around each finding too.
-func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, output.FindingMarks, error) {
+//
+// The rules of --rule are evaluated on each file right after its scan,
+// which covers their signatures beside the selection; the answer's rules
+// and rule_results hold what they gave.
+func runSignatureTrace(ctx context.Context, engine *trace.Engine, run signatureTrace) (*rxtypes.TraceResponse, answerMarks, error) {
 	findings.SetMaxScans(config.MaxSignatureScans())
 	sel := run.selection
+	opts := signatureTraceOptions(run.params)
+	ruled := newRuleRun(sel.rules, opts.IndexLoader)
 	resp, marks, err := findings.SearchWithMarks(ctx, engine, findings.SearchRequest{
 		Paths: run.paths, Patterns: run.patterns, Search: run.opts, Spooled: run.spooled,
-		Catalogue: sel.catalog, Selection: sel.sigs, Findings: signatureTraceOptions(run.params),
+		Catalogue: sel.catalog, Selection: sel.sigs, Findings: opts,
+		Scanned: ruleSignatures(sel.catalog, sel.rules), Observer: ruled,
 	})
 	if err != nil {
-		return nil, marks, err
+		return nil, answerMarks{}, err
 	}
+	ruled.finish(resp)
 	cli := webapi.BuildCLICommand("trace", signatureCLIParams(run))
 	resp.CLICommand = &cli
-	return resp, marks, nil
+	return resp, answerMarks{findings: marks, ruleTimes: ruled.times}, nil
+}
+
+// answerMarks is what the human output shows beside the members of an
+// answer with signatures or rules.
+type answerMarks struct {
+	findings output.FindingMarks
+	// ruleTimes is each bound term's time as its log writes it.
+	ruleTimes map[output.RuleTermKey]int64
 }
 
 // signatureTraceOptions reads the settings of the findings of a trace
@@ -158,12 +216,17 @@ func signatureTraceOptions(p traceParams) findings.TraceOptions {
 // as "-"), the patterns with --regexp, the context window as the run
 // resolved it, the flags the user gave, and the selection spelled out
 // (a bare flag as --signatures=default), --mask-secrets when the run
-// masks, whether the flag or RX_MASK_SECRETS turned it on, and --time
-// when the run read times, from the flag or from RX_TIME, so the command
-// gives the same answer. A generated request id and the
+// masks, whether the flag or RX_MASK_SECRETS turned it on, each rule by
+// its id or in canonical form, and --time when the run read times,
+// because of the flag, of RX_TIME or of a rule, so the command gives the
+// same answer. A generated request id and the
 // RX_HOOK_* fallbacks are left out, as the HTTP API leaves them out.
 func signatureCLIParams(run signatureTrace) map[string]any {
 	p := run.params
+	ruleValues := make([]string, len(run.selection.rules))
+	for i, rule := range run.selection.rules {
+		ruleValues[i] = rule.key
+	}
 	paths := make([]string, len(run.paths))
 	for i, path := range run.paths {
 		paths[i] = path
@@ -188,6 +251,7 @@ func signatureCLIParams(run signatureTrace) map[string]any {
 		"hook_on_complete": p.hookOnComplete,
 		"signatures":       run.selection.expr,
 		"mask_secrets":     p.maskSecrets,
+		"rule":             ruleValues,
 		"time":             p.readTimes,
 	}
 }

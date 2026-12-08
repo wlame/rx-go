@@ -126,14 +126,16 @@ func noValueDefault() AbsentValue           { return AbsentValue{NoValue: true} 
 // internal/clicommand; a test in cmd/rx compares them with the real
 // command tree and parses every command the server renders.
 var cliCommandTable = map[string]CLICommandOperation{
-	// `rx trace` takes --signatures, --mask-secrets and --time beside
-	// every flag of a search; `rx logs trace` takes --time alone of them
-	// (log chains are not scanned for signatures). A server that masks secrets renders
-	// --mask-secrets, so the command gives the answer the server gave;
-	// time, true for a run that read times, renders --time last.
+	// `rx trace` takes --signatures, --mask-secrets, --rule and --time
+	// beside every flag of a search; `rx logs trace` takes --time alone of
+	// them (log chains are not scanned for signatures). A server that
+	// masks secrets renders --mask-secrets, so the command gives the
+	// answer the server gave; rule is a field of the command line's runs
+	// only; time, true for a run that read times, renders --time last.
 	"trace": {Subcommand: "trace", Args: append(slices.Clone(traceCLIArgs),
 		CLIArg{Field: "signatures", Flag: "signatures", Kind: ArgFlag, Absent: defaultValue("")},
 		CLIArg{Field: "mask_secrets", Flag: "mask-secrets", Kind: ArgFlag, Absent: defaultValue("false")},
+		CLIArg{Field: "rule", Flag: "rule", Kind: ArgFlag, Absent: defaultValue("")},
 		CLIArg{Field: "time", Flag: "time", Kind: ArgFlag, Absent: defaultValue("false")})},
 	"samples": {
 		Subcommand: "samples",

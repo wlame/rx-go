@@ -9,6 +9,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Rules: a condition over the findings of several signatures, applied
+  to one file at a time and answered yes or no, with the finding behind
+  each part of the condition. `[out-of-memory, ..1h, disk-full]` asks
+  for a full disk at most an hour after an out-of-memory error. A
+  condition combines selection words (an id, a group or a tag, of any
+  signature file or the built-ins) with `AND`, `OR` and `NOT` (also
+  written `&`, `|`, `!`), `SEQUENCE` (short form `[ ]`), `WITHIN`
+  (short form `{ }`), `COUNT`, `K OF`, `ALL OF` and `ONE OF`, over
+  distances in lines (`50`), bytes (`18KB`) or time (`20m`); a
+  condition that would be true for a file with no findings is refused.
+  The documentation has a page of its own on them, "Rules".
+- Rules: `START` and `END`, the start and the end of the file, as the
+  first and the last term of a `SEQUENCE`. `[START, ..49,
+  python-traceback]` asks for a traceback in the first 50 lines,
+  `[out-of-memory, 100MB.., END]` for an out-of-memory error at least
+  100 MB before the end of the file, and `[START, 1h.., error-line]`
+  for an error line at least an hour after the log starts. In time,
+  `START` is the file's first stamped line and `END` its last, read as
+  `rx time-range` reads them (from the index, else the head and, for
+  `END`, the end of a plain or seekable zstd text). A file that cannot
+  give the time a condition needs is that file's error, `no_first_time`
+  or `no_last_time` in `--json`: a gzip, bzip2, xz or plain zstd file
+  has no last time until it is indexed (`rx index --threshold=0 FILE`
+  for a small one).
+- `--rule=` on `rx` and `rx trace` evaluates a rule on every file and
+  answers yes or no for each: a rule id from your signature files
+  (`--rule=oom-then-disk`) or a condition in single quotes
+  (`--rule='job-failed AND NOT job-retried'`); repeat the flag for
+  more rules. The scan covers only the signatures the rules name,
+  through the findings cache, so a changed rule over the same
+  signatures reads no file again; a rule that compares times reads
+  them by itself. After the matches and the findings, the human output
+  prints one block per rule: `Rule oom-then-disk: 1 of 3 files (1 no,
+  1 error)`, each matching file with the finding bound to each term
+  (signature, lines, offset, time), and each file that could not be
+  evaluated with the reason. `--json` adds `rules` and `rule_results`,
+  and `cli_command` names each rule as `--rule=`.
+  A condition that does not compile is refused before any file is read
+  with the place marked, and a value that looks like a piece of a
+  condition the shell split (`--rule=1h`) asks whether it was quoted.
+- A new exit code, 8: a run with `--rule` evaluated every rule on every
+  file and none matched. A run exits 0 when any file matched, and 1
+  when a file could not be evaluated (a rule that compares times on a
+  file without timestamps, a file whose scan failed), after evaluating
+  and reporting every other file.
 - A signature file takes a fourth top-level key, `rules:`. A rule is a
   condition over the findings of several signatures, for example
   `condition: '[out-of-memory, ..1h, disk-full]'`; it has `id`, `name`,
