@@ -105,3 +105,28 @@ signatures:
     default: false
     description: A line at least 50 times longer than the lines around it.
     measure: {name: long-line, factor: 50, min_bytes: 4096}
+
+# Rules: a condition over the findings of several signatures, applied to
+# one file at a time. A rule names signatures by id, group or tag (of
+# this file, another file or the built-ins); its id is unique among
+# signature and rule ids. Quote the condition: [ ] and { } are YAML
+# syntax too. The condition language is in the docs (Concepts / Rules).
+rules:
+  - id: my-declines-then-retries
+    name: Declined payment, then a retry storm
+    level: high                   # as a signature's; medium by default
+    description: A retry storm starts within 20 lines after a declined payment.
+    condition: '[my-payment-declined, ..20, my-retry-storm]'
+    #   the same as SEQUENCE(my-payment-declined, ..20, my-retry-storm);
+    #   also: AND, OR, NOT, WITHIN(a, b, 1h) or {a, b, 1h}, COUNT(a, 10, 5m),
+    #   2 OF (a, b, c); distances in lines (20), bytes (18KB) or time (500ms)
+    # tags: [payments]
+    examples:
+      match:
+        - |
+          2026-01-02 10:00:00 ERROR payment declined for order 17, code=expired_card
+          retrying request 1 after 100ms
+          retrying request 1 after 200ms
+          retrying request 1 after 400ms
+      no_match:
+        - '2026-01-02 10:00:00 ERROR payment declined for order 17, code=expired_card'

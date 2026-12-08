@@ -77,10 +77,11 @@ func runSignaturesList(out io.Writer, cat *signatures.Catalogue, opts signatures
 		return exitWithError(os.Stderr, ExitUsageError, "unknown tag %q%s", opts.tag, closeNamesText(opts.tag, tagNames(cat)))
 	}
 	listed := webapi.ListedSignatures(cat, opts.group, opts.tag)
+	rules := webapi.ListedRules(cat, opts.group, opts.tag)
 	if opts.json {
-		return writeJSON(out, webapi.SignaturesView(cat, listed, webapi.ListedRules(cat, opts.group, opts.tag), opts.group))
+		return writeJSON(out, webapi.SignaturesView(cat, listed, rules, opts.group))
 	}
-	writeSignatureList(out, cat, listed, opts.group)
+	writeSignatureList(out, cat, listed, rules, opts.group)
 	return nil
 }
 
@@ -90,12 +91,13 @@ type listColumns struct{ id, level, kind, source int }
 
 // writeSignatureList prints the human list: per group in order, a line
 // with its count (and "opt-in" when every active signature of it is),
-// then a row per signature; the errors; the search path; the masking
-// mode (maskingLine); whether times are read (timesLine).
+// then a row per signature; the rules (writeRulesSection); the errors; the
+// search path; the masking mode (maskingLine); whether times are read
+// (timesLine).
 //
 //	traceback  1 signature
 //	  python-traceback  high  block  built-in
-func writeSignatureList(out io.Writer, cat *signatures.Catalogue, listed []*signatures.Signature, onlyGroup string) {
+func writeSignatureList(out io.Writer, cat *signatures.Catalogue, listed []*signatures.Signature, rules []*signatures.Rule, onlyGroup string) {
 	var cols listColumns
 	for _, s := range listed {
 		cols.id = max(cols.id, len(s.ID))
@@ -118,6 +120,7 @@ func writeSignatureList(out io.Writer, cat *signatures.Catalogue, listed []*sign
 			_, _ = fmt.Fprintln(out, signatureRow(s, cols))
 		}
 	}
+	writeRulesSection(out, rules)
 	if errs := cat.Errors(); len(errs) > 0 {
 		_, _ = fmt.Fprintf(out, "\nErrors (%d)\n", len(errs))
 		for _, e := range errs {
@@ -127,6 +130,49 @@ func writeSignatureList(out io.Writer, cat *signatures.Catalogue, listed []*sign
 	_, _ = fmt.Fprintf(out, "\nSearch path: %s (%s)\n", searchPathText(cat.Paths()), countNoun(len(cat.Files()), "file"))
 	_, _ = fmt.Fprintln(out, maskingLine(config.MaskSecrets()))
 	_, _ = fmt.Fprintln(out, timesLine(config.ReadTimes()))
+}
+
+// writeRulesSection prints the listed rules: a blank line, "Rules (N)" and
+// a row per rule with its id, level, place and condition, the first three
+// padded to their columns. It prints nothing without a rule.
+//
+//	Rules (1)
+//	  fail-then-retry  high  /home/me/team.yml:16  SEQUENCE(job-failed, ..5, job-retried)
+func writeRulesSection(out io.Writer, rules []*signatures.Rule) {
+	if len(rules) == 0 {
+		return
+	}
+	var id, level, place int
+	for _, r := range rules {
+		id, level = max(id, len(r.ID)), max(level, len(r.Level))
+		place = max(place, len(output.Printable(r.Source.String())))
+	}
+	_, _ = fmt.Fprintf(out, "\nRules (%d)\n", len(rules))
+	for _, r := range rules {
+		// Go note: %-*s pads a text with spaces on its right to the width
+		// given as the argument before it.
+		_, _ = fmt.Fprintf(out, "  %-*s  %-*s  %-*s  %s\n", id, r.ID, level, r.Level,
+			place, output.Printable(r.Source.String()), cutCondition(r.Canonical()))
+	}
+}
+
+// listedConditionChars is the most characters of a condition a row of the
+// listing prints; conditionCutMark ends one that was cut.
+const (
+	listedConditionChars = 60
+	conditionCutMark     = "..."
+)
+
+// cutCondition is condition when it fits a row of the listing, else its
+// start with conditionCutMark, listedConditionChars characters together.
+func cutCondition(condition string) string {
+	// Go note: a []rune holds one element per character, so cutting it
+	// never splits one, as cutting the string's bytes could.
+	chars := []rune(condition)
+	if len(chars) <= listedConditionChars {
+		return condition
+	}
+	return string(chars[:listedConditionChars-len(conditionCutMark)]) + conditionCutMark
 }
 
 // needsTimeMark is the mark of a signature that needs every line's time:
@@ -247,37 +293,75 @@ func newSignaturesShowCommand(out io.Writer, examples signatures.ExamplesChecker
 	return cmd
 }
 
-// runSignaturesShow prints one signature, active or disabled. An id no
-// signature has, and one whose every definition was refused, are usage
-// errors, as in a selection.
+// runSignaturesShow prints one signature, active or disabled, or one rule:
+// the two share one namespace of ids. An id nothing has, and one whose
+// every definition was refused, are usage errors, as in a selection.
 func runSignaturesShow(out io.Writer, cat *signatures.Catalogue, id string, jsonOutput bool) error {
+	if rule, ok := cat.LookupRule(id); ok {
+		if jsonOutput {
+			return writeJSON(out, webapi.RuleView(rule))
+		}
+		writeDefinition(out, ruleHeader(cat, rule), rule.DefinitionYAML())
+		return nil
+	}
 	sig, ok := cat.Lookup(id)
 	if !ok {
 		sig, ok = cat.LookupDisabled(id)
 	}
 	if !ok {
-		if refused := cat.Refused(id); len(refused) > 0 {
-			texts := make([]string, len(refused))
-			for i, e := range refused {
-				texts[i] = e.Error()
-			}
-			return exitWithError(os.Stderr, ExitUsageError, "signature %s was not loaded: %s", id, strings.Join(texts, "; "))
-		}
-		return exitWithError(os.Stderr, ExitUsageError, "unknown signature %q%s", id, closeNamesText(id, signatureIDs(cat)))
+		return unknownShowID(cat, id)
 	}
 	if jsonOutput {
 		return writeJSON(out, webapi.SignatureView(sig))
 	}
-	for _, line := range showHeader(cat, sig) {
-		_, _ = fmt.Fprintln(out, "# "+output.Printable(line))
-	}
-	_, _ = out.Write(sig.DefinitionYAML())
+	writeDefinition(out, showHeader(cat, sig), sig.DefinitionYAML())
 	return nil
 }
 
-// showHeader is what `show` prints above the definition, as YAML
-// comments so the whole output stays a valid definition. The cache key
-// is the one a scan with the environment's settings stores the
+// writeDefinition prints a definition under comment lines, so the whole
+// output stays a valid definition.
+func writeDefinition(out io.Writer, comments []string, definition []byte) {
+	for _, line := range comments {
+		_, _ = fmt.Fprintln(out, "# "+output.Printable(line))
+	}
+	_, _ = out.Write(definition)
+}
+
+// unknownShowID is the usage error of an id that no loaded signature or
+// rule has: the load errors of a refused definition, else the close names.
+func unknownShowID(cat *signatures.Catalogue, id string) error {
+	kind, refused := "signature", cat.Refused(id)
+	if len(refused) == 0 {
+		kind, refused = "rule", cat.RefusedRule(id)
+	}
+	if len(refused) == 0 {
+		return exitWithError(os.Stderr, ExitUsageError, "unknown signature %q%s", id, closeNamesText(id, definitionIDs(cat)))
+	}
+	texts := make([]string, len(refused))
+	for i, e := range refused {
+		texts[i] = e.Error()
+	}
+	return exitWithError(os.Stderr, ExitUsageError, "%s %s was not loaded: %s", kind, id, strings.Join(texts, "; "))
+}
+
+// ruleHeader is what `show` prints above the definition of a rule: where
+// it is defined, the signatures its condition names, whether it needs
+// times and whether its examples ran.
+func ruleHeader(cat *signatures.Catalogue, rule *signatures.Rule) []string {
+	needsTimes := "needs times: no"
+	if rule.NeedsTimes() {
+		needsTimes = "needs times: yes (a file without timestamps cannot be evaluated)"
+	}
+	return []string{
+		"source: " + rule.Source.String(),
+		"signatures: " + strings.Join(rule.SignatureIDs(), ", "),
+		needsTimes,
+		examplesLine(cat, rule.Examples, true),
+	}
+}
+
+// showHeader is what `show` prints above the definition of a signature.
+// The cache key is the one a scan with the environment's settings stores the
 // signature's findings under (findings.Key).
 func showHeader(cat *signatures.Catalogue, sig *signatures.Signature) []string {
 	lines := []string{"source: " + sig.Source.String()}
@@ -288,7 +372,7 @@ func showHeader(cat *signatures.Catalogue, sig *signatures.Signature) []string {
 		lines = append(lines, "disabled by "+sig.DisabledBy.String())
 	}
 	lines = append(lines, keywordsLine(sig), "line pass: "+yesNo(sig.LinePass()), needsTimeLine(sig),
-		"cache key: "+findings.Key(sig, cat, findingsScanOptions()), examplesLine(cat, sig))
+		"cache key: "+findings.Key(sig, cat, findingsScanOptions()), examplesLine(cat, sig.Examples, sig.DisabledBy == nil))
 	return lines
 }
 
@@ -318,17 +402,19 @@ func keywordsLine(sig *signatures.Signature) string {
 	return "keywords (" + origin + "): " + strings.Join(clauses, " AND ")
 }
 
-// examplesLine says whether the signature's examples were run.
-func examplesLine(cat *signatures.Catalogue, sig *signatures.Signature) string {
+// examplesLine says whether the examples of a loaded signature or rule
+// were run; active is false for a disabled built-in, whose examples are
+// not.
+func examplesLine(cat *signatures.Catalogue, examples signatures.Examples, active bool) string {
 	switch {
 	case !cat.ExamplesChecked():
 		return examplesNotChecked
-	case len(sig.Examples.Match)+len(sig.Examples.NoMatch) == 0:
+	case len(examples.Match)+len(examples.NoMatch) == 0:
 		return "examples: none"
-	case sig.DisabledBy != nil:
+	case !active:
 		return "examples: not run (disabled)"
 	}
-	return fmt.Sprintf("examples: %d match, %d no_match, all pass", len(sig.Examples.Match), len(sig.Examples.NoMatch))
+	return fmt.Sprintf("examples: %d match, %d no_match, all pass", len(examples.Match), len(examples.NoMatch))
 }
 
 // examplesNotChecked is what the commands print when the build has no
@@ -402,8 +488,8 @@ func runSignaturesCheck(out io.Writer, files []string, examples signatures.Examp
 	} else {
 		_, _ = fmt.Fprintln(out, examplesNotChecked)
 	}
-	_, _ = fmt.Fprintf(out, "%s, %s: %s, %s\n", countNoun(len(cat.Files()), "file"), countNoun(userSignatures, "signature"),
-		countNoun(problems, "error"), countNoun(warnings, "warning"))
+	_, _ = fmt.Fprintf(out, "%s, %s, %s: %s, %s\n", countNoun(len(cat.Files()), "file"), countNoun(userSignatures, "signature"),
+		countNoun(len(cat.Rules()), "rule"), countNoun(problems, "error"), countNoun(warnings, "warning"))
 	if problems > 0 {
 		return exitWithError(os.Stderr, ExitGenericError, "the signature files have %s", countNoun(problems, "error"))
 	}
@@ -497,7 +583,8 @@ func hasGroup(cat *signatures.Catalogue, name string) bool {
 	return slices.Contains(groupNames(cat), name)
 }
 
-// hasTag reports whether an active or disabled signature has the tag.
+// hasTag reports whether an active or disabled signature, or a rule, has
+// the tag.
 func hasTag(cat *signatures.Catalogue, tag string) bool {
 	return slices.Contains(tagNames(cat), tag)
 }
@@ -511,28 +598,39 @@ func groupNames(cat *signatures.Catalogue) []string {
 	return names
 }
 
-// tagNames lists the tags of the active and disabled signatures.
+// tagNames lists the tags of the active and disabled signatures and of the
+// rules, once each.
 func tagNames(cat *signatures.Catalogue) []string {
 	var tags []string
-	for _, list := range [][]*signatures.Signature{cat.Signatures(), cat.Disabled()} {
-		for _, s := range list {
-			for _, t := range s.Tags {
-				if !slices.Contains(tags, t) {
-					tags = append(tags, t)
-				}
+	add := func(more []string) {
+		for _, t := range more {
+			if !slices.Contains(tags, t) {
+				tags = append(tags, t)
 			}
 		}
+	}
+	for _, list := range [][]*signatures.Signature{cat.Signatures(), cat.Disabled()} {
+		for _, s := range list {
+			add(s.Tags)
+		}
+	}
+	for _, r := range cat.Rules() {
+		add(r.Tags)
 	}
 	return tags
 }
 
-// signatureIDs lists the ids of the active and disabled signatures.
-func signatureIDs(cat *signatures.Catalogue) []string {
+// definitionIDs lists the ids of the active and disabled signatures and of
+// the rules: what `show` takes.
+func definitionIDs(cat *signatures.Catalogue) []string {
 	var ids []string
 	for _, list := range [][]*signatures.Signature{cat.Signatures(), cat.Disabled()} {
 		for _, s := range list {
 			ids = append(ids, s.ID)
 		}
+	}
+	for _, r := range cat.Rules() {
+		ids = append(ids, r.ID)
 	}
 	return ids
 }

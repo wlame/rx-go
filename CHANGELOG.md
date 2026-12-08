@@ -32,6 +32,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`file`, `line`); `[]` without rules. Rule load errors are in
   `errors`, and `rx serve` logs each at start. In `rx signatures --json`,
   `--tag=T` keeps the rules with that tag and `--group` keeps none.
+- `rx signatures` lists the loaded rules in a `Rules (N)` section after
+  the groups: id, level, `file:line` and the canonical condition, cut to
+  60 characters with `...`. Without rules the listing is as before.
+  `--tag=T` lists the rules with that tag too (and accepts a tag only a
+  rule has); `--group` lists no rule.
+- `rx signatures show ID` takes a rule's id: comment lines with its
+  source, the signatures its condition names, whether it needs times and
+  whether its examples ran, then its definition as YAML with the
+  defaults filled in and the condition in canonical form, which loads
+  again under `rules:`; with `--json`, the rule's document. A refused
+  rule's id exits 2 with its errors, and the close names of an unknown
+  id include rule ids.
+- `rx signatures check` counts the rules that loaded in its summary:
+  `1 file, 2 signatures, 1 rule: 0 errors, 0 warnings` (`0 rules` when
+  there is none), and lists every rule error with its file, line and id.
+- `rx signatures template` ends with a `rules:` part, explained in
+  comments, holding one rule over two of its signatures, with examples;
+  the template still loads without errors.
 - A selection word that is a rule's id (`--signatures=` of `rx trace`
   and `rx scan`, the `signatures` parameter of `GET /v1/findings` and
   `GET /v1/trace`) says the word is a rule and names `--rule=` instead

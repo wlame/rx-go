@@ -1,8 +1,9 @@
 # `rx signatures`
 
 List, show and check the [signatures](../concepts/signatures.md) rx
-knows: the built-in ones and those of your signature files, and print a
-template file to start from.
+knows, the built-in ones and those of your signature files, and the
+[rules](../concepts/signatures.md#rules) your files declare; and print
+a template file to start from.
 
 ## Synopsis
 
@@ -46,7 +47,11 @@ marks:
 A group's line counts its active signatures and, after them, how many
 of the rows under it are disabled or replaced built-ins (`structure  8
 signatures, 1 disabled`), so the number reads with the rows below it.
-Then come the errors, the search path with the number of files found
+When your files declare rules, a `Rules` section follows the groups:
+one row per loaded rule, in load order, with its id, level, where it is
+defined and its condition in canonical form, cut to 60 characters with
+`...` (`rx signatures show ID` prints it whole). Without rules there is
+no such section. Then come the errors, the search path with the number of files found
 on it, a `Secrets:` line: whether `RX_MASK_SECRETS` turns masking
 on for `rx trace` and `rx serve` run without `--mask-secrets`, and a
 `Times:` line: whether `RX_TIME` makes `rx trace` and `rx scan` read
@@ -74,6 +79,9 @@ billing  2 signatures
   invoice-failed           high      regex    /home/me/.config/rx/signatures/team.yml:8
   slow-invoice             medium    regex    /home/me/.config/rx/signatures/team.yml:19  opt-in
 
+Rules (1)
+  invoice-then-burst  high  /home/me/.config/rx/signatures/team.yml:40  SEQUENCE(invoice-failed, ..10m, billing-burst)
+
 Errors (1)
   /home/me/.config/rx/signatures/draft.yml:6: refund-spike: regex: error parsing regexp: missing closing ): `(refund`
 
@@ -93,9 +101,9 @@ definitions in [Built-in signatures](../reference/signatures.md).
 
 | Flag | Default | Description |
 |---|---|---|
-| `--group` | — | List only this group's signatures; an unknown group exits 2 with close names |
-| `--tag` | — | List only the signatures with this tag; an unknown tag exits 2 with close names |
-| `--json` | `false` | One JSON document: `signatures`, `groups`, `levels`, `errors`, `search_path` and `files` |
+| `--group` | — | List only this group's signatures, and no rule; an unknown group exits 2 with close names |
+| `--tag` | — | List only the signatures and the rules with this tag; a tag no signature or rule has exits 2 with close names |
+| `--json` | `false` | One JSON document: `signatures`, `rules`, `groups`, `levels`, `errors`, `search_path` and `files` |
 
 In `--json`, each signature carries every field of its definition with
 the defaults applied, `kind`, `keywords` (the keyword clauses, a list of
@@ -106,7 +114,29 @@ or `{"file": …, "line": …}`), `overrides`, `disabled_by` (`null` or
 `measure` (the others `null`). A block always lists its rules under
 `states`, the simple form compiled. Each group carries `name`,
 `description`, `order`, `count` (its signatures that run) and
-`builtin`; each error `file`, `line`, `id` and `message`.
+`builtin`; each error `file`, `line`, `id` and `message`. `rules` lists
+every loaded rule (`[]` when none; `--group` lists none, `--tag` those
+with the tag), each with `id`, `name`, `description`, `level`, `tags`,
+`links`, `metadata`, `condition` (canonical), `signatures` (the ids the
+condition names, in catalogue order), `needs_times` (the condition
+compares times), `source` (`{"file": …, "line": …}`) and `examples`:
+
+```json
+{
+  "id": "invoice-then-burst",
+  "name": "A failed invoice, then a burst",
+  "description": "A burst of billing lines within ten minutes of a failed invoice.",
+  "level": "high",
+  "tags": [],
+  "links": [],
+  "metadata": {},
+  "condition": "SEQUENCE(invoice-failed, ..10m, billing-burst)",
+  "signatures": ["invoice-failed", "billing-burst"],
+  "needs_times": true,
+  "source": {"file": "/home/me/.config/rx/signatures/team.yml", "line": 40},
+  "examples": {"match": [], "no_match": []}
+}
+```
 
 ```bash
 rx signatures --group=billing --json
@@ -211,8 +241,36 @@ description, group and the other descriptive fields do not change it.
 |---|---|---|
 | `--json` | `false` | The signature as one JSON object, as `rx signatures --json` lists it |
 
-An id no signature has exits 2 and lists close names; an id whose every
-definition was refused exits 2 and repeats the errors.
+An id no signature or rule has exits 2 and lists close names; an id
+whose every definition was refused exits 2 and repeats the errors.
+
+With a rule's id, `show` prints the rule: comment lines with its
+source, the signatures its condition names (by id, in catalogue order),
+whether it needs times (a condition with a time distance cannot be
+evaluated on a file without timestamps) and whether its examples ran;
+then its definition as YAML with the defaults filled in and the
+condition in canonical form. Placed under `rules:` in a file of your
+own, it loads into the same rule. `--json` prints the rule as
+`rx signatures --json` lists it.
+
+```bash
+rx signatures show invoice-then-burst
+```
+
+```text
+# source: /home/me/.config/rx/signatures/team.yml:40
+# signatures: invoice-failed, billing-burst
+# needs times: yes (a file without timestamps cannot be evaluated)
+# examples: none
+id: invoice-then-burst
+name: A failed invoice, then a burst
+description: A burst of billing lines within ten minutes of a failed invoice.
+level: high
+tags: []
+links: []
+metadata: {}
+condition: SEQUENCE(invoice-failed, ..10m, billing-burst)
+```
 
 ## `rx signatures check`
 
@@ -230,10 +288,15 @@ rx signatures check ~/.config/rx/signatures/
 ```text
 /home/me/.config/rx/signatures/draft.yml:6: refund-spike: error: regex: error parsing regexp: missing closing ): `(refund`
 /home/me/.config/rx/signatures/draft.yml:21: refund-late: error: examples: match example 1 gives no finding
+/home/me/.config/rx/signatures/team.yml:48: refund-then-burst: error: examples: no_match example 1 is matched, its first finding on line 1
 examples: checked
-2 files, 3 signatures: 2 errors, 0 warnings
-Error: The signature files have 2 errors
+2 files, 3 signatures, 1 rule: 3 errors, 0 warnings
+Error: The signature files have 3 errors
 ```
+
+The summary counts the files, the user signatures and the rules that
+loaded, then the errors and the warnings; the rule count is always
+there, `0 rules` when no file declares one.
 
 A warning leaves the signature in use and the exit code 0. There are
 two:
@@ -252,15 +315,20 @@ not analyse.
 ```text
 /home/me/.config/rx/signatures/team.yml:12: wide-lines: warning: costly long-line window: 5000 compares each line with 10,000 neighbor lengths; above 1000 the scan slows with the window
 examples: checked
-1 file, 1 signature: 0 errors, 1 warning
+1 file, 1 signature, 0 rules: 0 errors, 1 warning
 ```
 
 Every signature's examples run
-
 through the scan engine: a `match` text that gives no finding, or a
 `no_match` text that gives one, is an error of that signature
 (`examples: match example 1 gives no finding`), which is then refused.
-The output says `examples: checked`.
+Every rule's examples run too: each text is scanned for the signatures
+the condition names and the condition is evaluated; a `match` text it
+does not make true (`examples: match example 1 is not matched`), a
+`no_match` text it makes true, or a text without timestamps for a
+condition that compares times (`examples: match example 1: the file has
+no timestamps, and the rule compares times`) is an error of that rule,
+which is then refused. The output says `examples: checked`.
 
 Use it in CI before you ship a signature file:
 
@@ -271,7 +339,8 @@ rx signatures check team-signatures.yml
 ## `rx signatures template`
 
 Prints a commented signature file with one signature of each kind and
-every field explained. It loads without errors:
+every field explained, and a `rules:` part with one rule over two of
+those signatures, its examples included. It loads without errors:
 
 ```bash
 rx signatures template > ~/.config/rx/signatures/mine.yml
@@ -284,7 +353,7 @@ rx signatures check ~/.config/rx/signatures/mine.yml
 |---:|---|
 | 0 | Success; for `check`, no error (warnings allowed) |
 | 1 | `check` found an error |
-| 2 | Usage error: an unknown flag or subcommand, `show` without an id, an unknown id, group or tag |
+| 2 | Usage error: an unknown flag or subcommand, `show` without an id, an unknown id (of a signature or a rule), group or tag |
 
 The [global flags](index.md#global-flags) are accepted;
 `--search-root` does not apply to signature files, which come from the

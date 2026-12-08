@@ -370,7 +370,7 @@ func TestSignaturesCheck(t *testing.T) {
 		"testdata/signatures/broken.yml:6: broken-one: error: regex: error parsing regexp",
 		"testdata/signatures/team.yml:26: any-digit: warning: no keywords: runs in the line pass\n",
 		"examples: not checked in this build\n",
-		"2 files, 4 signatures: 1 error, 1 warning\n",
+		"2 files, 4 signatures, 0 rules: 1 error, 1 warning\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("check lacks %q:\n%s", want, out)
@@ -378,7 +378,7 @@ func TestSignaturesCheck(t *testing.T) {
 	}
 
 	clean, err := runSignatures(t, "check", filepath.Join(signaturesFixture, "team.yml"))
-	if exitCode(err) != ExitSuccess || !strings.Contains(clean, "1 file, 4 signatures: 0 errors, 1 warning\n") {
+	if exitCode(err) != ExitSuccess || !strings.Contains(clean, "1 file, 4 signatures, 0 rules: 0 errors, 1 warning\n") {
 		t.Errorf("check team.yml: exit %d (%v)\n%s", exitCode(err), err, clean)
 	}
 

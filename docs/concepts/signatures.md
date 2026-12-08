@@ -808,8 +808,10 @@ When the signature files load, after every file is read:
   `id job-failed is the id of a signature (defined at team.yml:5): rules
   and signatures share one namespace`.
 
+`rx signatures` lists the rules in a section of their own, `show` prints
+one and `check` checks them (see [`rx signatures`](../cli/signatures.md)).
 [`GET /v1/signatures`](../api/endpoints/signatures.md) and
-`rx signatures --json` list the rules that loaded under `rules`.
+`rx signatures --json` list them under `rules`.
 
 ## Where rx finds signature files
 

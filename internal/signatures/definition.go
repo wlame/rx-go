@@ -37,12 +37,40 @@ func (s *Signature) DefinitionYAML() []byte {
 		m.add("keywords", flowList(declared))
 	}
 	s.addKindFields(m)
-	if len(s.Examples.Match)+len(s.Examples.NoMatch) > 0 {
-		examples := newMapping(yaml.Style(0))
-		examples.add("match", blockList(s.Examples.Match))
-		examples.add("no_match", blockList(s.Examples.NoMatch))
-		m.add("examples", examples.node)
+	m.addExamples(s.Examples)
+	return m.encode()
+}
+
+// DefinitionYAML renders the rule as a signature file defines it, with
+// every default filled in and the condition in canonical form. Placed
+// under `rules:`, it loads into the same rule.
+func (r *Rule) DefinitionYAML() []byte {
+	m := newMapping(yaml.Style(0))
+	m.add("id", plain(r.ID))
+	m.add("name", text(r.Name))
+	m.add("description", text(r.Description))
+	m.add("level", plain(string(r.Level)))
+	m.add("tags", flowList(r.Tags))
+	m.add("links", flowList(r.Links))
+	m.add("metadata", flowMap(r.Metadata))
+	m.add("condition", text(r.Canonical()))
+	m.addExamples(r.Examples)
+	return m.encode()
+}
+
+// addExamples adds the examples, when there are any.
+func (m *mapping) addExamples(e Examples) {
+	if len(e.Match)+len(e.NoMatch) == 0 {
+		return
 	}
+	examples := newMapping(yaml.Style(0))
+	examples.add("match", blockList(e.Match))
+	examples.add("no_match", blockList(e.NoMatch))
+	m.add("examples", examples.node)
+}
+
+// encode writes the mapping as YAML, indented by two spaces.
+func (m *mapping) encode() []byte {
 	var out bytes.Buffer
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(2)

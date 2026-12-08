@@ -49,7 +49,7 @@ func TestSignaturesCheck_WarnsOfAWideLongLineWindow(t *testing.T) {
 			t.Errorf("%s is warned of:\n%s", id, out)
 		}
 	}
-	if !strings.HasSuffix(out, "1 file, 3 signatures: 0 errors, 1 warning\n") {
+	if !strings.HasSuffix(out, "1 file, 3 signatures, 0 rules: 0 errors, 1 warning\n") {
 		t.Errorf("summary:\n%s", out)
 	}
 }

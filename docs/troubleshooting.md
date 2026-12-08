@@ -502,7 +502,7 @@ rx signatures check ~/.config/rx/signatures/
 ```text
 /home/you/.config/rx/signatures/bad.yml:6: broken: error: regex: error parsing regexp: missing closing ): `(unclosed`
 examples: checked
-2 files, 3 signatures: 1 error, 0 warnings
+2 files, 3 signatures, 0 rules: 1 error, 0 warnings
 Error: The signature files have 1 error
 ```
 

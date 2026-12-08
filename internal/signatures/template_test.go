@@ -28,4 +28,8 @@ func TestTemplate_Loads(t *testing.T) {
 			t.Errorf("no %s signature in the template", k)
 		}
 	}
+	rules := cat.Rules()
+	if len(rules) != 1 || len(rules[0].Examples.Match) == 0 || len(rules[0].Examples.NoMatch) == 0 {
+		t.Errorf("the template's rules are %v, want one with both kinds of example", rules)
+	}
 }
