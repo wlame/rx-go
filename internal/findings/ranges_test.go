@@ -411,7 +411,7 @@ func TestTrace_TextStopsAtTheEndOfTheScannedText(t *testing.T) {
 					}
 					return ans, err
 				}
-				ans, err := tr.trace(context.Background(), files, cat, pick(t, cat, "err-line"), opts)
+				ans, err := tr.trace(context.Background(), files, cat, TraceSelection{Shown: pick(t, cat, "err-line")}, opts)
 				if err != nil {
 					t.Fatal(err)
 				}

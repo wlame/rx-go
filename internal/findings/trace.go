@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/wlame/rx-go/internal/output"
@@ -85,10 +86,62 @@ type TraceAnswer struct {
 // finding and no summary; the others are answered. Canceling ctx ends
 // the call with ctx.Err().
 func Trace(ctx context.Context, files []TraceFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts TraceOptions) (*TraceAnswer, error) {
+	return newTracer().trace(ctx, files, cat, TraceSelection{Shown: sel}, opts)
+}
+
+// TraceEach is Trace for a caller that reads each file's findings itself,
+// as the rules of a run do: the scan of a file covers sel.Shown and
+// sel.Scanned together, sel.Observer gets what it found right after it,
+// and the answer holds the findings, the counts and the text of sel.Shown
+// alone.
+func TraceEach(ctx context.Context, files []TraceFile, cat *signatures.Catalogue, sel TraceSelection, opts TraceOptions) (*TraceAnswer, error) {
 	return newTracer().trace(ctx, files, cat, sel, opts)
 }
 
-// tracer runs Trace; its fields are seams a test replaces.
+// TraceSelection are the signatures of a trace: those its answer shows
+// and those scanned beside them for the caller.
+type TraceSelection struct {
+	// Shown are the signatures the answer holds.
+	Shown []*signatures.Signature
+	// Scanned are the signatures scanned too and left out of the answer;
+	// one that is in Shown as well is shown.
+	Scanned []*signatures.Signature
+	// Observer, when set, is told of every file of the trace.
+	Observer FileObserver
+}
+
+// FileObserver is told how the scan of each file of a trace ended: one
+// call per file, in the order of the files, from the goroutine that
+// called TraceEach.
+type FileObserver interface {
+	// FileScanned gets the findings of a file that was scanned.
+	FileScanned(ctx context.Context, file ScannedFile)
+	// FileSkipped gets the id and the reason (TraceAnswer.Skipped's) of a
+	// file whose scan failed.
+	FileSkipped(fileID, reason string)
+}
+
+// ScannedFile is what the scan of one file found, for a FileObserver. It
+// shares its slices and maps with the trace: an observer reads them and
+// changes nothing.
+type ScannedFile struct {
+	// ID is the file's id in the answer's files map, and File the file as
+	// the search classified it.
+	ID   string
+	File trace.SearchFile
+	// Answer is the scan's answer: the findings of every scanned
+	// signature, their times in the file's own frame.
+	Answer *Answer
+	// Findings are the same findings as the wire carries them, without
+	// their text, in the one order: their TimeMS is the instant the
+	// answer gives.
+	Findings []rxtypes.Finding
+	// FileTimes is the time each of them writes in its log
+	// (output.FindingMarks.FileTimes).
+	FileTimes map[output.FindingKey]int64
+}
+
+// tracer runs TraceEach; its fields are seams a test replaces.
 type tracer struct {
 	// scan is Scan (the scheduler of the process).
 	scan func(ctx context.Context, file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error)
@@ -116,10 +169,10 @@ type fileFindings struct {
 	summary rxtypes.FileFindingSummary
 }
 
-func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts TraceOptions) (*TraceAnswer, error) {
-	sel = uniqueSignatures(sel)
+func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.Catalogue, sel TraceSelection, opts TraceOptions) (*TraceAnswer, error) {
+	sel.Shown = uniqueSignatures(sel.Shown)
 	ans := &TraceAnswer{
-		Signatures:     signatureRefs(sel),
+		Signatures:     signatureRefs(sel.Shown),
 		Findings:       []rxtypes.Finding{},
 		FindingSummary: map[string]rxtypes.FileFindingSummary{},
 		Marks:          output.FindingMarks{FileTimes: map[output.FindingKey]int64{}},
@@ -131,7 +184,11 @@ func (tr *tracer) trace(ctx context.Context, files []TraceFile, cat *signatures.
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr
 			}
-			ans.Skipped = append(ans.Skipped, rxtypes.SkippedFile{Path: f.File.Path(), Reason: trace.SkipReason(err)})
+			reason := trace.SkipReason(err)
+			ans.Skipped = append(ans.Skipped, rxtypes.SkippedFile{Path: f.File.Path(), Reason: reason})
+			if sel.Observer != nil {
+				sel.Observer.FileSkipped(f.ID, reason)
+			}
 			continue
 		}
 		scanned = append(scanned, ff)
@@ -171,32 +228,48 @@ func signatureRefs(sel []*signatures.Signature) map[string]rxtypes.SignatureRef 
 	return refs
 }
 
-// scanFile scans one file (Scan) and turns its answer into wire
-// findings in the one order, with times read in the log zone
-// (WireFindings).
-func (tr *tracer) scanFile(ctx context.Context, f TraceFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts TraceOptions) (*fileFindings, error) {
+// scanFile scans one file (Scan) for every signature of sel, hands what
+// it found to the observer, and turns the findings of the shown
+// signatures into wire findings in the one order, with times read in the
+// log zone (WireFindings).
+func (tr *tracer) scanFile(ctx context.Context, f TraceFile, cat *signatures.Catalogue, sel TraceSelection, opts TraceOptions) (*fileFindings, error) {
 	scanOpts := opts.Scan
 	scanOpts.Spooled = scanOpts.Spooled || f.Spooled
-	answer, err := tr.scan(ctx, f.File, cat, sel, scanOpts)
+	covered := uniqueSignatures(slices.Concat(sel.Shown, sel.Scanned))
+	answer, err := tr.scan(ctx, f.File, cat, covered, scanOpts)
 	if err != nil {
 		return nil, err
 	}
 	text := scannedText{ranges: answer.MaskedRanges, lines: answer.TextLines, bytes: answer.TextBytes}
 	ff := &fileFindings{file: f, text: text, summary: rxtypes.FileFindingSummary{
-		State: string(answer.State), Signatures: make(map[string]rxtypes.FindingCount, len(sel)),
+		State: string(answer.State), Signatures: make(map[string]rxtypes.FindingCount, len(sel.Shown)),
 	}}
-	for _, sig := range sel {
+	for _, sig := range sel.Shown {
 		res := answer.BySignature[sig.ID]
 		if res == nil {
 			res = &sigscan.SignatureResult{}
 		}
 		ff.summary.Signatures[sig.ID] = rxtypes.FindingCount{Count: res.Count, Stored: len(res.Findings)}
 	}
-	if ff.findings, _, err = WireFindings(answer, f.File, sel, f.ID, opts); err != nil {
+	if ff.findings, _, err = WireFindings(answer, f.File, covered, f.ID, opts); err != nil {
 		return nil, err
 	}
-	ff.fileTimes = fileTimesOf(answer, sel, f.ID, ff.findings)
+	ff.fileTimes = fileTimesOf(answer, covered, f.ID, ff.findings)
+	if sel.Observer != nil {
+		sel.Observer.FileScanned(ctx, ScannedFile{
+			ID: f.ID, File: f.File, Answer: answer, Findings: ff.findings, FileTimes: ff.fileTimes,
+		})
+	}
+	ff.keepShown(sel.Shown)
 	return ff, nil
+}
+
+// keepShown drops the findings, and their written times, of every
+// signature that is not in shown.
+func (ff *fileFindings) keepShown(shown []*signatures.Signature) {
+	hidden := func(id string) bool { _, ok := ff.summary.Signatures[id]; return !ok }
+	ff.findings = slices.DeleteFunc(ff.findings, func(f rxtypes.Finding) bool { return hidden(f.Signature) })
+	maps.DeleteFunc(ff.fileTimes, func(key output.FindingKey, _ int64) bool { return hidden(key.Signature) })
 }
 
 // fileTimesOf is each finding's time as its log writes it, by its key:

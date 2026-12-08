@@ -137,7 +137,7 @@ func TestTrace_TextBudgetCutsTheLinesAndMarksTheRest(t *testing.T) {
 		read = append(read, filepath.Base(req.Source.Path()))
 		return inner(ctx, req, visit)
 	}
-	ans, err := tr.trace(context.Background(), traceFiles(t, paths...), cat, pick(t, cat, "err-line"), opts)
+	ans, err := tr.trace(context.Background(), traceFiles(t, paths...), cat, TraceSelection{Shown: pick(t, cat, "err-line")}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestTrace_ATextReadThatFailsSkipsTheFile(t *testing.T) {
 	tr.readSpans = func(context.Context, samples.SpansRequest, func(int, samples.SpanLine) samples.SpanAction) error {
 		return fmt.Errorf("%s: %w", path, samples.ErrSpanPastEnd)
 	}
-	ans, err := tr.trace(context.Background(), traceFiles(t, path), cat, pick(t, cat, "err-line"), traceOptions(t))
+	ans, err := tr.trace(context.Background(), traceFiles(t, path), cat, TraceSelection{Shown: pick(t, cat, "err-line")}, traceOptions(t))
 	if err != nil {
 		t.Fatal(err)
 	}
