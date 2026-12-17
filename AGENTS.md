@@ -66,10 +66,11 @@ corpus and compares their answers.
 
    Renaming, removing or changing a field's meaning is breaking: it bumps
    the contract's major version in both backends (`ContractVersion` in
-   `internal/webapi/contract.go` here) and the supported major in
+   `internal/webapi/contract.go` here, 2.3 today) and the supported major in
    `rx-viewer/src/lib/utils/contractVersion.ts`, with changelog entries in
    each repo; the backends are released before the viewer.
-4. **The cache formats are rx-rust's.** Both backends share `~/.cache/rx/`:
+4. **The cache formats are rx-rust's** (line index 12, trace cache 7,
+   findings 3). Both backends share `~/.cache/rx/`:
    each reads the files the other wrote, and treats a file of a format
    version it does not know as absent, so the cost of a difference is a
    rebuild, never a wrong answer. The formats keep the Python-era quirks
@@ -113,7 +114,7 @@ the position, with a range sorting by its left-hand value
 | `internal/clicommand/` | One file per subcommand: `trace` (its `--signatures` part in `trace_signatures.go`, its `--rule` part in `trace_rules.go`: each file's findings reach the rules through `findings.FileObserver` right after its scan), `index`, `samples`, `scan`, `time-range`, `compress`, `signatures`, `serve`; `logs` and its subcommands (`list`, `show`, `time-range`, `index`, `samples`, `trace`) in `logs*.go` |
 | `internal/webapi/` | HTTP layer (chi + huma v2), middleware, OpenAPI, SPA fallback, `runDetached` |
 | `internal/trace/` | Search engine: `chunker.go`, `worker.go` (rg subprocess), `seekable.go`, `compressed.go`, `cache.go` |
-| `internal/samples/` | Line and byte-offset resolver shared by CLI `samples` and `/v1/samples` |
+| `internal/samples/` | Line and byte-offset resolver shared by CLI `samples` and `/v1/samples`; a file's first and last time, as `rx time-range` answers them (`TimeRange`) and in the frame findings are stored in (`StoredTimeEndsOf`, for the `START` and `END` of a rule); a stored time turned into an instant (`StoredTimes`) |
 | `internal/logchain/` | Log chains (rotated logs read as one text): the name-template table (`Templates`), a directory listing grouped into chains (`Group`, `Resolve`), a chain described (`Describe`: time order, checks, state, fingerprint, global starts; a memory cache), samples across parts (`Samples`) and the chain search (`Search`). Every read of a part goes through the per-file code (`samples`, `index`, `trace`) and the part's pin |
 | `internal/index/` | Line-offset index builder, stats (Welford + reservoir), on-disk store |
 | `internal/seekable/`, `internal/compression/` | Seekable-zstd codec; magic-byte format signatures; pooled decoders. `internal/compression/bzip2/` is Go's `compress/bzip2` copied with one change (bytes after the last stream that are not a stream end the text and are noted, as for gzip in `trailing.go`) |
@@ -121,11 +122,11 @@ the position, with a range sorting by its left-hand value
 | `internal/filetext/` | The one opener of a file's text in any format (`Open(r io.ReaderAt, size, format)`): the file itself, a gzip, bzip2, xz or zstd stream, or a systemd journal's rendered text. It never closes the file; `OpenNamed` also logs the `compressed_trailing_data_ignored` warning once per path and size (every command but the kind probe opens through it); `JournalReport()` gives a journal's damage counts once the text is read to its end. Every place that reads a file's text from its first byte goes through it |
 | `internal/journal/` | The systemd journal reader and renderer: `ReadHeader` (the header checks, `ErrUnreadable`), `NewTextReader` (the text of a journal entry by entry, with a `Report` of the entries left out or not reached), `AppendText` (one entry's line, as `journalctl --utc -q -o short-iso-precise` of systemd 257 prints it). `testdata/` holds invented journals with `journalctl`'s text beside each, and `gen/` writes them |
 | `internal/seekableindex/` | Frame → line-range index for a seekable `.zst`; the format rx-python defined |
-| `internal/signatures/` | The signature catalogue: the model, the YAML loader (built-ins embedded from `builtin/`, user files from `RX_SIGNATURES_PATH`), keyword clauses and selection (`Load`, `Resolve`); the rules of user files (`rule.go`: read with the signatures, one namespace of ids in load order, each condition resolved once every signature is known, then its examples run); `rx signatures`. Examples run through `LoadOptions.Examples`, which the scan engine provides (`sigscan.Examples`) |
+| `internal/signatures/` | The signature catalogue: the model, the YAML loader (built-ins embedded from `builtin/`, user files from `RX_SIGNATURES_PATH`), keyword clauses and selection (`Load`, `Resolve`, whose `Times` argument decides what `default` names: `times.go`); the rules of user files (`rule.go`: read with the signatures, one namespace of ids in load order, each condition resolved once every signature is known, then its examples run); `rx signatures`. Examples run through `LoadOptions.Examples`, which the scan engine provides (`sigscan.Examples`) |
 | `internal/rules/` | The condition language of rules (`aws-access-key OR SEQUENCE(a, ..1h, b)`): the lexer, the parser and its limits, the tree, the canonical printer, the negation check, the error with its caret lines, and the evaluator of a condition over the findings of one file (`Evaluator`; its tests compare it with an oracle that tries every combination, `evaloracle_test.go`). A scan's findings reach it through `sigscan.RuleFindings`. It reads no file and knows no catalogue: `internal/signatures` imports it, never the other way, and resolves a condition's operands with `Catalogue.ResolveCondition` |
 | `internal/durations/` | The one grammar of a duration (`1d`, `500ms`, `1h30m`, at most 3650 days), for the parameters of a measure and the time distances of a rule's condition |
-| `internal/sigscan/` | The signature scan: matchers, the keyword automaton, measures and the one parallel Go pass over a file's text (`Scan`), redaction of secrets and of redacting block bodies |
-| `internal/findings/` | The findings cache (`<cache>/findings/`, per file and signature), the scan queue and the scan the CLI and HTTP share (`Scan`, `Read`, `Summary`) |
+| `internal/sigscan/` | The signature scan: matchers, the keyword automaton, measures and the one parallel Go pass over a file's text (`Scan`), redaction of secrets and of redacting block bodies. A scan reads timestamps in one of three modes (`TimeMode`, `timemode.go`): off, on demand around each finding, or every line's when a selected signature needs it. The examples of signatures and rules run here (`Examples`) |
+| `internal/findings/` | The findings cache (`<cache>/findings/`, per file and signature; format 3, where `times_computed` says whether an entry's findings carry their times), the scan queue and the scan the CLI and HTTP share (`Scan`, `Read`, `Summary`); the scan of a trace with signatures or rules (`TraceEach`), which hands each file's findings to a `FileObserver` |
 | `internal/linetimes/` | The time of a line read from the file only around it (its own timestamp, else that of the nearest earlier stamped line within the lookback): a `Walk` answers the lines of one file in increasing order over a `Text` of any format. The findings cache fills the times of entries written without them through it (`sigscan.FillTimes`), and a trace with times gives each match its time through it (`internal/trace/match_times.go`) |
 | `internal/hooks/` | Webhook dispatcher with SSRF defence |
 | `internal/paths/` | `--search-root` sandbox |
@@ -253,6 +254,57 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
 3. The pieces are printed with global and local line numbers;
    `GET /v1/logs/samples` returns the same pieces as JSON.
 
+## Times on request
+
+A command reads a log's timestamps for its answer only with `--time` or
+`RX_TIME=1`; by default the scan of `rx trace --signatures` and
+`rx scan` parses none. `rx serve` always reads them for findings. For a
+user this is `docs/concepts/signatures.md`, "Times on request".
+
+- **Where the choice enters.** `internal/clicommand/times.go`:
+  `timesWanted(cmd)` (the flag when given, else `RX_TIME`), then
+  `findingTimes` for the selection and the scan and `matchTimes` for the
+  matches. The zero value of `signatures.Times` is "wanted", and
+  `webapi.FindingsOptionsFromEnv` leaves it so: the server cannot follow
+  `RX_TIME` by accident.
+- **What it decides.** Without times the run's default set leaves out
+  every signature whose measure needs every line's time
+  (`Signature.NeedsEveryLineTime`, a column of the measure table), and
+  every finding's `time_ms` is `null`. A selection that names such a
+  signature runs it, and the answer still carries no time.
+- **One value.** A finding's or a match's time depends on the file and
+  the place only, never on the time mode, the chunks, the storage, an
+  index or a cache. The scan (`sigscan/timetracker.go`) and
+  `internal/linetimes` are the two readers; tests compare them.
+- **A match's time** is `rxtypes.MatchTime`: absent, `null` or a value.
+  The member is absent without times. `Written` is the clock the line
+  writes, for the human output only; the wire value is the instant, read
+  in `RX_LOG_TZ` for a file without zones.
+
+## Rules
+
+A rule is a condition over the findings of several signatures, answered
+yes or no for each file. For a user this is `docs/concepts/rules.md`; the
+flag is in `docs/cli/trace.md`, "Rules".
+
+- **`--rule` runs on `rx` and `rx trace` only.**
+  `internal/clicommand/trace_rules.go` compiles every value before a file
+  is read, scans the union of the rules' signatures and the
+  `--signatures` selection, evaluates each file and decides the exit
+  code. A rule that compares times turns times on for the run. The server
+  lists rules and runs none.
+- **Nothing about a rule is cached.** The findings cache serves the
+  scan; every run evaluates every rule again.
+- **Order and time.** In a `SEQUENCE`, two findings that start on one
+  line stand in catalogue order. A time that steps back is leveled over
+  the findings of the function's own terms, not over every line. Both
+  are on purpose ("Things that may surprise" on the user's page).
+- **A bound.** `SEQUENCE`, `WITHIN` and a windowed `COUNT` take at most
+  `8·n·log2 n` steps over `n` findings; `evalsteps_test.go` holds it.
+- **The docs are tested.** `cmd/rx/rules_doc_examples_test.go` runs the
+  console examples of the Rules page and counts its logs, files and table
+  rows: change the test's counts with the page.
+
 ## Design contracts you must preserve
 
 1. **One line numbering, everywhere.** A line number in any rx answer is
@@ -347,7 +399,18 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
    `ticks`, which is the file's time range as `GET /v1/time-range`
    gives it: without an index that time range may lack its first or
    last time (a stream-compressed file lacks both), and the span is then
-   `null` ("not computed"), as `first_ms` and `last_ms` are there.
+   `null` ("not computed"), as `first_ms` and `last_ms` are there. A
+   `time_ms` that is `null` because the run read no times is another
+   case: it follows from the request, not from a cache, and an entry
+   stored without times gets them from the file when a request asks.
+
+   A rule that measures time to `END` meets the same limit: a gzip,
+   bzip2, xz or plain zstd file or a journal without an index answers
+   the error `no_last_time`, and so does a file whose last stamped line
+   lies more than 16 MiB before its end; after `rx index` the file is
+   evaluated.
+   `null` and `no_last_time` mean "not computed"; a yes or a no never
+   changes with an index.
 
    Bump `index.Version` whenever the on-disk shape or the meaning of a
    field changes. rx-rust shares the cache directory and treats an index
