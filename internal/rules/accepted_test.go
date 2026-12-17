@@ -111,7 +111,7 @@ var acceptedConditions = []struct{ text, canonical string }{
 	{"{a, b, 20m}", "WITHIN(a, b, ..20m)"},
 	{"{a, b, 1KB..1MB}", "WITHIN(a, b, 1KB..1MB)"},
 	{"{a, b, 1s..1m}", "WITHIN(a, b, 1s..1m)"},
-	// The design's example.
+	// A name and two functions joined by OR, all in short forms.
 	{"aws-access-key | {slack-token, pii, 100} | [out-of-memory, ..1h, disk-full]", "aws-access-key OR WITHIN(slack-token, pii, ..100) OR SEQUENCE(out-of-memory, ..1h, disk-full)"},
 }
 
