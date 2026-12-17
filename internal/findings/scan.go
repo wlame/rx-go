@@ -52,9 +52,9 @@ type scheduler struct {
 	openCache func(root *os.Root, name string) (io.ReadCloser, error)
 	// now is the clock of scanned_at (time.Now).
 	now func() time.Time
-	// afterFill, when set, runs after the times of entries without them
-	// were read from the file.
-	afterFill func()
+	// beforeFill and afterFill, when set, run before and after the times
+	// of entries without them are read from the file.
+	beforeFill, afterFill func()
 	// filledBytes counts the bytes of files read for such times.
 	filledBytes atomic.Int64
 }
@@ -140,8 +140,8 @@ func Scan(ctx context.Context, file trace.SearchFile, cat *signatures.Catalogue,
 // (through its pin: a stat and the two 64 KiB windows of the
 // fingerprint), and does not wait for a scan that runs. With opts.Times
 // TimesWanted, an entry written without times gets them from the file
-// first, as for Scan, and is written back; a file that changes meanwhile
-// is a miss.
+// first, as for Scan, and is written back. Times that cannot be read are
+// an error; a file that changes while they are read is a miss.
 func Read(file trace.SearchFile, cat *signatures.Catalogue, sel []*signatures.Signature, opts ScanOptions) (*Answer, error) {
 	return defaultScheduler.read(file, cat, sel, opts)
 }
@@ -311,14 +311,14 @@ func (s *scheduler) readAllTimes(file trace.SearchFile, cat *signatures.Catalogu
 		// A read has no context of its own, and reads only around the
 		// findings (a stream once, up to the last one).
 		ctx := context.Background()
-		filled, fillErr := s.fillTimes(ctx, file, view.entries, unfilled, opts)
+		filled, err := s.fillTimes(ctx, file, view.entries, unfilled, opts)
+		if err != nil {
+			return nil, err
+		}
 		// The times were read from the file as it is now: when it changed
 		// meanwhile, the read is a miss, as it is for a change before it.
 		if unchanged, err := s.unchangedSince(file, now); err != nil || !unchanged {
 			return newAnswer(cat, sel, nil, nil, scannedText{}), nil
-		}
-		if fillErr != nil {
-			return nil, fillErr
 		}
 		for id, e := range filled {
 			reuse.fresh[id] = decodedEntryOf(meta.Signatures[id].Key, e)

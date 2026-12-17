@@ -55,6 +55,9 @@ func (s *scheduler) fillTimes(ctx context.Context, file trace.SearchFile, entrie
 		}
 	}
 	slices.Sort(starts)
+	if s.beforeFill != nil {
+		s.beforeFill()
+	}
 	filled, err := sigscan.FillTimes(ctx, file, slices.Compact(starts), opts.Scan)
 	if err != nil {
 		return nil, err

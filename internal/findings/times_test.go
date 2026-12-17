@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -462,6 +463,27 @@ func TestRead_AFileThatChangesDuringTheFillIsAMiss(t *testing.T) {
 	ans, err := s.read(file, cat, sel, opts)
 	if err != nil || !reflect.DeepEqual(ans.Missing, []string{"err-line"}) {
 		t.Errorf("missing %v, error %v, want a miss", ans.Missing, err)
+	}
+	requireMarks(t, cacheDir(opts.Dir, file.Path()), false, "err-line")
+}
+
+// A file whose times cannot be read is an error of the read, also when the
+// file changed meanwhile: here it is gone before its times are read.
+func TestRead_AFillThatFailsIsAnError(t *testing.T) {
+	cat := loadCatalogue(t, allDefs...)
+	path := writeLog(t, t.TempDir(), "app.log", sampleLog())
+	file := classify(t, path)
+	sel := pick(t, cat, "err-line")
+	opts := testOptions(t)
+	s := newScheduler(1)
+	mustScan(t, s, file, cat, sel, withChoice(opts, signatures.TimesNotWanted))
+	s.beforeFill = func() {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ans, err := s.read(file, cat, sel, opts); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("answer %+v, error %v, want the error of the missing file", ans, err)
 	}
 	requireMarks(t, cacheDir(opts.Dir, file.Path()), false, "err-line")
 }
