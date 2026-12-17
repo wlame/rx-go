@@ -113,7 +113,8 @@ rx "error"  /var/log/app.log.zst                 # compressed (auto-detected)
 rx "error"  /var/log/app.log --json --samples    # JSON + context lines
 rx samples  /var/log/app.log --lines=450000 --context=3 # context by line
 rx index    /var/log/app.log                     # build line-offset index
-rx trace    --signatures /var/log/app.log        # tracebacks, secrets and more, found by signatures
+rx trace    --signatures --time /var/log/app.log # tracebacks, secrets and more, each with its time
+rx          --rule='[out-of-memory, ..1h, disk-full]' /var/log/app/ # which files: a full disk within an hour of an OOM; exit 8 if none
 rx scan     --recursive /var/log/app             # cache the findings of every file under a directory
 rx compress /var/log/app.log                     # produce seekable .zst
 rx logs show /var/log/syslog                     # syslog, syslog.1, syslog.2.gz, … as one log
@@ -126,18 +127,24 @@ more) and your own, from YAML files. `rx signatures` lists them. See
 [`docs/concepts/signatures.md`](docs/concepts/signatures.md) and the
 catalogue in [`docs/reference/signatures.md`](docs/reference/signatures.md).
 
+`--time` (or `RX_TIME=1`) reads the log's timestamps for the answer:
+every match and every finding then carries its time. `--rule` asks a
+yes-or-no question of each file, a condition over several signatures
+with order and distance; see
+[`docs/concepts/rules.md`](docs/concepts/rules.md).
+
 ### Subcommands
 
 | Command    | Purpose                                                          |
 |------------|------------------------------------------------------------------|
-| `trace`    | Parallel regex search with optional caching and sample context   |
+| `trace`    | Parallel regex search with optional caching and sample context; signatures and rules |
 | `samples`  | Extract context windows by byte offset or line number            |
 | `index`    | Build (or inspect) a cached line-offset index                    |
 | `scan`     | Scan files or a directory for signatures and cache the findings  |
 | `time-range` | Show the format and the first and last timestamp of each file |
 | `logs`     | Read a rotated log (`syslog`, `syslog.1`, `syslog.2.gz`, …) as one log chain: list, describe, index, sample by line or time, search |
 | `compress` | Produce a seekable zstd file for frame-parallel decompression    |
-| `signatures` | List, show and check the signatures `--signatures` scans for; print a template file |
+| `signatures` | List, show and check the signatures `--signatures` scans for and the rules `--rule` runs; print a template file |
 | `serve`    | REST API (`chi` + `huma` v2) with Swagger UI, metrics, SPA       |
 
 ### HTTP API (via `rx serve`)
@@ -175,6 +182,7 @@ Configured via environment variables. The most common ones:
 | `RX_LARGE_FILE_MB`    | `50`            | Size from which a plain file is indexed and its trace answers cached |
 | `RX_NO_INDEX`         | `false`         | `samples`, `time-range` and the findings routes neither build nor read a line index; `rx trace` ignores it |
 | `RX_HIDDEN`           | `false`         | Include dot-prefixed files and dirs   |
+| `RX_TIME`             | `false`         | `trace`, `scan` and `logs trace` read the log's timestamps for the answer; `--time` wins |
 | `RX_API_TOKEN`        | unset           | When set, every `/v1` request must send `Authorization: Bearer <token>` |
 | `RX_LOG_LEVEL`        | `INFO`          | The level every command logs at (`DEBUG`, `INFO`, `WARN`, `ERROR`); `GET /health` reports it |
 
@@ -211,9 +219,11 @@ just clean        # remove build and coverage artifacts
 - `internal/signatures/` · `internal/sigscan/` · `internal/findings/` — the
   signature catalogue and its YAML loader, the scan engine, and the
   findings cache.
+- `internal/rules/` — the condition language of rules and its evaluator.
+- `internal/linetimes/` — the time of one line, read only around it.
 - `pkg/rxtypes/` — public wire types (shared JSON schemas).
 - `docs/` — architecture, CLI, API, concepts and the built-in signatures
-  (49 pages).
+  (51 pages).
 
 ## Documentation
 

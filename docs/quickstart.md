@@ -239,6 +239,7 @@ absent and rebuild it. There is no TTL.
 - **Set up webhooks for long-running scans** — [api/webhooks](api/webhooks.md)
 - **Wire `rx serve` behind a reverse proxy** — [cli/serve](cli/serve.md)
 - **Find tracebacks, secrets and more with signatures, or write your own** — [concepts/signatures](concepts/signatures.md)
+- **Ask which files hold several findings in an order or close together** (`rx --rule='[out-of-memory, ..1h, disk-full]' logs/`) — [concepts/rules](concepts/rules.md)
 
 ## See also
 

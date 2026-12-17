@@ -9,6 +9,55 @@ interpreter, no process-pool startup cost, no per-decompressor
 subprocesses) and to ship as a single static binary with no runtime
 dependencies beyond `ripgrep`.
 
+## Contract 2.3
+
+The rx-go release after v0.9.1 speaks HTTP wire contract 2.3 (v0.9.1
+speaks 2.1). It reads a log's timestamps only when a command asks for
+them, and it has [rules](concepts/rules.md). What to do when you
+upgrade:
+
+- **Ask for times where a script needs them.** `rx trace --signatures`
+  and `rx scan` read no timestamp by default: every finding's `time_ms`
+  is `null`, and the default set leaves out the four signatures that
+  need every line's time, `log-burst`, `time-gap`, `time-backwards` and
+  `unprefixed-run`. `--time`, or `RX_TIME=1` in the environment of the
+  script, gives the answer v0.9.1 gave
+  ([Times on request](concepts/signatures.md#times-on-request)).
+  `rx serve` reads times as before.
+- **Rename a signature that uses a reserved word.** A signature with the
+  id or a tag `and`, `or`, `not`, `of`, `sequence`, `within`, `count`,
+  `one`, `by`, `start` or `end`, and a group with such a name, is refused
+  at load. `rx signatures check` lists them.
+- **Keep your rules in a file of their own** while some machine still
+  runs v0.9.1: it refuses a signature file with a `rules:` key whole, and
+  loads your signatures from the other files.
+
+What the contract adds, all optional for a client written for 2.0 or 2.1:
+
+- `time=true` on `GET /v1/trace` and `GET /v1/logs/trace`, and `time_ms`
+  on each match of such an answer;
+- `needs_every_line_time` on every signature of `GET /v1/signatures`, and
+  its member `rules`;
+- `422` for a `frame_size` above 128 MiB in `POST /v1/compress`
+  (contract 2.2), where v0.9.1 started the compression.
+
+On the command line, `--rule` brings a new exit code, 8: no file matched.
+No other run exits with it.
+
+**The findings and the trace answers are cached anew, once.** A cache
+file of another format version is treated as absent and rewritten on
+first use; line indexes stay:
+
+| Cache | v0.9.1 | Now |
+|---|---|---|
+| Line indexes (`indexes/`) | 12 | 12 |
+| Trace cache (`trace_cache/`) | 6 | 7 |
+| Signature findings (`findings/`) | 2 | 3 |
+
+rx-rust reads and writes the same formats, so the two can share one
+cache directory ([caching](concepts/caching.md)). The viewer window is
+unchanged.
+
 ## Contract 2.1
 
 The rx-go release that reads systemd journal files speaks HTTP wire

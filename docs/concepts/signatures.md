@@ -931,7 +931,7 @@ default,slow-invoice        the default set and one opt-in signature
 An unknown word is an error that lists up to five close names; a word
 that names a refused signature repeats its load error; one that names a
 disabled built-in says where it was disabled; a word that is the id of
-a [rule](#rules) is refused with `"oom-then-disk" is a rule, not a
+a [rule](rules.md) is refused with `"oom-then-disk" is a rule, not a
 signature, group or tag; write --rule=oom-then-disk` (on the command
 line and over HTTP alike); a selection that ends up naming nothing is an error too, and so is one of more than 1,000
 words.
@@ -1007,5 +1007,6 @@ set, and every findings `cli_command` it writes ends with `--time`.
 
 ## See also
 
+- [Rules](rules.md) — conditions over the findings of several signatures
 - [`rx signatures`](../cli/signatures.md) — list, show, check, template
 - [Configuration](../configuration.md#signatures) — `RX_SIGNATURES_PATH`

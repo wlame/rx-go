@@ -567,9 +567,9 @@ the end.
 - **A file that cannot give the time** a condition needs is an error
   for that file (`no_last_time`, `no_first_time` in `--json`), whatever
   else the condition holds, as a file without timestamps is. A gzip,
-  bzip2, xz or plain zstd file without an index has no last time, nor
-  has a file whose last stamped line lies more than 16 MiB before its
-  end. Index it (`rx index` skips a file below
+  bzip2, xz or plain zstd file, or a systemd journal, has no last time
+  without an index, nor has a file whose last stamped line lies more
+  than 16 MiB before its end. Index it (`rx index` skips a file below
   `RX_LARGE_FILE_MB`, so give `--threshold=0` for a small one) and the
   answer is the one an uncompressed copy gives:
 
@@ -670,10 +670,12 @@ examples: checked
 Error: The signature files have 2 errors
 ```
 
-A condition that starts with `!` unquoted is a YAML tag, and the file
-does not read: `YAML syntax error: did not find expected alphabetic or
-numeric character; the whole file is refused`. A condition written with
-words and round brackets needs no quotes in YAML.
+A condition that starts with `!` unquoted is read as a YAML tag:
+`!error-line` leaves nothing after the tag (`condition is empty`), and
+`!(a | b)` does not read at all (`YAML syntax error: did not find
+expected alphabetic or numeric character; the whole file is refused`).
+A condition written with words and round brackets needs no quotes in
+YAML.
 
 **The canonical form** is words and round brackets, operands in lower
 case, `..N` for a bare distance: `{error-line, connection-failure, 3}`

@@ -508,9 +508,177 @@ Error: The signature files have 1 error
 
 It exits 1 while an error is left. Fix each one at its file and line,
 then restart `rx serve`. `rx signatures` prints the search path and
-the number of files it found there just before its last line, which
-says whether secrets are masked, in case the files are not where rx
-looks ([where rx finds signature files](concepts/signatures.md#where-rx-finds-signature-files)).
+the number of files it found there just before its last two lines,
+which say whether secrets are masked and whether times are read, in
+case the files are not where rx looks
+([where rx finds signature files](concepts/signatures.md#where-rx-finds-signature-files)).
+
+## Findings have no time, or four signatures did not run
+
+### Symptom
+
+Every finding of `rx --signatures app.log --json` has
+`"time_ms": null`, the human output prints no time after a finding's
+place, and `log-burst`, `time-gap`, `time-backwards` and
+`unprefixed-run` are missing from the answer's `signatures`.
+`rx scan app.log` reports the file `partial`:
+
+```text
+  app.log: partial, 3 findings (error-line 2, python-traceback 1)
+```
+
+A file `rx serve` scanned shows its findings without times in a
+terminal run without `--time`, and a file scanned from a terminal
+without `--time` shows `partial` in the viewer, with those four under
+`missing`.
+
+### Cause
+
+`rx trace` and `rx scan` read a log's timestamps only when the run asks
+for times. Without them no finding gets a time, and the default set
+leaves out the signatures whose measure needs every line's time
+(`rx signatures` marks them `needs --time`). `rx serve` always reads
+times. rx-go v0.9.1 and older read them in every run. See
+[Times on request](concepts/signatures.md#times-on-request).
+
+### Fix
+
+Ask for times with the flag, or set `RX_TIME` for every run:
+
+```bash
+rx --signatures --time app.log
+rx scan app.log --time
+export RX_TIME=1
+```
+
+The run scans only the signatures the file lacks and reads the times of
+the cached findings around them, without scanning the file again for
+the others. `rx signatures` ends with a `Times:` line that says whether
+`RX_TIME` is on. A log chain is never scanned for signatures; for the
+times of its matches, `rx logs trace --time` gives each match the time
+of its line across the parts of the chain.
+
+## A rule says its condition is a list in YAML
+
+### Symptom
+
+```text
+$ rx signatures check
+/home/you/.config/rx/signatures/team.yml:5: oom-then-disk: error: condition is a list in YAML: put it in quotes, or write SEQUENCE(...)
+examples: checked
+1 file, 0 signatures, 0 rules: 1 error, 0 warnings
+Error: The signature files have 1 error
+```
+
+and the rule does not run:
+
+```text
+$ rx --rule=oom-then-disk logs/app.log
+Error: --rule=oom-then-disk: rule oom-then-disk was not loaded; /home/you/.config/rx/signatures/team.yml:5: oom-then-disk: condition is a list in YAML: put it in quotes, or write SEQUENCE(...)
+```
+
+A condition in braces gives `condition is a mapping in YAML: put it in
+quotes, or write WITHIN(...)`. One that starts with `!` or `&` loses its
+first word (`condition is empty`, `condition must be text`) or refuses
+the whole file with a `YAML syntax error`.
+
+### Cause
+
+The condition is written without quotes:
+
+```yaml
+    condition: [out-of-memory, ..1h, disk-full]
+```
+
+YAML reads `[...]` as a list and `{...}` as a mapping before rx sees
+the text, and `!`, `&` and `|` at the start of a plain value are YAML
+syntax too.
+
+### Fix
+
+Quote the condition, or write it with words and round brackets, which
+need no quotes:
+
+```yaml
+    condition: '[out-of-memory, ..1h, disk-full]'
+    condition: SEQUENCE(out-of-memory, ..1h, disk-full)
+```
+
+See [Rules: quoting](concepts/rules.md#quoting).
+
+## `--rule` became three flags: `1h is a distance: was the condition quoted?`
+
+### Symptom
+
+```text
+$ rx --rule={out-of-memory,disk-full,1h} logs/app.log
+Error: --rule=1h: 1h is a distance: was the condition quoted?
+```
+
+Exit code 2, before any file is read. With a line distance the message
+names the number: `--rule=3: 3 is a distance: was the condition
+quoted?`. In zsh an unquoted `[...]` stops the shell first:
+`zsh: no matches found: --rule=[out-of-memory,..1h,disk-full]`.
+
+### Cause
+
+The shell rewrote the condition before rx saw it. bash and zsh expand
+an unquoted `{a,b,1h}` into one word per item, so rx receives
+`--rule=out-of-memory --rule=disk-full --rule=1h`: three rules, and the
+last is only a distance. `[...]` is a file pattern, and `!`, `&`, `|`
+and `(` are shell syntax as well.
+
+### Fix
+
+Put the condition in single quotes:
+
+```bash
+rx --rule='{out-of-memory, disk-full, 1h}' logs/app.log
+rx --rule='[out-of-memory, ..1h, disk-full]' logs/app.log
+```
+
+## A run with `--rule` exits 8
+
+### Symptom
+
+```text
+$ rx --rule='[python-traceback, ..1, error-line]' logs/worker.log
+
+Rule 'SEQUENCE(python-traceback, ..1, error-line)': 0 of 1 file (1 no)
+$ echo $?
+8
+```
+
+(The lines that name the request, the path and the time are left out.)
+
+### Cause
+
+Exit code 8 is an answer, not an error: every rule was evaluated on
+every file, and no file matched. A run with `--rule` asks a yes-or-no
+question, so "no for every file" has its own code, where a plain search
+that finds nothing exits 0.
+
+### How to tell it from an error
+
+- **8** means every file was evaluated: nothing is on stderr, and in
+  `--json` every element of `rule_results` has `"matched": false` and
+  `"error": null`. A `no` that may change because a signature reached
+  `RX_FINDINGS_MAX_PER_SIGNATURE` is listed with
+  `(may change: a signature reached the cap of kept findings)` and has
+  `"complete": false`.
+- **1** means a file could not be evaluated: a rule that compares times
+  on a file without timestamps, a file whose first or last time the rule
+  needs and rx cannot read, or a file whose scan failed. The rule block
+  lists the file with `error: …`, its `rule_results` element has
+  `error: {code, message}` (`no_timestamps`, `no_first_time`,
+  `no_last_time` or `not_scanned`), and the other files are still
+  evaluated. 1 wins over 0 and 8.
+- **2, 3, 4** come before any file is read: a refused flag or
+  condition, a path that does not exist, a path outside the search
+  roots. Each prints `Error: …` on stderr.
+
+In a script, branch on the code: 0 is yes for some file, 8 is no for
+every file, anything else is a failure.
 
 ## Debug output
 

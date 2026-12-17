@@ -92,7 +92,7 @@ Shortened to one signature and four of the groups:
 | Field | Type | Description |
 |---|---|---|
 | `signatures` | array | Every loaded signature, group by group in group order, then in load order; a built-in a user file switched off is listed too, with `disabled_by` set, and a built-in whose id a refused user definition took, with `replaced_by` set (`{"file": …, "line": …}`, the definition's place): neither is selected or run |
-| `rules` | array | Every loaded [rule](../../concepts/signatures.md#rules), in load order (user files in search-path order, then line); `[]` when no file declares one. A refused rule is not listed; its problems are in `errors`. Since contract 2.3 |
+| `rules` | array | Every loaded [rule](../../concepts/rules.md), in load order (user files in search-path order, then line); `[]` when no file declares one. A refused rule is not listed; its problems are in `errors`. Since contract 2.3 |
 | `groups` | array | The groups in their order: `name`, `description`, `order` (1-based; it sets a group's color), `count` (active signatures), `builtin` |
 | `levels` | string[] | `info`, `low`, `medium`, `high`, `critical`, lowest first |
 | `errors` | array | Every load problem, by file then line: `file`, `line`, `id` (empty for a problem of the whole file), `message`. A refused signature is not in `signatures` |
@@ -152,7 +152,8 @@ Shortened to one signature and four of the groups:
 | `examples` | object | `match` and `no_match` texts, checked when the file loads |
 
 The server lists rules and does not run them: no route evaluates a
-rule.
+rule. A rule runs on the command line, with
+[`rx trace --rule`](../../cli/trace.md#rules).
 
 ## Status codes
 

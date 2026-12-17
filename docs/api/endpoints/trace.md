@@ -265,6 +265,7 @@ link-local, or CGNAT addresses). See [webhooks](../webhooks.md).
 | `signatures` | `{id: {name, group, level, kind}}` | With `signatures` only: every signature of the selection. Absent otherwise |
 | `findings` | array | With `signatures` only: every finding of every file, by file id, first line, last line and signature id, in the shape [`rx trace` › JSON](../../cli/trace.md#json) lists. Absent otherwise |
 | `finding_summary` | `{fileId: {state, signatures: {id: {count, stored}}}}` | With `signatures` only: per file, `full` or `partial` and each signature's count. Absent otherwise |
+| `rules`, `rule_results` | object, array | Never sent by this route. They are members of the answer of `rx trace --rule … --json` ([`rx trace` › Rules](../../cli/trace.md#rules)), which the same `TraceResponse` schema describes; the route takes no rule |
 | `cli_command` | string | Equivalent CLI command. A `request_id` and `hook_on_*` URLs the request gave appear as `--request-id` and `--hook-on-*`; a generated ID and the `RX_HOOK_*` fallbacks do not, since the command reads its own environment. See [conventions](../conventions.md#the-equivalent-cli-command) |
 
 ### `matches[]` shape

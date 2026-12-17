@@ -49,7 +49,15 @@ files in the tens of gigabytes.
   70 built-in [signatures](concepts/signatures.md) and your own from
   YAML, in one parallel pass, and caches the findings per file and
   signature. With `--mask-secrets`, secrets are masked in every
-  finding's text.
+  finding's text. With `--time`, every finding and every match carries
+  its time, and the signatures that read every line's time (bursts of
+  lines, gaps, a clock going back) run in the default set too
+  ([Times on request](concepts/signatures.md#times-on-request)).
+- **Rules over findings.** `rx --rule='[out-of-memory, ..1h, disk-full]'`
+  answers yes or no for each file: a condition over several signatures,
+  with `AND`, `OR`, `NOT`, order and distance in lines, bytes or time,
+  and on yes the line, offset and time of each finding it used
+  ([Rules](concepts/rules.md)). The run exits 8 when no file matched.
 - **Seekable zstd output.** `rx compress` writes zstd streams as
   independent frames with an appended seek table, trading a larger
   output for random-access decompression: on a 465 MB log, the default
@@ -70,8 +78,12 @@ rx index /var/log/app-2026-03.log
 # Pull lines 450000-450010 with 3 lines of context on each side.
 rx samples /var/log/app-2026-03.log --lines=450000-450010 --context=3
 
-# Find tracebacks, secrets, SQL and more with the built-in signatures.
-rx --signatures /var/log/app-2026-03.log
+# Find tracebacks, secrets, SQL and more with the built-in signatures,
+# each finding with its time.
+rx --signatures --time /var/log/app-2026-03.log
+
+# Which files have a full disk at most an hour after an out-of-memory error?
+rx --rule='[out-of-memory, ..1h, disk-full]' /var/log/app/
 
 # Turn the log into a seekable archive — random-access line lookups
 # remain O(1).
@@ -101,10 +113,13 @@ rx serve --search-root=/var/log
   Endpoints, request/response schemas, OpenAPI, webhooks.
 
 - **[Concepts](concepts/index.md)**  
-  Chunking, byte offsets vs line numbers, caching, signatures, security.
+  Chunking, byte offsets vs line numbers, caching, signatures, rules, security.
 
 - **[Performance & tuning](performance.md)**  
   Benchmarks, worker-count advice, when to build an index.
+
+- **[History](MIGRATION.md)**  
+  What each wire contract changed, and what to do when you upgrade.
 
 </div>
 

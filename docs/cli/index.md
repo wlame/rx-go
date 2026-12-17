@@ -102,7 +102,10 @@ rules, so no 6, 7 or 8.
 <div class="grid cards" markdown>
 
 - **[`rx trace`](trace.md)**  
-  Regex search with parallel chunking, cache-aware, supports webhooks.
+  Regex search with parallel chunking, cache-aware, supports webhooks;
+  `--time` gives each match the time of its line, `--signatures` adds
+  the findings of signatures, and `--rule` answers a
+  [rule](../concepts/rules.md) yes or no for each file.
 
 - **[`rx index`](line-index.md)** (file: `line-index.md`)  
   Build and inspect line-offset indexes for fast line-number lookups.
@@ -128,8 +131,8 @@ rules, so no 6, 7 or 8.
   Encode files as seekable zstd for random-access decompression.
 
 - **[`rx signatures`](signatures.md)**  
-  List the built-in and user signatures, show one, check signature
-  files, print a template.
+  List the built-in and user signatures and the rules of your files,
+  show one, check signature files, print a template.
 
 - **[`rx serve`](serve.md)**  
   Start the HTTP API + Swagger UI + Prometheus metrics.

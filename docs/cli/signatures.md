@@ -2,8 +2,10 @@
 
 List, show and check the [signatures](../concepts/signatures.md) rx
 knows, the built-in ones and those of your signature files, and the
-[rules](../concepts/signatures.md#rules) your files declare; and print
-a template file to start from.
+[rules](../concepts/rules.md) your files declare
+([Signatures: rules](../concepts/signatures.md#rules)); and print a
+template file to start from. A rule runs over files with
+[`--rule`](trace.md#rules) on `rx` and `rx trace`.
 
 ## Synopsis
 
@@ -40,7 +42,7 @@ marks:
 | `overrides` | a user signature that replaces the built-in of the same id |
 | `masked` | `redact: true`: with masking on (`--mask-secrets` on `rx trace` and `rx serve`, or `RX_MASK_SECRETS=1`), what it matches is masked in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)); masking is off by default |
 | `opt-in` | `default: false`: it runs only when a selection names it |
-| `needs --time` | its measure (`density`, `time-gap`, `time-backwards`, `unprefixed`) reads every line's timestamp: in the default set it runs only when the run reads times (`--time` on `rx trace` and `rx scan`, or `RX_TIME=1`; `rx serve` always does); a selection that names it runs it in any run ([Times on request](../concepts/signatures.md#times-on-request)) |
+| `needs --time` | its measure (`density`, `time-gap`, `time-backwards`, `unprefixed`) reads every line's timestamp: in the default set it runs only when the run reads times (`--time` on `rx trace` and `rx scan`, or `RX_TIME=1`; `rx serve` always does); a selection that names it runs it in any run, its findings without times unless the run reads them ([Times on request](../concepts/signatures.md#times-on-request)) |
 | `disabled by file:line` | a built-in a user file switched off with `disable` |
 | `replaced by a refused definition (file:line)` | a built-in whose id a user definition took and was refused: neither runs |
 
@@ -362,4 +364,5 @@ environment.
 ## See also
 
 - [Signatures](../concepts/signatures.md) — the model and the file format
+- [Rules](../concepts/rules.md) — the condition language of a rule
 - [Configuration](../configuration.md#signatures) — `RX_SIGNATURES_PATH`

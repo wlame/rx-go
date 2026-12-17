@@ -101,6 +101,23 @@ or plain zstd file cannot be entered in the middle, so it decompresses
 its text up to the sample once more. One request reads each byte back
 at most once, however many samples it asks for.
 
+## Times of matches and findings
+
+`rx trace --time` gives each match, and each signature finding, the
+effective timestamp of its line (a finding: of its first line), by the
+rule above, as `time_ms`. Without `--time` (or `RX_TIME=1`) no
+timestamp is read for them; `rx serve` always reads them for findings.
+See [Times on request](signatures.md#times-on-request) and
+[The time of each match](../cli/trace.md#the-time-of-each-match).
+
+`time_ms` is the instant: a file whose timestamps carry no zone has
+its wall clock read in `RX_LOG_TZ`, as `line_timestamps` does. The
+human output of `rx trace` prints the clock the log line writes
+instead, so the two differ for a line that writes a zone and for a
+zone-less file under a log zone other than `UTC`: a line stamped
+`2026-01-15T10:00:05+01:00` prints `2026-01-15 10:00:05` and has
+`time_ms` `1768467605000` (09:00:05 UTC).
+
 ## Queries
 
 Each end of a query may be:

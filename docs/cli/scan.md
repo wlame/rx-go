@@ -8,8 +8,8 @@ files again.
 ## Synopsis
 
 ```text
-rx scan PATH [PATH ...] [--signatures=SEL] [--force] [--json]
-rx scan DIR [--recursive] [--signatures=SEL] [--force] [--json]
+rx scan PATH [PATH ...] [--signatures=SEL] [--time] [--force] [--json]
+rx scan DIR [--recursive] [--signatures=SEL] [--time] [--force] [--json]
 ```
 
 ## Description
@@ -78,6 +78,11 @@ scan the missing signatures.
 The global flags `--hidden` and `--search-root` apply as on every
 command (see the [CLI reference](index.md#global-flags)).
 
+`rx scan` has no `--rule` (`Unknown flag: --rule`, exit 2): a
+[rule](../concepts/rules.md) runs with [`rx trace --rule`](trace.md#rules),
+which reads the findings `rx scan` cached for the signatures the rule
+names.
+
 ## Exit codes
 
 The codes are those of [`rx index`](line-index.md): every path given is
@@ -126,7 +131,7 @@ In the totals, a file whose findings were current counts as skipped
 ### JSON
 
 ```bash
-rx scan --recursive logs --json
+rx scan --recursive logs --time --json
 ```
 
 ```json
@@ -168,10 +173,12 @@ rx scan --recursive logs --json
 
 ## Examples
 
-Scan one file for the default set:
+Scan one file for the default set, without times (the file is
+`partial`), then with them (the file is `full`):
 
 ```bash
 rx scan /var/log/app.log
+rx scan /var/log/app.log --time
 ```
 
 Scan every file under a directory for tracebacks and SQL only, again

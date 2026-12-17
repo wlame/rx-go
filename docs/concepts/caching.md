@@ -169,7 +169,10 @@ The submatches are the spans ripgrep reported in the scan, so a hit
 gives the same ones for every engine and flag, `-P` included; a hit
 under lower `RX_MAX_LINE_TEXT_BYTES` or `RX_MAX_SUBMATCHES_PER_LINE`
 bounds cuts them as a scan under those bounds does. An entry written
-before the spans were stored is a miss. A scan
+before the spans were stored is a miss. The entry stores no time: with
+`--time`, a hit reads each match's time around it in the file, as a
+scan does, so both give the same
+[times](../cli/trace.md#the-time-of-each-match). A scan
 reads the file with one ripgrep per chunk in parallel. On a 465 MB log
 in the page cache, a rare pattern took 65 ms to scan and 15 ms from the
 cache, but `WARN` with about 52,000 matches (a 4.3 MB entry) took 96 ms to
@@ -199,7 +202,14 @@ answer. With them or without them, and with `--no-index`, every field
 of an answer is equal, except that a line number which is `-1` in one
 answer may be the true line number in the other. `-1` means "not
 computed", never "no such line", and a number rx fills in is always the
-line that holds the match's byte offset. The fields that describe how
+line that holds the match's byte offset. A time may be "not computed"
+too, and a line index fills it in: a `null` first or last time of
+[`GET /v1/time-range`](../api/endpoints/time-range.md), the error
+`no_last_time` of a [rule](rules.md#time-to-a-marker) that measures time
+to `END`, and a `null` time of a match at the top of a part of a
+[log chain](../cli/logs.md#the-time-of-each-match) not indexed yet. The
+time of any other match, and of every finding, is the same with an index
+and without one. The fields that describe how
 the answer was produced are outside this rule: `request_id`, `time`,
 `cli_command` and `file_chunks`. The chunk settings
 (`RX_MIN_CHUNK_SIZE_MB`, `RX_MAX_SUBPROCESSES`) are not part of the
