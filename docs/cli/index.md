@@ -73,9 +73,12 @@ All subcommands share the same exit-code scheme:
 | 5 | Interrupted by signal (SIGINT or SIGTERM); `rx serve` exits 0 instead after a requested stop that drained in time |
 | 6 | The log chain an [`rx logs`](logs.md) command reads is invalid: its parts cannot be read as one text |
 | 7 | The log chain's files changed since the fingerprint an `rx logs` command was given (`--fingerprint=`) |
+| 8 | No file matched the rule: a run with [`--rule`](trace.md#rules) evaluated every rule on every file, and none matched |
 
 A scan that completes and finds nothing exits **0**, not 1: `rx` reports
-whether the search ran, not whether it matched. This differs from `grep`
+whether the search ran, not whether it matched. A run with `--rule` is
+the exception: it asks a yes-or-no question, so it exits 8 when the
+answer is no for every file. This differs from `grep`
 deliberately — check the result count in `--json` output if you need to
 branch on "found something".
 
@@ -91,8 +94,8 @@ or a path) is printed as it is, and the messages that name a file start
 with a word of their own: `Error: Both app.log and app.log.gz would be compressed to
 app.log.zst; …`, `Error: Stat app.log/x: not a directory`.
 
-`rx-python` uses the same table for 0 to 5; it has no log chains, so
-no 6 or 7.
+`rx-python` uses the same table for 0 to 5; it has no log chains and no
+rules, so no 6, 7 or 8.
 
 ## Subcommands
 

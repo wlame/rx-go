@@ -110,7 +110,7 @@ the position, with a range sorting by its left-hand value
 | Where | What |
 |---|---|
 | `cmd/rx/main.go` | Entry point. `preprocessArgs` routes a bare pattern to `trace`; a new subcommand joins `knownSubcommands` there |
-| `internal/clicommand/` | One file per subcommand: `trace` (its `--signatures` part in `trace_signatures.go`), `index`, `samples`, `scan`, `time-range`, `compress`, `signatures`, `serve`; `logs` and its subcommands (`list`, `show`, `time-range`, `index`, `samples`, `trace`) in `logs*.go` |
+| `internal/clicommand/` | One file per subcommand: `trace` (its `--signatures` part in `trace_signatures.go`, its `--rule` part in `trace_rules.go`: each file's findings reach the rules through `findings.FileObserver` right after its scan), `index`, `samples`, `scan`, `time-range`, `compress`, `signatures`, `serve`; `logs` and its subcommands (`list`, `show`, `time-range`, `index`, `samples`, `trace`) in `logs*.go` |
 | `internal/webapi/` | HTTP layer (chi + huma v2), middleware, OpenAPI, SPA fallback, `runDetached` |
 | `internal/trace/` | Search engine: `chunker.go`, `worker.go` (rg subprocess), `seekable.go`, `compressed.go`, `cache.go` |
 | `internal/samples/` | Line and byte-offset resolver shared by CLI `samples` and `/v1/samples` |
@@ -138,7 +138,7 @@ the position, with a range sorting by its left-hand value
 | `internal/testutil/journalfixture/` | The journal fixtures of `internal/journal/testdata` for any package's tests: a journal by name, a chain directory, a set's text, the counts manifest, each decompressed into `t.TempDir()` |
 | `internal/testutil/journalfile/` | A test-only writer of journal files (entries, state, counter id, sequence numbers, times), for damaged journals, copies of a part and chains the fixtures do not hold |
 | `pkg/rxtypes/` | Wire types. OpenAPI source of truth |
-| `docs/` | 49 MkDocs pages, built strict in CI, deployed to GitHub Pages |
+| `docs/` | 51 MkDocs pages, built strict in CI, deployed to GitHub Pages |
 
 ## Build, run, test
 
@@ -470,7 +470,9 @@ Data flow for `rx logs samples /var/log/syslog --lines=G`:
 10. **Exit codes are part of the CLI contract.** 0 success, 1 generic error,
    2 usage error, 3 file not found (for `rx logs`, also a handle that
    names no chain), 4 access denied, 5 interrupted, 6 the log chain is
-   invalid, 7 the log chain's files changed since `--fingerprint=`.
+   invalid, 7 the log chain's files changed since `--fingerprint=`, 8 no
+   file matched a rule of `--rule=` (`rx trace`; 1 when a file could not
+   be evaluated, also beside a match).
    `rx serve` alone exits 0 after a stop a signal asked for and that
    drained in time; a drain past its deadline or a second signal is 5.
    Scripts branch on them, so a change is breaking.

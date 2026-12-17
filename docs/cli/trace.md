@@ -63,6 +63,7 @@ is Rust's `regex` crate with `ripgrep`'s flag extensions.
 | `-P`, `--pcre2` | `bool` | `false` | Use the PCRE2 engine, for look-around and backreferences (ripgrep `-P`) |
 | `--signatures` | `string` | — | Scan the files for [signatures](../concepts/signatures.md) too: a selection such as `--signatures=traceback,sql`; a bare `--signatures` is the default set. Every positional is then a path. See [Signatures](#signatures) |
 | `--mask-secrets` | `bool` | `RX_MASK_SECRETS`, else `false` | With `--signatures`: mask what the signatures with `redact: true` match in the text of every finding and in the findings cache ([Masking](../concepts/signatures.md#masking)). Off by default; `--mask-secrets=false` turns it off when `RX_MASK_SECRETS` is on |
+| `--rule` | `string[]` | — | Evaluate a [rule](../concepts/rules.md) on every file and answer yes or no for each: a rule id, or a condition in single quotes (`--rule='error-line AND NOT retry-ok'`); repeatable. Every positional is then a path. Exit 8 when no file matched. See [Rules](#rules) |
 | `--time` | `bool` | `RX_TIME`, else `false` | Read the log's timestamps for the answer. Every match gets the time of its line (`time_ms`, and the time at the end of its line in the human list; [The time of each match](#the-time-of-each-match)). With `--signatures`: every finding gets its time (`time_ms`, and the time on its place line in the human output), and the default set includes the signatures that need every line's time ([Times](#times)). Without it no timestamp is read, and a match has no `time_ms` member. `--time=false` turns it off when `RX_TIME` is on. The human output prints the clock the log line writes, while `time_ms` is the instant read in `RX_LOG_TZ` ([The instant and the clock](../concepts/signatures.md#times-on-request)). `rx logs trace` takes it too, for the matches of a chain ([The time of each match](logs.md#the-time-of-each-match)) |
 
 The spellings of one list flag may be mixed, and every value is kept in
@@ -96,11 +97,11 @@ rather than help it.
 
 ### Pattern and path resolution
 
-- With **no `-e` flag** and no `--signatures`: the first positional
+- With **no `-e` flag**, no `--signatures` and no `--rule`: the first positional
   argument is the pattern. All remaining positionals are paths.
 - With **one or more `-e` flags**: every positional argument is a path.
-- With **`--signatures`**: every positional argument is a path, and a
-  pattern, if any, goes with `-e`. A search with signatures may have no
+- With **`--signatures`** or **`--rule`**: every positional argument is
+  a path, and a pattern, if any, goes with `-e`. A search with signatures may have no
   pattern at all, so a word in the first place is read as a path:
   `rx --signatures=traceback ERROR app.log` looks for a file named
   `ERROR` (exit 3 when there is none). Write the pattern with `-e`:
@@ -368,6 +369,127 @@ a compressed stream is read from its start up to its last finding.
 - The matches of `-e PATTERN` (`matches[].line_text`,
   `context_lines`) are not masked: they are your own regex's output,
   not text of a finding, and a pattern that matches a secret prints it.
+
+## Rules
+
+`--rule` evaluates a [rule](../concepts/rules.md) on every text file
+the paths cover and answers yes or no for each file; on yes it names
+the finding that made each term of the condition true. The condition
+language (operands, `AND`/`OR`/`NOT`, `SEQUENCE`, `WITHIN`, `COUNT`,
+`K OF`, distances, the markers `START` and `END` of the start and the
+end of the file, which match is reported) is described on the page
+[Rules](../concepts/rules.md); rules declared in signature files are
+described in [Signatures: rules](../concepts/signatures.md#rules). Two
+points there often surprise: in a `SEQUENCE`, two findings on one line
+stand in the order `rx signatures` lists, and a time that steps back is
+levelled only over the findings of the same function's terms
+([Things that may surprise](../concepts/rules.md#things-that-may-surprise)).
+
+```bash
+rx --rule=oom-then-disk /var/log/app/                       # a rule of your signature files
+rx --rule='job-failed AND NOT job-retried' app.log          # a condition on the command line
+rx --rule='[out-of-memory, ..1h, disk-full]' --rule='{error-line, connection-failure, 1m}' /var/log/app/
+```
+
+- The value is a rule id (a rule declared under `rules:` in one of your
+  signature files) or else a condition. An id whose rule was refused
+  when the file loaded repeats the load errors. Both are checked before
+  any file is read: a condition that does not compile exits 2 with the
+  reason, the condition and a caret under the place.
+- **Quote the condition** in single quotes. A shell reads `!`, `&`, `|`,
+  `(`, `[` and `{` itself: unquoted, bash and zsh expand
+  `--rule={a,b,1h}` into `--rule=a --rule=b --rule=1h`, and rx answers
+  `1h is a distance: was the condition quoted?`.
+- `--rule` needs `=`; repeat the flag for more rules. A rule given twice
+  is evaluated once.
+- With `--rule`, every positional is a path and a pattern goes with
+  `-e`, as with `--signatures`.
+- The scan covers exactly the signatures the rules name, plus the
+  selection of `--signatures` when that flag is given too, through the
+  [findings cache](../concepts/caching.md#findings): a second run, even of
+  a changed rule over the same signatures, reads the findings from there.
+  Nothing about a rule is cached. `--no-cache`, `--mask-secrets`,
+  `--max-results` (which caps the matches only) and piped stdin (`-`,
+  never cached) behave as with `--signatures`.
+- A condition that compares times turns the reading of times on by
+  itself, as `--time` does: for the matches of `-e`, for the findings of
+  `--signatures` and in `cli_command`. On a file whose head has no
+  timestamp rx recognizes, such a rule is an error for that file
+  (`error: the file has no timestamps, and the rule compares times`);
+  the other files are still evaluated.
+- The findings themselves are printed only with `--signatures`.
+
+### What a rule prints
+
+After the matches and the findings, one block per rule:
+
+```text
+Rule oom-then-disk: 1 of 3 files (1 no, 1 error)
+
+srv/app.log  yes
+  1  out-of-memory  line 2  offset 43   2026-03-02 09:00:05
+  2  disk-full      line 4  offset 154  2026-03-02 09:41:10
+srv/notes.txt  error: the file has no timestamps, and the rule compares times
+```
+
+The count line counts the files that matched, of every file evaluated.
+A matching file lists its bound terms: the term's position in the
+condition (from 1), the signature found, its lines, the byte offset of
+its first line and, when the run read times, the time its log line
+writes. A failed file says why. A file that answers `no` is only
+counted, as `grep -l` lists only matching files, unless its answer may
+change: `(may change: a signature reached the cap of kept findings)`
+after the answer when a signature the condition needs reached
+`RX_FINDINGS_MAX_PER_SIGNATURE`. A note `(N findings without a time took
+no part)` says that some findings had no stamped line within the
+lookback. A condition given inline is shown in its canonical form, in
+single quotes.
+
+### Rules in `--json`
+
+With `--rule`, `--json` adds two members (without it the answer has
+exactly the members it had before):
+
+| Member | Shape |
+|---|---|
+| `rules` | `{key: {id, condition, signatures, needs_times, level, name}}`, keyed by the rule's id, or by the canonical condition of a rule given inline (whose `id`, `level` and `name` are `null`) |
+| `rule_results` | `[{rule, file, matched, complete, untimed_findings, matches, error}]`, by rule in command-line order, then by file in the order of `files` |
+
+`matches` is empty when the file did not match and holds one element
+when it did: `{terms: [{term, operand, signature, start_line, end_line,
+start_offset, end_offset, time_ms}]}`, one term per term of the
+condition that made it true (`term` counts from 1 in written order, as
+the human block does). `complete` is false
+when the answer may change with the findings past the cap. `error` is
+`null`, or `{code, message}` with the code `no_timestamps` (the rule
+compares times and the file has none), `no_first_time` or
+`no_last_time` (a time distance reaches `START` or `END` and the file
+cannot give its first or last time; a stream-compressed file has no
+last time without an index:
+[Time to a marker](../concepts/rules.md#time-to-a-marker)) or
+`not_scanned` (the file's scan failed; `skip_reasons` says why). A
+marker binds no finding and has no entry in `terms`. `cli_command`
+writes each rule as `--rule=ID`, or `--rule='CONDITION'` in canonical
+form, and `--time` when the run read times, so the command gives the
+same answer.
+
+```console
+$ rx --rule='job-failed AND NOT job-retried' srv/ --json | jq -r '.files[(.rule_results[] | select(.matched) | .file)]'
+srv/app.log
+```
+
+### Exit codes of a run with `--rule`
+
+| Code | When |
+|---|---|
+| 0 | at least one rule matched at least one file |
+| 8 | every file was evaluated for every rule, and none matched |
+| 1 | a file could not be evaluated (a time rule on a file without timestamps, a file whose scan failed); the other files were evaluated and every failure is reported, also when another file matched |
+
+The codes a trace gives before any file is read keep their meaning and
+win: 2 for a rule or a flag that is refused, 3 for a path that does not
+exist (also among others: nothing is evaluated), 4 for a path outside
+the search roots, 5 for an interrupt.
 
 ## Examples
 
@@ -827,6 +949,7 @@ decompressed; without one the match keeps
 
 - [concepts/chunking](../concepts/chunking.md) — how parallel chunking works
 - [concepts/caching](../concepts/caching.md) — trace cache layout and invalidation
+- [concepts/rules](../concepts/rules.md) — the condition language of `--rule`
 - [`rx index`](line-index.md) — build an index for faster line-number resolution
 - [`rx samples`](samples.md) — retrieve content around matches
 - [api/endpoints/trace](../api/endpoints/trace.md) — same feature over HTTP

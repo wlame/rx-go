@@ -45,6 +45,12 @@ performance trade-offs, operational behavior, and how to extend the tool.
   secrets, runs of blank lines): kinds, the YAML file format, the
   keyword gate, where rx finds your files, selection.
 
+- **[Rules](rules.md)**  
+  Conditions over the findings of several signatures, answered yes or
+  no for each file: `AND`, `OR`, `NOT`, order and distance in lines,
+  bytes or time (`[out-of-memory, ..1h, disk-full]`), and which match
+  is reported.
+
 - **[Security](security.md)**  
   Search-root sandbox, tarball traversal defenses, webhook SSRF
   protection, threat model.
@@ -69,6 +75,8 @@ If you're new to `rx`, read in this order:
 8. [Security](security.md) — before you expose `rx serve` to anything
 9. [Signatures](signatures.md) — when you want rx to find tracebacks,
    secrets and other places worth a look by itself
+10. [Rules](rules.md) — when one finding is not enough and you ask
+    for several, in an order or close together
 
 ## See also
 

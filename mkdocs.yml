@@ -217,6 +217,7 @@ nav:
       - Compression: concepts/compression.md
       - Journal files: concepts/journal-files.md
       - Signatures: concepts/signatures.md
+      - Rules: concepts/rules.md
       - Security: concepts/security.md
   - Reference:
       - Built-in signatures: reference/signatures.md

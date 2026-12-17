@@ -762,31 +762,16 @@ rules:
 A rule has no `group`, `default`, `redact` or `keywords`.
 
 The condition names signatures by selection word, as `--signatures`
-does: an id, a group or a tag (`group:x`, `tag:x`), of any file or the
-built-ins. It combines them with `AND`, `OR` and `NOT` and with the
-functions `SEQUENCE` (in this order, each step within a distance),
-`WITHIN` (all inside one window, in any order), `COUNT` (at least N in a
-window) and `K OF (...)`, `ALL OF (...)`, `ONE OF (...)`. `START` and
-`END`, as the first and the last term of a `SEQUENCE`, are the start and
-the end of the file. A distance is in lines (`50`), bytes (`18KB`) or
-time (`500ms`, `20m`, `1d`), and a range is `A..B`, `A..` or `..B`; a
-bare number is at most that. More examples:
+does (an id, a group or a tag, of any file or the built-ins), and
+combines them with `AND`, `OR`, `NOT` and the functions `SEQUENCE`,
+`WITHIN`, `COUNT` and `K OF`. The language, its distances and what a
+match reports are described on the page [Rules](rules.md).
 
-```yaml
-    condition: aws-access-key OR (slack-token AND tag:pii)
-    condition: '{job-failed, job-retried, 100} AND NOT maintenance-window'
-    condition: SEQUENCE(START, ..50, out-of-memory)
-```
-
-`[a, R, b]` is `SEQUENCE(a, R, b)` and `{a, b, R}` is `WITHIN(a, b, R)`.
-In YAML an unquoted `[...]` is a list and `{...}` a mapping, so such a
-condition must be quoted; unquoted, the rule is refused with
-`condition is a list in YAML: put it in quotes, or write SEQUENCE(...)`.
-The same holds for a condition that starts with `!`, `&` or `|`.
-`rx signatures` prints every condition in its canonical form, with words
-and round brackets: `SEQUENCE(out-of-memory, ..1h, disk-full)`. A
-condition that would be true on a file with no findings (`NOT a`,
-`a OR NOT b`) is refused.
+In YAML, quote a condition that starts with `[`, `{`, `!`, `&` or `|`:
+unquoted, `[a, ..1h, b]` is a YAML list and the rule is refused with
+`condition is a list in YAML: put it in quotes, or write SEQUENCE(...)`
+([Quoting](rules.md#quoting)). A condition written with words and round
+brackets needs no quotes.
 
 When the signature files load, after every file is read:
 
@@ -812,6 +797,9 @@ When the signature files load, after every file is read:
 one and `check` checks them (see [`rx signatures`](../cli/signatures.md)).
 [`GET /v1/signatures`](../api/endpoints/signatures.md) and
 `rx signatures --json` list them under `rules`.
+[`--rule`](../cli/trace.md#rules) on `rx` and `rx trace` runs a rule
+over files, by its id (`--rule=oom-then-disk`) or as a condition
+written on the command line.
 
 ## Where rx finds signature files
 
