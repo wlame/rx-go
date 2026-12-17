@@ -53,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file and none matched. A run exits 0 when any file matched, and 1
   when a file could not be evaluated (a rule that compares times on a
   file without timestamps, a file whose scan failed), after evaluating
-  and reporting every other file.
+  and reporting every other file. No run without `--rule` exits 8.
 - A signature file takes a fourth top-level key, `rules:`. A rule is a
   condition over the findings of several signatures, for example
   `condition: '[out-of-memory, ..1h, disk-full]'`; it has `id`, `name`,
@@ -71,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused. At most 1,000 rules in all files, and 4,096 bytes of
   condition; past either the file is refused.
 - `rx signatures --json` and `GET /v1/signatures` have a new member
-  `rules` (an addition of contract 2.3): every loaded rule with its
+  `rules`: every loaded rule with its
   fields, its condition in canonical form (words and round brackets),
   the ids of the signatures it names, `needs_times` and its `source`
   (`file`, `line`); `[]` without rules. Rule load errors are in
@@ -99,13 +99,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `rx scan`, the `signatures` parameter of `GET /v1/findings` and
   `GET /v1/trace`) says the word is a rule and names `--rule=` instead
   of calling it unknown.
-- `--time` on `rx`, `rx trace` and `rx scan`, and the setting `RX_TIME`
-  (a boolean, off by default, read as every `RX_*` switch is). With
-  either, `rx trace --signatures` gives every finding its time, as it did
-  before, scans the whole default set, and its `cli_command` ends with
-  `--time`; `rx scan` stores every finding with its time and scans the
-  whole default set. The flag wins over the setting either way:
-  `--time=false` turns times off with `RX_TIME=1`.
+- Times on request: `--time` on `rx`, `rx trace`, `rx scan` and
+  `rx logs trace`, and the setting `RX_TIME` (a boolean, off by default,
+  read as every `RX_*` switch is), ask the run to read the log's
+  timestamps for its answer. With either, `rx trace --signatures` gives
+  every finding its time, as it did before, scans the whole default set,
+  and its `cli_command` ends with `--time`; `rx scan` stores every
+  finding with its time and scans the whole default set; and every match
+  of a pattern carries the time of its line. The flag wins over the
+  setting either way: `--time=false` turns times off with `RX_TIME=1`.
+  Without them no timestamp is read (see "Changed").
 - `rx trace --time` (or `RX_TIME=1`) gives every match the time of its
   line: the line's own timestamp, else that of the nearest earlier
   stamped line within `RX_TIMESTAMP_LOOKBACK_KB`, the value `rx samples`
@@ -145,8 +148,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rx signatures show ID` adds the comment line `needs every line's time:
   yes` or `no`. Every signature of `rx signatures --json`,
   `rx signatures show ID --json` and `GET /v1/signatures` has a new
-  boolean member `needs_every_line_time`. The wire contract is 2.3
-  (`contract_version` of `GET /health`); the member is an addition.
+  boolean member `needs_every_line_time`.
+- The wire contract is 2.3 (`contract_version` of `GET /health`). All of
+  it is additions: the `time` parameter of `GET /v1/trace` and
+  `GET /v1/logs/trace`, `time_ms` on a match, and
+  `needs_every_line_time` and `rules` in the signature catalogue. The
+  OpenAPI document also describes `rules` and `rule_results`, the members
+  of `rx trace --rule --json`, as optional members of the trace answer;
+  the server lists rules, runs none and never sends the two.
 - `RX_TRACE_PENDING_MB` (default 64, from 1 to 65536 MiB), read by
   `rx trace`, `rx logs trace` and `rx serve` with the integer rule's
   `invalid_setting` warnings; `rx serve` checks it at start with the
@@ -175,6 +184,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Times are no longer read by default.** `rx trace --signatures` and
+  `rx scan` read no timestamp unless `--time` or `RX_TIME` asks for
+  times. Without them every finding's `time_ms` is `null` in `--json`,
+  and the default set (`--signatures` alone, `--signatures=default`,
+  `rx scan` without `--signatures`) leaves out the four signatures that
+  need every line's time: `log-burst`, `time-gap`, `time-backwards` and
+  `unprefixed-run`, and any signature of your own on the `density`,
+  `time-gap`, `time-backwards` or `unprefixed` measure. A selection that
+  names one of them (its id, its group such as `time`, a tag, `all`)
+  still runs it. A file scanned without times is therefore `partial`
+  against the default set; `rx scan --time` scans the rest. A script that
+  reads the findings' times or expects those four sets `RX_TIME=1` and
+  gets the answer it got before. `rx serve` is unchanged: it reads times
+  and scans the whole default set.
+- Every `cli_command` `rx serve` writes for findings ends with `--time`,
+  so the command gives from a terminal the findings the server gave:
+  `GET /v1/findings` (`rx trace app.log --signatures=default --time`),
+  the task of `POST /v1/findings` for a file or a directory
+  (`rx scan app.log --signatures=default --time`) and the task's result,
+  and `GET /v1/trace` with `signatures`, with or without `time=true`.
+  `--time` comes last, after `--mask-secrets` on a server that masks.
+  Nothing else in the server's answers changes.
+- A signature scan that reads times reads a line's timestamp only where a
+  finding needs it: the finding's first line, and the lines before it
+  back to the nearest stamped one within `RX_TIMESTAMP_LOOKBACK_KB`.
+  Before, it read every line's. A selection with `log-burst`, `time-gap`,
+  `time-backwards`, `unprefixed-run` or a signature on their measures
+  (the default set of a run with times holds them) still reads every
+  line's timestamp, since those measures look at every line. Every
+  finding's time is the same as before.
+- **Every findings cache is rebuilt once.** The findings cache is format
+  3, as rx-rust writes it. A format 2 directory (written by rx-go v0.9.1)
+  counts as absent: its file is scanned again on the next request and the
+  directory rewritten as format 3. Each entry file, and its summary in
+  `meta.json`, says whether its findings carry their times
+  (`times_computed`). An entry written by a scan that read no times
+  answers a request without times; a request with times reads the time of
+  each of its findings from the file, reading only around the findings of
+  a plain or seekable zstd file and decoding another compressed file or a
+  journal once, without matching any signature again, and writes the
+  entry back with its times, as a scan with times writes it. rx-go and
+  rx-rust answer from each other's entries.
 - The words `and`, `or`, `not`, `of`, `sequence`, `within`, `count`,
   `one`, `by`, `start` and `end` are reserved, as `all` and `default`
   were: a signature file whose signature has one of them as its id or a
@@ -183,6 +234,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not, of, sequence, within, count, one, by, start and end are words of
   selections and rule conditions`. They are the words of rule
   conditions, and a word in a selection or a condition names one thing.
+  Give such a signature of yours another id; `rx signatures check` names
+  each one.
   No built-in signature, group or tag uses them.
 - `rx trace --json` (without `--signatures`) writes its document as
   the search settles, from the first match on (after each file with one
@@ -236,45 +289,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   frame is not the frame of its offset is not used
   (`trace_cache_inconsistent`); a stored line number a text could have
   is still counted again from the file.
-- The findings cache is format 3, as rx-rust writes it. Each entry file,
-  and its summary in `meta.json`, says whether its findings carry their
-  times (`times_computed`). An entry written by a scan that read no times
-  answers a request without times; a request with times reads the time of
-  each of its findings from the file, reading only around the findings of
-  a plain or seekable zstd file and decoding another compressed file or a
-  journal once, without matching any signature again, and writes the entry
-  back with its times, as a scan with times writes it. rx-go and rx-rust
-  answer from each other's entries. A format 2 directory (written by rx-go
-  v0.9.1) counts as absent: its file is scanned again on the next request
-  and the directory rewritten as format 3.
-- `rx trace --signatures` and `rx scan` read no timestamp unless `--time`
-  or `RX_TIME` asks for times. Without them every finding's `time_ms` is
-  `null` in `--json`, and the default set (`--signatures` alone,
-  `--signatures=default`, `rx scan` without `--signatures`) leaves out the
-  four signatures that need every line's time: `log-burst`, `time-gap`,
-  `time-backwards` and `unprefixed-run`, and any signature of your own on
-  the `density`, `time-gap`, `time-backwards` or `unprefixed` measure. A
-  selection that names one of them (its id, its group such as `time`, a
-  tag, `all`) still runs it. A file scanned without times is therefore
-  `partial` against the default set; `rx scan --time` scans the rest.
-  `rx serve` is unchanged: it reads times and scans the whole default
-  set.
-- Every `cli_command` `rx serve` writes for findings ends with `--time`,
-  so the command gives from a terminal the findings the server gave:
-  `GET /v1/findings` (`rx trace app.log --signatures=default --time`),
-  the task of `POST /v1/findings` for a file or a directory
-  (`rx scan app.log --signatures=default --time`) and the task's result,
-  and `GET /v1/trace` with `signatures`, with or without `time=true`.
-  `--time` comes last, after
-  `--mask-secrets` on a server that masks. Nothing else in the server's
-  answers changes.
-- A signature scan reads a line's timestamp only where a finding needs
-  it: the finding's first line, and the lines before it back to the
-  nearest stamped one within `RX_TIMESTAMP_LOOKBACK_KB`. Before, it read
-  every line's. A selection with `log-burst`, `time-gap`,
-  `time-backwards`, `unprefixed-run` or a signature on their measures (the
-  default set holds them) still reads every line's timestamp, since those
-  measures look at every line. Every finding's time is the same as before.
 - The trace cache weighs a hit against its scan. A search answers from
   an entry only when reading its matches back (about 0.25 µs each) costs
   less than the scan, or, for a capped search, than the share of the
@@ -371,9 +385,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `GB`. The other spellings of a Go float that were accepted before
   (`1_000K`, `0x1p4K`, `1e3K`, `.5M`, `infK`, `NaNB`) exit 2 or answer
   `400` with `frame-size "1e3K": strconv.ParseFloat: parsing "1E3":
-  invalid syntax` (`frame_size …` over HTTP). The wire contract is 2.2:
-  `/health` reports `contract_version` `2.2`, and the status of a
-  `frame_size` above the cap changed from `200` to `422`.
+  invalid syntax` (`frame_size …` over HTTP). Contract 2.2
+  stands for this change: the status of a `frame_size` above the cap
+  changed from `200` to `422`.
 
 ### Fixed
 
