@@ -89,11 +89,18 @@ differently, the signature findings and the highlight differ:
 
 `trace` patterns themselves are compiled by the same crate in both and
 match alike.
+
+Two differences are in words only:
+
 - **No costly redacting anchor warning.** rx-rust's `rx signatures
   check` warns of a redacting anchor whose search can read on past its
   match (`costly redacting anchor: …`) and counts one more warning;
   rx-go gives none, since Go's `regexp` has no automaton to walk for it.
   The scan, the masking and every `--json` and HTTP answer are the same.
+- **A character outside a rule's language.** The sentence `'X' is not
+  part of a condition` writes some characters by number in rx-go
+  (`'\u{1fae9}'`) that rx-rust shows as they are: Go's Unicode tables are
+  older.
 
 ## Compressed files
 
